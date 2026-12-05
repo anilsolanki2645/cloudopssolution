@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import type { TrackId } from '../types/curriculum';
 
-export type ActiveView = 'home' | 'track' | 'labs';
+export type ActiveView = 'home' | 'track' | 'labs' | 'legal';
 
 interface NavbarProps {
   activeView: ActiveView;

@@ -5,6 +5,7 @@ import { TutorialReader } from './components/TutorialReader';
 import { LiveLabs } from './components/LiveLabs';
 import { SearchModal } from './components/SearchModal';
 import { Footer } from './components/Footer';
+import { LegalPages, type LegalPageId } from './components/LegalPages';
 import { allChapters } from './data/curriculum';
 import type { TrackId } from './types/curriculum';
 
@@ -40,6 +41,7 @@ export function App() {
   const [labSqlCode, setLabSqlCode] = useState('');
   const [labPythonCode, setLabPythonCode] = useState('');
   const [labKey, setLabKey] = useState(0);
+  const [legalPage, setLegalPage] = useState<LegalPageId>('about');
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -75,6 +77,11 @@ export function App() {
       const hash = window.location.hash.replace(/^#\/?/, '');
       if (!hash || hash === 'home') {
         setActiveView('home');
+        return;
+      }
+      if (hash === 'about' || hash === 'privacy-policy' || hash === 'terms' || hash === 'contact') {
+        setLegalPage(hash);
+        setActiveView('legal');
         return;
       }
       const parts = hash.split('/');
@@ -152,6 +159,13 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const openLegal = (page: LegalPageId) => {
+    window.location.hash = page;
+    setLegalPage(page);
+    setActiveView('legal');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleRunInLab = (lang: 'sql' | 'python', code: string) => {
     if (lang === 'sql') {
       setLabSqlCode(code);
@@ -215,12 +229,21 @@ export function App() {
             initialPython={labPythonCode}
           />
         )}
+
+        {activeView === 'legal' && (
+          <LegalPages
+            page={legalPage}
+            onNavigatePage={openLegal}
+            onNavigateHome={navigateHome}
+          />
+        )}
       </div>
 
       <Footer
         onNavigateHome={navigateHome}
         onSelectTrack={openTrack}
         onOpenLabs={openLabs}
+        onOpenLegal={openLegal}
       />
 
       {searchOpen && (

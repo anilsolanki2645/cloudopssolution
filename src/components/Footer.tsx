@@ -1,13 +1,15 @@
 import { Cloud, Database, Code2, Layers, Terminal } from 'lucide-react';
 import type { TrackId } from '../types/curriculum';
+import type { LegalPageId } from './LegalPages';
 
 interface FooterProps {
   onNavigateHome: () => void;
   onSelectTrack: (track: TrackId) => void;
   onOpenLabs: (tab: 'sql' | 'python') => void;
+  onOpenLegal: (page: LegalPageId) => void;
 }
 
-export function Footer({ onNavigateHome, onSelectTrack, onOpenLabs }: FooterProps) {
+export function Footer({ onNavigateHome, onSelectTrack, onOpenLabs, onOpenLegal }: FooterProps) {
   return (
     <footer
       style={{
@@ -58,6 +60,18 @@ export function Footer({ onNavigateHome, onSelectTrack, onOpenLabs }: FooterProp
           <button type="button" className="preset-chip" onClick={() => onOpenLabs('sql')}>
             <Terminal size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
             Live SQL / Python Labs
+          </button>
+          <button type="button" className="preset-chip" onClick={() => onOpenLegal('about')}>
+            About
+          </button>
+          <button type="button" className="preset-chip" onClick={() => onOpenLegal('privacy-policy')}>
+            Privacy Policy
+          </button>
+          <button type="button" className="preset-chip" onClick={() => onOpenLegal('terms')}>
+            Terms of Use
+          </button>
+          <button type="button" className="preset-chip" onClick={() => onOpenLegal('contact')}>
+            Contact
           </button>
         </div>
       </div>
