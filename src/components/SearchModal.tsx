@@ -1,0 +1,123 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Search, X, ArrowRight } from 'lucide-react';
+import type { Chapter, TrackId } from '../types/curriculum';
+
+interface SearchModalProps {
+  onClose: () => void;
+  chapters: Chapter[];
+  onSelectTopic: (track: TrackId, chapterId: string, topicId: string) => void;
+}
+
+export function SearchModal({ onClose, chapters, onSelectTopic }: SearchModalProps) {
+  const [query, setQuery] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => inputRef.current?.focus(), 20);
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
+  const matches = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const results: {
+      track: TrackId;
+      chapterId: string;
+      chapterTitle: string;
+      numberLabel: string;
+      topicId: string;
+      topicTitle: string;
+      snippet: string;
+    }[] = [];
+
+    for (const ch of chapters) {
+      for (const topic of ch.topics) {
+        const searchable = [
+          ch.numberLabel,
+          ch.title,
+          topic.title,
+          topic.subtitle ?? '',
+          topic.storyHook,
+          ...topic.sections.map((s) => `${s.heading} ${s.body.join(' ')}`),
+          ...topic.toolbox,
+        ]
+          .join(' ')
+          .toLowerCase();
+
+        if (!q || searchable.includes(q)) {
+          results.push({
+            track: ch.track,
+            chapterId: ch.id,
+            chapterTitle: ch.title,
+            numberLabel: ch.numberLabel,
+            topicId: topic.id,
+            topicTitle: topic.title,
+            snippet: topic.subtitle || topic.storyHook.slice(0, 110) + '...',
+          });
+        }
+        if (results.length >= 25) return results;
+      }
+    }
+    return results;
+  }, [chapters, query]);
+
+  const trackLabel = (t: TrackId) =>
+    t === 'sql' ? 'SQL (Head First SQL)' : t === 'python' ? 'Python (Head First Python)' : 'Cloud & Data Eng';
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
+        <div className="search-input-wrap">
+          <Search size={18} color="var(--text-muted)" />
+          <input
+            ref={inputRef}
+            className="search-input"
+            placeholder="Search topics, SQL clauses (JOIN, GROUP BY, ACID), Python (decorators, generators), Cloud..."
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close search">
+            <X size={16} />
+          </button>
+        </div>
+        <div className="search-results">
+          {matches.length === 0 ? (
+            <div style={{ padding: '1.5rem', textAlign: 'center', color: 'var(--text-muted)' }}>
+              No matching topics found for &ldquo;{query}&rdquo;.
+            </div>
+          ) : (
+            matches.map((m) => (
+              <button
+                key={`${m.chapterId}-${m.topicId}`}
+                type="button"
+                className="search-result-btn"
+                onClick={() => {
+                  onSelectTopic(m.track, m.chapterId, m.topicId);
+                  onClose();
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                  <span style={{ fontSize: '0.73rem', fontWeight: 700, color: 'var(--brand)' }}>
+                    {trackLabel(m.track)} · {m.numberLabel}: {m.chapterTitle}
+                  </span>
+                  <ArrowRight size={14} color="var(--text-muted)" />
+                </div>
+                <strong style={{ fontSize: '0.94rem' }}>{m.topicTitle}</strong>
+                <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{m.snippet}</span>
+              </button>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

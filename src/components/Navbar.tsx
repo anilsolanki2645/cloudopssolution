@@ -1,0 +1,167 @@
+import {
+  Cloud,
+  Database,
+  Code2,
+  Terminal,
+  Search,
+  Sun,
+  Moon,
+  CheckCircle2,
+  Layers,
+  Home,
+} from 'lucide-react';
+import type { TrackId } from '../types/curriculum';
+
+export type ActiveView = 'home' | 'track' | 'labs';
+
+interface NavbarProps {
+  activeView: ActiveView;
+  activeTrack: TrackId;
+  onNavigateHome: () => void;
+  onSelectTrack: (track: TrackId) => void;
+  onOpenLabs: (tab?: 'sql' | 'python') => void;
+  onOpenSearch: () => void;
+  theme: 'light' | 'dark';
+  onToggleTheme: () => void;
+  completedCount: number;
+  totalTopics: number;
+}
+
+export function Navbar({
+  activeView,
+  activeTrack,
+  onNavigateHome,
+  onSelectTrack,
+  onOpenLabs,
+  onOpenSearch,
+  theme,
+  onToggleTheme,
+  completedCount,
+  totalTopics,
+}: NavbarProps) {
+  return (
+    <header className="navbar">
+      <div className="navbar-inner">
+        <button type="button" className="brand-btn" onClick={onNavigateHome}>
+          <span className="brand-icon">
+            <Cloud size={20} />
+          </span>
+          <span>
+            <span className="brand-name">CloudOpsSolution</span>
+            <span className="brand-sub">Cloud · Data Engineering · SQL · Python</span>
+          </span>
+        </button>
+
+        <nav className="nav-links" aria-label="Primary navigation">
+          <button
+            type="button"
+            className={`nav-tab ${activeView === 'home' ? 'active' : ''}`}
+            onClick={onNavigateHome}
+          >
+            <Home size={15} />
+            Home
+          </button>
+          <button
+            type="button"
+            className={`nav-tab ${activeView === 'track' && activeTrack === 'cloud-de' ? 'active' : ''}`}
+            onClick={() => onSelectTrack('cloud-de')}
+          >
+            <Layers size={15} />
+            Cloud &amp; Data Eng
+          </button>
+          <button
+            type="button"
+            className={`nav-tab ${activeView === 'track' && activeTrack === 'sql' ? 'active' : ''}`}
+            onClick={() => onSelectTrack('sql')}
+          >
+            <Database size={15} />
+            SQL Mastery
+          </button>
+          <button
+            type="button"
+            className={`nav-tab ${activeView === 'track' && activeTrack === 'python' ? 'active' : ''}`}
+            onClick={() => onSelectTrack('python')}
+          >
+            <Code2 size={15} />
+            Python Mastery
+          </button>
+          <button
+            type="button"
+            className={`nav-tab ${activeView === 'labs' ? 'active' : ''}`}
+            onClick={() => onOpenLabs('sql')}
+          >
+            <Terminal size={15} />
+            Live Labs
+          </button>
+        </nav>
+
+        <div className="nav-actions">
+          <button
+            type="button"
+            className="search-trigger"
+            onClick={onOpenSearch}
+            title="Search all chapters & topics (Ctrl+K)"
+          >
+            <Search size={15} />
+            <span>Search</span>
+            <span className="kbd-hint">Ctrl K</span>
+          </button>
+
+          <span className="progress-pill" title="Completed topics">
+            <CheckCircle2 size={14} />
+            {completedCount}/{totalTopics}
+          </span>
+
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={onToggleTheme}
+            aria-label="Toggle dark/light theme"
+            title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+          >
+            {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile secondary bar */}
+      <div className="mobile-nav-strip" aria-label="Mobile track navigation">
+        <button
+          type="button"
+          className={`nav-tab ${activeView === 'home' ? 'active' : ''}`}
+          onClick={onNavigateHome}
+        >
+          Home
+        </button>
+        <button
+          type="button"
+          className={`nav-tab ${activeView === 'track' && activeTrack === 'cloud-de' ? 'active' : ''}`}
+          onClick={() => onSelectTrack('cloud-de')}
+        >
+          Cloud &amp; DE
+        </button>
+        <button
+          type="button"
+          className={`nav-tab ${activeView === 'track' && activeTrack === 'sql' ? 'active' : ''}`}
+          onClick={() => onSelectTrack('sql')}
+        >
+          SQL
+        </button>
+        <button
+          type="button"
+          className={`nav-tab ${activeView === 'track' && activeTrack === 'python' ? 'active' : ''}`}
+          onClick={() => onSelectTrack('python')}
+        >
+          Python
+        </button>
+        <button
+          type="button"
+          className={`nav-tab ${activeView === 'labs' ? 'active' : ''}`}
+          onClick={() => onOpenLabs('sql')}
+        >
+          Labs
+        </button>
+      </div>
+    </header>
+  );
+}

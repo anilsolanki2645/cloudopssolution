@@ -1,0 +1,65 @@
+export type TrackId = 'cloud-de' | 'sql' | 'python';
+
+export interface CodeBlock {
+  title?: string;
+  language: 'sql' | 'python' | 'bash' | 'html' | 'text';
+  code: string;
+  explanation?: string;
+  runnable?: boolean;
+  expectedOutput?: string;
+}
+
+export interface TablePreview {
+  title?: string;
+  columns: string[];
+  rows: (string | number | null)[][];
+  caption?: string;
+}
+
+export interface DumbQuestion {
+  q: string;
+  a: string;
+}
+
+export interface PencilQuiz {
+  prompt: string;
+  codeSnippet?: string;
+  options?: string[];
+  answer: string;
+  explanation: string;
+}
+
+export interface TopicSection {
+  heading: string;
+  body: string[];
+  callout?: {
+    type: 'brain-tip' | 'watch-out' | 'anatomy' | 'cloud-bridge';
+    title: string;
+    text: string;
+  };
+  codeBlocks?: CodeBlock[];
+  tablePreview?: TablePreview;
+}
+
+export interface Topic {
+  id: string;
+  title: string;
+  subtitle?: string;
+  readTimeMinutes: number;
+  pdfPages?: string;
+  storyHook: string;
+  sections: TopicSection[];
+  dumbQuestions?: DumbQuestion[];
+  exercise?: PencilQuiz;
+  toolbox: string[];
+}
+
+export interface Chapter {
+  id: string;
+  track: TrackId;
+  numberLabel: string;
+  title: string;
+  tagline: string;
+  summary: string;
+  topics: Topic[];
+}

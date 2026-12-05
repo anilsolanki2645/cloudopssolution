@@ -1,0 +1,66 @@
+import { Cloud, Database, Code2, Layers, Terminal } from 'lucide-react';
+import type { TrackId } from '../types/curriculum';
+
+interface FooterProps {
+  onNavigateHome: () => void;
+  onSelectTrack: (track: TrackId) => void;
+  onOpenLabs: (tab: 'sql' | 'python') => void;
+}
+
+export function Footer({ onNavigateHome, onSelectTrack, onOpenLabs }: FooterProps) {
+  return (
+    <footer
+      style={{
+        borderTop: '1px solid var(--border)',
+        background: 'var(--bg-elevated)',
+        padding: '2.2rem 1.25rem',
+        marginTop: '3rem',
+      }}
+    >
+      <div
+        style={{
+          maxWidth: 1320,
+          margin: '0 auto',
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '1.25rem',
+        }}
+      >
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 800 }}>
+            <Cloud size={18} color="var(--brand)" />
+            <span>CloudOpsSolution</span>
+          </div>
+          <p style={{ margin: '0.35rem 0 0', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+            Interactive Cloud, Data Engineering, SQL (<em>Head First SQL</em>) &amp; Python (
+            <em>Head First Python 2e</em>) Learning Platform.
+          </p>
+        </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
+          <button type="button" className="preset-chip" onClick={onNavigateHome}>
+            Home
+          </button>
+          <button type="button" className="preset-chip" onClick={() => onSelectTrack('cloud-de')}>
+            <Layers size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+            Cloud &amp; Data Eng
+          </button>
+          <button type="button" className="preset-chip" onClick={() => onSelectTrack('sql')}>
+            <Database size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+            SQL Track
+          </button>
+          <button type="button" className="preset-chip" onClick={() => onSelectTrack('python')}>
+            <Code2 size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+            Python Track
+          </button>
+          <button type="button" className="preset-chip" onClick={() => onOpenLabs('sql')}>
+            <Terminal size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+            Live SQL / Python Labs
+          </button>
+        </div>
+      </div>
+    </footer>
+  );
+}

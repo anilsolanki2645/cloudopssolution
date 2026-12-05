@@ -1,0 +1,237 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Navbar, type ActiveView } from './components/Navbar';
+import { HomePage } from './components/HomePage';
+import { TutorialReader } from './components/TutorialReader';
+import { LiveLabs } from './components/LiveLabs';
+import { SearchModal } from './components/SearchModal';
+import { Footer } from './components/Footer';
+import { allChapters } from './data/curriculum';
+import type { TrackId } from './types/curriculum';
+
+const STORAGE_PROGRESS_KEY = 'cloudopssolution_progress_v1';
+const STORAGE_THEME_KEY = 'cloudopssolution_theme_v1';
+
+export function App() {
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_THEME_KEY);
+      return saved === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  });
+
+  const [completedTopics, setCompletedTopics] = useState<Record<string, boolean>>(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_PROGRESS_KEY);
+      return raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const [activeView, setActiveView] = useState<ActiveView>('home');
+  const [activeTrack, setActiveTrack] = useState<TrackId>('sql');
+  const [activeChapterId, setActiveChapterId] = useState<string>('sql-intro');
+  const [activeTopicId, setActiveTopicId] = useState<string>('');
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  const [labTab, setLabTab] = useState<'sql' | 'python'>('sql');
+  const [labSqlCode, setLabSqlCode] = useState('');
+  const [labPythonCode, setLabPythonCode] = useState('');
+  const [labKey, setLabKey] = useState(0);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem(STORAGE_THEME_KEY, theme);
+    } catch {
+      // ignore storage errors
+    }
+  }, [theme]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_PROGRESS_KEY, JSON.stringify(completedTopics));
+    } catch {
+      // ignore storage errors
+    }
+  }, [completedTopics]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // Sync from URL hash on initial load and hashchange
+  useEffect(() => {
+    const applyHash = () => {
+      const hash = window.location.hash.replace(/^#\/?/, '');
+      if (!hash || hash === 'home') {
+        setActiveView('home');
+        return;
+      }
+      const parts = hash.split('/');
+      if (parts[0] === 'labs') {
+        setActiveView('labs');
+        setLabTab(parts[1] === 'python' ? 'python' : 'sql');
+        return;
+      }
+      if (parts[0] === 'track' && parts[1]) {
+        const track = parts[1] as TrackId;
+        if (track === 'cloud-de' || track === 'sql' || track === 'python') {
+          const trackChapters = allChapters.filter((c) => c.track === track);
+          const ch = trackChapters.find((c) => c.id === parts[2]) ?? trackChapters[0];
+          if (ch) {
+            const tp = ch.topics.find((t) => t.id === parts[3]) ?? ch.topics[0];
+            setActiveTrack(track);
+            setActiveChapterId(ch.id);
+            setActiveTopicId(tp?.id ?? '');
+            setActiveView('track');
+          }
+        }
+      }
+    };
+    applyHash();
+    window.addEventListener('hashchange', applyHash);
+    return () => window.removeEventListener('hashchange', applyHash);
+  }, []);
+
+  const totalTopics = useMemo(
+    () => allChapters.reduce((sum, ch) => sum + ch.topics.length, 0),
+    []
+  );
+  const completedCount = useMemo(
+    () => Object.values(completedTopics).filter(Boolean).length,
+    [completedTopics]
+  );
+
+  const trackChapters = useMemo(
+    () => allChapters.filter((ch) => ch.track === activeTrack),
+    [activeTrack]
+  );
+
+  const navigateHome = () => {
+    window.location.hash = 'home';
+    setActiveView('home');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const openTrack = (track: TrackId) => {
+    const list = allChapters.filter((c) => c.track === track);
+    const firstCh = list[0];
+    const firstTopic = firstCh?.topics[0];
+    if (firstCh && firstTopic) {
+      window.location.hash = `track/${track}/${firstCh.id}/${firstTopic.id}`;
+      setActiveTrack(track);
+      setActiveChapterId(firstCh.id);
+      setActiveTopicId(firstTopic.id);
+      setActiveView('track');
+    }
+  };
+
+  const openTopic = (track: TrackId, chapterId: string, topicId: string) => {
+    window.location.hash = `track/${track}/${chapterId}/${topicId}`;
+    setActiveTrack(track);
+    setActiveChapterId(chapterId);
+    setActiveTopicId(topicId);
+    setActiveView('track');
+  };
+
+  const openLabs = (tab: 'sql' | 'python' = 'sql') => {
+    window.location.hash = `labs/${tab}`;
+    setLabTab(tab);
+    setLabKey((k) => k + 1);
+    setActiveView('labs');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleRunInLab = (lang: 'sql' | 'python', code: string) => {
+    if (lang === 'sql') {
+      setLabSqlCode(code);
+    } else {
+      setLabPythonCode(code);
+    }
+    openLabs(lang);
+  };
+
+  const toggleTopicComplete = (key: string) => {
+    setCompletedTopics((prev) => ({
+      ...prev,
+      [key]: !prev[key],
+    }));
+  };
+
+  return (
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+      <Navbar
+        activeView={activeView}
+        activeTrack={activeTrack}
+        onNavigateHome={navigateHome}
+        onSelectTrack={openTrack}
+        onOpenLabs={openLabs}
+        onOpenSearch={() => setSearchOpen(true)}
+        theme={theme}
+        onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+        completedCount={completedCount}
+        totalTopics={totalTopics}
+      />
+
+      <div style={{ flex: 1 }}>
+        {activeView === 'home' && (
+          <HomePage
+            chapters={allChapters}
+            completedTopics={completedTopics}
+            onOpenTopic={openTopic}
+            onOpenTrack={openTrack}
+            onOpenLabs={openLabs}
+          />
+        )}
+
+        {activeView === 'track' && (
+          <TutorialReader
+            track={activeTrack}
+            chapters={trackChapters}
+            activeChapterId={activeChapterId}
+            activeTopicId={activeTopicId}
+            completedTopics={completedTopics}
+            onSelectTopic={(chId, tpId) => openTopic(activeTrack, chId, tpId)}
+            onToggleComplete={toggleTopicComplete}
+            onRunInLab={handleRunInLab}
+          />
+        )}
+
+        {activeView === 'labs' && (
+          <LiveLabs
+            key={`${labTab}-${labKey}`}
+            initialTab={labTab}
+            initialSql={labSqlCode}
+            initialPython={labPythonCode}
+          />
+        )}
+      </div>
+
+      <Footer
+        onNavigateHome={navigateHome}
+        onSelectTrack={openTrack}
+        onOpenLabs={openLabs}
+      />
+
+      {searchOpen && (
+        <SearchModal
+          onClose={() => setSearchOpen(false)}
+          chapters={allChapters}
+          onSelectTopic={openTopic}
+        />
+      )}
+    </div>
+  );
+}
+
+export default App;

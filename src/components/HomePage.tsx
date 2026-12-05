@@ -1,0 +1,451 @@
+import { useState } from 'react';
+import {
+  Cloud,
+  Database,
+  Code2,
+  Workflow,
+  Terminal,
+  CheckCircle2,
+  ArrowRight,
+  BookOpen,
+  ShieldCheck,
+  Sparkles,
+  Server,
+  HardDrive,
+} from 'lucide-react';
+import type { Chapter, TrackId } from '../types/curriculum';
+
+interface HomePageProps {
+  chapters: Chapter[];
+  completedTopics: Record<string, boolean>;
+  onOpenTopic: (track: TrackId, chapterId: string, topicId: string) => void;
+  onOpenTrack: (track: TrackId) => void;
+  onOpenLabs: (tab: 'sql' | 'python') => void;
+}
+
+export function HomePage({
+  chapters,
+  completedTopics,
+  onOpenTopic,
+  onOpenTrack,
+  onOpenLabs,
+}: HomePageProps) {
+  const [directoryTrack, setDirectoryTrack] = useState<TrackId>('sql');
+
+  const sqlChapters = chapters.filter((c) => c.track === 'sql');
+  const pythonChapters = chapters.filter((c) => c.track === 'python');
+  const cloudChapters = chapters.filter((c) => c.track === 'cloud-de');
+
+  const totalTopics = chapters.reduce((acc, c) => acc + c.topics.length, 0);
+  const completedCount = Object.values(completedTopics).filter(Boolean).length;
+
+  const visibleDirectoryChapters =
+    directoryTrack === 'sql'
+      ? sqlChapters
+      : directoryTrack === 'python'
+        ? pythonChapters
+        : cloudChapters;
+
+  return (
+    <main className="container">
+      {/* Hero Banner */}
+      <section className="hero">
+        <div className="hero-badge">
+          <Sparkles size={14} />
+          CloudOpsSolution Learning Academy
+        </div>
+        <h1>
+          Master <span className="hero-gradient">Cloud, Data Engineering, SQL &amp; Python</span>{' '}
+          the Brain-Friendly Way
+        </h1>
+        <p className="hero-lead">
+          Welcome to <strong>CloudOpsSolution</strong>—your complete interactive academy uniting modern{' '}
+          <strong>Cloud Infrastructure &amp; Data Engineering</strong> with faithful, topic-by-topic tutorials
+          from <em>Head First SQL</em> and <em>Head First Python (2nd Edition)</em>. Learn every concept
+          through real stories, annotated code, Q&amp;As, and live in-browser SQL &amp; Python sandboxes.
+        </p>
+
+        <div className="hero-cta-row">
+          <button type="button" className="btn-primary" onClick={() => onOpenTrack('sql')}>
+            <Database size={17} />
+            Start SQL Track ({sqlChapters.length} Chapters)
+          </button>
+          <button type="button" className="btn-primary" onClick={() => onOpenTrack('python')}>
+            <Code2 size={17} />
+            Start Python Track ({pythonChapters.length} Chapters)
+          </button>
+          <button type="button" className="btn-secondary" onClick={() => onOpenTrack('cloud-de')}>
+            <Cloud size={17} />
+            Explore Cloud &amp; Data Eng
+          </button>
+          <button type="button" className="btn-secondary" onClick={() => onOpenLabs('sql')}>
+            <Terminal size={17} />
+            Open Live SQL / Python Labs
+          </button>
+        </div>
+
+        <div className="stats-strip">
+          <div className="stat-item">
+            <strong>{chapters.length} Modules</strong>
+            <span>Cloud, Data Eng, SQL &amp; Python</span>
+          </div>
+          <div className="stat-item">
+            <strong>{totalTopics} Topics</strong>
+            <span>Detailed book-faithful walkthroughs</span>
+          </div>
+          <div className="stat-item">
+            <strong>2 Live Labs</strong>
+            <span>In-browser SQLite WASM &amp; Python 3</span>
+          </div>
+          <div className="stat-item">
+            <strong>
+              {completedCount}/{totalTopics}
+            </strong>
+            <span>Topics completed by you</span>
+          </div>
+        </div>
+      </section>
+
+      {/* Four Core Pillars */}
+      <div className="section-header">
+        <div>
+          <div className="section-kicker">Core Disciplines</div>
+          <h2>Everything Needed for Cloud &amp; Data Engineering</h2>
+          <p className="section-sub">
+            How Cloud infrastructure, Data Engineering pipelines, Relational SQL, and Python fit together on CloudOpsSolution.
+          </p>
+        </div>
+      </div>
+
+      <section className="pillars-grid">
+        {/* Pillar 1: Cloud Computing */}
+        <article className="pillar-card">
+          <div className="pillar-top">
+            <span
+              className="pillar-icon"
+              style={{ background: 'var(--accent-cloud-soft)', color: 'var(--accent-cloud)' }}
+            >
+              <Cloud size={22} />
+            </span>
+            <span
+              className="pillar-tag"
+              style={{ background: 'var(--accent-cloud-soft)', color: 'var(--accent-cloud)' }}
+            >
+              Cloud &amp; CloudOps
+            </span>
+          </div>
+          <h3>Cloud Computing &amp; Infrastructure</h3>
+          <p>
+            Architect resilient systems on AWS, Azure, and GCP without rack servers. Understand compute models,
+            durable object storage, networking, IAM least privilege, and PaaS cloud deployment.
+          </p>
+          <ul className="pillar-list">
+            <li>
+              <Server size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--accent-cloud)' }} />
+              <span>
+                <strong>Compute Models:</strong> IaaS (EC2/VMs), Containers (Docker/EKS), PaaS (PythonAnywhere), Serverless (Lambda)
+              </span>
+            </li>
+            <li>
+              <HardDrive size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--accent-cloud)' }} />
+              <span>
+                <strong>Storage &amp; Managed DBs:</strong> S3/GCS/Blob Object Storage, Block disks, RDS &amp; Cloud SQL
+              </span>
+            </li>
+            <li>
+              <ShieldCheck size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--accent-cloud)' }} />
+              <span>
+                <strong>Security &amp; Resilience:</strong> Multi-AZ failover, VPC subnets, IAM Roles &amp; Secrets Management
+              </span>
+            </li>
+          </ul>
+          <div className="pillar-footer">
+            <button type="button" className="link-btn" onClick={() => onOpenTrack('cloud-de')}>
+              Read Cloud Foundations <ArrowRight size={15} />
+            </button>
+          </div>
+        </article>
+
+        {/* Pillar 2: Data Engineering */}
+        <article className="pillar-card">
+          <div className="pillar-top">
+            <span
+              className="pillar-icon"
+              style={{ background: 'var(--accent-de-soft)', color: 'var(--accent-de)' }}
+            >
+              <Workflow size={22} />
+            </span>
+            <span
+              className="pillar-tag"
+              style={{ background: 'var(--accent-de-soft)', color: 'var(--accent-de)' }}
+            >
+              Data Engineering
+            </span>
+          </div>
+          <h3>Data Engineering &amp; Pipelines</h3>
+          <p>
+            Design reliable data highways that ingest raw events, validate schemas, normalize operational tables,
+            and power cloud data warehouses and analytics dashboards.
+          </p>
+          <ul className="pillar-list">
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--accent-de)' }} />
+              <span>
+                <strong>ETL vs. ELT Pipelines:</strong> Batch orchestration (Airflow/cron) &amp; real-time streaming
+              </span>
+            </li>
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--accent-de)' }} />
+              <span>
+                <strong>OLTP vs. OLAP:</strong> 3NF relational stores vs. columnar Star Schema Warehouses &amp; Lakehouses
+              </span>
+            </li>
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--accent-de)' }} />
+              <span>
+                <strong>Data Quality &amp; ACID:</strong> Constraints, idempotent loads, partitioning &amp; query indexing
+              </span>
+            </li>
+          </ul>
+          <div className="pillar-footer">
+            <button
+              type="button"
+              className="link-btn"
+              onClick={() => onOpenTopic('cloud-de', 'data-engineering-core', 'etl-elt-oltp-olap')}
+            >
+              Explore Data Pipelines <ArrowRight size={15} />
+            </button>
+          </div>
+        </article>
+
+        {/* Pillar 3: SQL Mastery */}
+        <article className="pillar-card">
+          <div className="pillar-top">
+            <span
+              className="pillar-icon"
+              style={{ background: 'var(--accent-sql-soft)', color: 'var(--accent-sql)' }}
+            >
+              <Database size={22} />
+            </span>
+            <span
+              className="pillar-tag"
+              style={{ background: 'var(--accent-sql-soft)', color: 'var(--accent-sql)' }}
+            >
+              Head First SQL
+            </span>
+          </div>
+          <h3>SQL Mastery Track</h3>
+          <p>
+            Every chapter and topic from <em>Head First SQL</em> explained faithfully—from{' '}
+            <code>CREATE TABLE</code> and <code>SELECT</code> through Normalization, Joins, Subqueries, Views, ACID
+            Transactions, and User Security.
+          </p>
+          <ul className="pillar-list">
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--accent-sql)' }} />
+              <span>
+                <strong>Core DML &amp; Filtering:</strong> <code>my_contacts</code>, <code>easy_drinks</code>, <code>clown_info</code>, <code>LIKE</code>, <code>CASE</code>, <code>GROUP BY</code>
+              </span>
+            </li>
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--accent-sql)' }} />
+              <span>
+                <strong>Relational Modeling:</strong> 1NF, 2NF, 3NF, Foreign Keys, Junction Tables, Inner/Outer/Self Joins
+              </span>
+            </li>
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--accent-sql)' }} />
+              <span>
+                <strong>Production Defense:</strong> <code>CHECK</code>, Views, <code>START TRANSACTION</code>/<code>COMMIT</code>, <code>GRANT</code> &amp; Roles
+              </span>
+            </li>
+          </ul>
+          <div className="pillar-footer">
+            <button type="button" className="link-btn" onClick={() => onOpenTrack('sql')}>
+              Open SQL Curriculum <ArrowRight size={15} />
+            </button>
+            <button type="button" className="preset-chip" onClick={() => onOpenLabs('sql')}>
+              Try Live SQL
+            </button>
+          </div>
+        </article>
+
+        {/* Pillar 4: Python Mastery */}
+        <article className="pillar-card">
+          <div className="pillar-top">
+            <span
+              className="pillar-icon"
+              style={{ background: 'var(--accent-py-soft)', color: 'var(--accent-py)' }}
+            >
+              <Code2 size={22} />
+            </span>
+            <span
+              className="pillar-tag"
+              style={{ background: 'var(--accent-py-soft)', color: 'var(--accent-py)' }}
+            >
+              Head First Python 2e
+            </span>
+          </div>
+          <h3>Python Programming Track</h3>
+          <p>
+            Every chapter from <em>Head First Python</em>—from lists, dicts, sets, and tuples to Flask webapps,
+            DB-API databases, OOP classes, context managers, decorators, exceptions, threading, and generators.
+          </p>
+          <ul className="pillar-list">
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--accent-py)' }} />
+              <span>
+                <strong>Core Data &amp; Reuse:</strong> Slicing (<code>panic.py</code>), frequency dicts, <code>vsearch.py</code> modules &amp; PyPI
+              </span>
+            </li>
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--accent-py)' }} />
+              <span>
+                <strong>Web, Files &amp; SQL DB-API:</strong> Flask + Jinja2 templates, <code>with open()</code>, <code>UseDatabase</code> context manager
+              </span>
+            </li>
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--accent-py)' }} />
+              <span>
+                <strong>Advanced Python:</strong> Decorators, Custom Exceptions, <code>Thread</code>ing, Comprehensions &amp; <code>yield</code> Generators
+              </span>
+            </li>
+          </ul>
+          <div className="pillar-footer">
+            <button type="button" className="link-btn" onClick={() => onOpenTrack('python')}>
+              Open Python Curriculum <ArrowRight size={15} />
+            </button>
+            <button type="button" className="preset-chip" onClick={() => onOpenLabs('python')}>
+              Try Live Python
+            </button>
+          </div>
+        </article>
+      </section>
+
+      {/* End-to-End Architecture Flow */}
+      <section style={{ marginTop: '2.75rem' }} className="pipeline-box">
+        <div className="section-kicker">How It All Connects</div>
+        <h2 style={{ fontSize: '1.45rem', marginBottom: '0.35rem' }}>
+          The CloudOpsSolution Data Engineering Blueprint
+        </h2>
+        <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.94rem' }}>
+          Every topic in our SQL and Python tracks builds directly toward real-world Cloud &amp; Data Engineering systems:
+        </p>
+
+        <div className="pipeline-stages">
+          <div className="stage-card">
+            <div className="stage-step">STAGE 01 · EXTRACT (PYTHON)</div>
+            <h4>Ingest &amp; Stream Data</h4>
+            <p>
+              Use Python functions, CSV readers, comprehensions, and memory-safe <code>yield</code> generators (Ch. 4, 6, 12)
+              wrapped in <code>try/except</code> handlers (Ch. 11).
+            </p>
+          </div>
+          <div className="stage-card">
+            <div className="stage-step">STAGE 02 · LAND (CLOUD)</div>
+            <h4>Object Storage &amp; IAM</h4>
+            <p>
+              Land immutable raw logs and datasets into Cloud Object Storage (S3/GCS/Blob) guarded by least-privilege
+              IAM Roles and multi-AZ durability.
+            </p>
+          </div>
+          <div className="stage-card">
+            <div className="stage-step">STAGE 03 · MODEL (SQL)</div>
+            <h4>3NF Tables &amp; DB-API</h4>
+            <p>
+              Connect Python via Context Managers (Ch. 8–9) and DB-API (Ch. 7) to load normalized 3NF relational tables
+              protected by Primary/Foreign Keys and ACID transactions (SQL Ch. 4, 7, 11).
+            </p>
+          </div>
+          <div className="stage-card">
+            <div className="stage-step">STAGE 04 · SERVE (CLOUD + SQL)</div>
+            <h4>Transform, Views &amp; Apps</h4>
+            <p>
+              Join, aggregate (<code>GROUP BY</code>), and expose curated <code>VIEW</code>s with RBAC{' '}
+              <code>GRANT</code>/<code>ROLE</code> controls (SQL Ch. 6–12) or serve via Flask webapps deployed to the cloud!
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Interactive Chapter Directory */}
+      <div className="section-header">
+        <div>
+          <div className="section-kicker">Complete Curriculum Explorer</div>
+          <h2>Browse Every Chapter &amp; Topic</h2>
+          <p className="section-sub">
+            Select any track below and jump straight into any Head First chapter or CloudOps module.
+          </p>
+        </div>
+
+        <div className="track-tabs">
+          <button
+            type="button"
+            className={`track-tab-btn ${directoryTrack === 'sql' ? 'active' : ''}`}
+            onClick={() => setDirectoryTrack('sql')}
+          >
+            SQL ({sqlChapters.length} Chapters)
+          </button>
+          <button
+            type="button"
+            className={`track-tab-btn ${directoryTrack === 'python' ? 'active' : ''}`}
+            onClick={() => setDirectoryTrack('python')}
+          >
+            Python ({pythonChapters.length} Chapters)
+          </button>
+          <button
+            type="button"
+            className={`track-tab-btn ${directoryTrack === 'cloud-de' ? 'active' : ''}`}
+            onClick={() => setDirectoryTrack('cloud-de')}
+          >
+            Cloud &amp; Data Eng ({cloudChapters.length} Modules)
+          </button>
+        </div>
+      </div>
+
+      <section className="chapters-grid">
+        {visibleDirectoryChapters.map((ch) => {
+          const doneInChapter = ch.topics.filter((t) => completedTopics[`${ch.id}:${t.id}`]).length;
+          return (
+            <div key={ch.id} className="chapter-preview-card">
+              <div className="chapter-badge-row">
+                <span>{ch.numberLabel}</span>
+                <span>
+                  {doneInChapter}/{ch.topics.length} done
+                </span>
+              </div>
+              <h3 style={{ fontSize: '1.08rem' }}>{ch.title}</h3>
+              <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                {ch.summary}
+              </p>
+
+              <div className="chapter-topic-pills">
+                {ch.topics.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    className="topic-pill"
+                    onClick={() => onOpenTopic(ch.track, ch.id, t.id)}
+                  >
+                    {completedTopics[`${ch.id}:${t.id}`] ? '✓ ' : ''}
+                    {t.title}
+                  </button>
+                ))}
+              </div>
+
+              <div style={{ marginTop: 'auto', paddingTop: '0.5rem' }}>
+                <button
+                  type="button"
+                  className="link-btn"
+                  onClick={() => onOpenTopic(ch.track, ch.id, ch.topics[0].id)}
+                >
+                  <BookOpen size={14} /> Start {ch.numberLabel} <ArrowRight size={14} />
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </section>
+    </main>
+  );
+}
