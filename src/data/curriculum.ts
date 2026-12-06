@@ -8,6 +8,7 @@ import { interviewDesignChapters } from './interviewDesign';
 import { pyDataChapters } from './pyDataEng';
 import { cloudNetAiChapters } from './cloudOpsPro';
 import { projectsMulticloudChapters } from './projectsMulticloud';
+import { terraformSreChapters } from './terraformSre';
 import { linuxChapters } from './linux';
 import { sqlPart1Chapters } from './sql/sqlPart1';
 import { sqlPart2Chapters } from './sql/sqlPart2';
@@ -35,6 +36,7 @@ export const allChapters: Chapter[] = [
   ...pyDataChapters,
   ...cloudNetAiChapters,
   ...projectsMulticloudChapters,
+  ...terraformSreChapters,
   ...interviewDesignChapters,
   ...dockerChapters,
   ...k8sChapters,

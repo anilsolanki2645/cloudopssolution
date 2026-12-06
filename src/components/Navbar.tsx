@@ -158,6 +158,14 @@ export function Navbar({
           </button>
           <button
             type="button"
+            className={`nav-tab ${activeView === 'track' && activeTrack === 'terraform-sre' ? 'active' : ''}`}
+            onClick={() => onSelectTrack('terraform-sre')}
+          >
+            <Layers size={15} />
+            Terraform &amp; SRE
+          </button>
+          <button
+            type="button"
             className={`nav-tab ${activeView === 'labs' ? 'active' : ''}`}
             onClick={() => onOpenLabs('sql')}
           >
@@ -288,6 +296,13 @@ export function Navbar({
           onClick={() => onSelectTrack('projects-multicloud')}
         >
           Projects
+        </button>
+        <button
+          type="button"
+          className={`nav-tab ${activeView === 'track' && activeTrack === 'terraform-sre' ? 'active' : ''}`}
+          onClick={() => onSelectTrack('terraform-sre')}
+        >
+          Terraform &amp; SRE
         </button>
         <button
           type="button"

@@ -100,6 +100,7 @@ export function App() {
           track === 'py-data' ||
           track === 'cloud-net-ai' ||
           track === 'projects-multicloud' ||
+          track === 'terraform-sre' ||
           track === 'docker' ||
           track === 'k8s' ||
           track === 'sql' ||

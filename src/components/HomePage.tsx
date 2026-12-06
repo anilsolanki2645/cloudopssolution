@@ -42,6 +42,7 @@ export function HomePage({
   const pyDataChapters = chapters.filter((c) => c.track === 'py-data');
   const cloudNetAiChapters = chapters.filter((c) => c.track === 'cloud-net-ai');
   const projectsChapters = chapters.filter((c) => c.track === 'projects-multicloud');
+  const terraformSreChapters = chapters.filter((c) => c.track === 'terraform-sre');
   const dockerChapters = chapters.filter((c) => c.track === 'docker');
   const k8sChapters = chapters.filter((c) => c.track === 'k8s');
   const linuxChapters = chapters.filter((c) => c.track === 'linux');
@@ -68,7 +69,9 @@ export function HomePage({
                     ? cloudNetAiChapters
                     : directoryTrack === 'projects-multicloud'
                       ? projectsChapters
-                      : directoryTrack === 'docker'
+                      : directoryTrack === 'terraform-sre'
+                        ? terraformSreChapters
+                        : directoryTrack === 'docker'
                   ? dockerChapters
                   : directoryTrack === 'k8s'
                     ? k8sChapters
@@ -784,6 +787,42 @@ export function HomePage({
             </button>
           </div>
         </article>
+
+        <article className="pillar-card">
+          <div className="pillar-icon k8s">
+            <Server size={22} />
+          </div>
+          <h3>Terraform, GitOps &amp; SRE Observability</h3>
+          <p>
+            Provision cloud infrastructure as code, automate Kubernetes drift healing with Helm &amp; ArgoCD,
+            and run production systems with Prometheus, OpenTelemetry, and SLO error budgets.
+          </p>
+          <ul className="pillar-list">
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--brand)' }} />
+              <span>
+                <strong>Terraform IaC:</strong> Remote S3 state locking, reusable modules, <code>for_each</code> &amp; drift checks
+              </span>
+            </li>
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--brand)' }} />
+              <span>
+                <strong>GitOps:</strong> Parameterized Helm Charts + ArgoCD pull-based auto-sync &amp; self-heal
+              </span>
+            </li>
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--brand)' }} />
+              <span>
+                <strong>Observability &amp; SRE:</strong> PromQL, Grafana, OpenTelemetry, SLIs/SLOs &amp; error budgets
+              </span>
+            </li>
+          </ul>
+          <div className="pillar-footer">
+            <button type="button" className="link-btn" onClick={() => onOpenTrack('terraform-sre')}>
+              Open Terraform &amp; SRE ({terraformSreChapters.length} Modules) <ArrowRight size={15} />
+            </button>
+          </div>
+        </article>
       </section>
 
       {/* End-to-End Architecture Flow */}
@@ -926,6 +965,13 @@ export function HomePage({
             onClick={() => setDirectoryTrack('projects-multicloud')}
           >
             Projects &amp; Azure/GCP ({projectsChapters.length} Modules)
+          </button>
+          <button
+            type="button"
+            className={`track-tab-btn ${directoryTrack === 'terraform-sre' ? 'active' : ''}`}
+            onClick={() => setDirectoryTrack('terraform-sre')}
+          >
+            Terraform &amp; SRE ({terraformSreChapters.length} Modules)
           </button>
         </div>
       </div>
