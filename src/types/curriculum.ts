@@ -7,6 +7,7 @@ export type TrackId =
   | 'interview-design'
   | 'py-data'
   | 'cloud-net-ai'
+  | 'projects-multicloud'
   | 'sql'
   | 'python'
   | 'linux';

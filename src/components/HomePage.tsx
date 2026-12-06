@@ -41,6 +41,7 @@ export function HomePage({
   const interviewChapters = chapters.filter((c) => c.track === 'interview-design');
   const pyDataChapters = chapters.filter((c) => c.track === 'py-data');
   const cloudNetAiChapters = chapters.filter((c) => c.track === 'cloud-net-ai');
+  const projectsChapters = chapters.filter((c) => c.track === 'projects-multicloud');
   const dockerChapters = chapters.filter((c) => c.track === 'docker');
   const k8sChapters = chapters.filter((c) => c.track === 'k8s');
   const linuxChapters = chapters.filter((c) => c.track === 'linux');
@@ -65,7 +66,9 @@ export function HomePage({
                   ? pyDataChapters
                   : directoryTrack === 'cloud-net-ai'
                     ? cloudNetAiChapters
-                    : directoryTrack === 'docker'
+                    : directoryTrack === 'projects-multicloud'
+                      ? projectsChapters
+                      : directoryTrack === 'docker'
                   ? dockerChapters
                   : directoryTrack === 'k8s'
                     ? k8sChapters
@@ -733,6 +736,54 @@ export function HomePage({
             </button>
           </div>
         </article>
+
+        {/* Pillar 13: Multi-Cloud (Azure/GCP) & Capstone Projects */}
+        <article className="pillar-card">
+          <div className="pillar-top">
+            <span
+              className="pillar-icon"
+              style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }}
+            >
+              <Sparkles size={22} />
+            </span>
+            <span
+              className="pillar-tag"
+              style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }}
+            >
+              Multi-Cloud &amp; Capstones
+            </span>
+          </div>
+          <h3>Azure, GCP &amp; Capstone Projects</h3>
+          <p>
+            Translate AWS skills directly to Azure and Google Cloud, plus walk through 3 complete end-to-end
+            portfolio projects ready for production and interviews.
+          </p>
+          <ul className="pillar-list">
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--brand)' }} />
+              <span>
+                <strong>Multi-Cloud Map:</strong> AWS vs. Azure vs. GCP (S3/ADLS/GCS, Kinesis/PubSub, Redshift/BigQuery)
+              </span>
+            </li>
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--brand)' }} />
+              <span>
+                <strong>Data Capstones:</strong> Medallion Lakehouse (Bronze/Silver/Gold) &amp; Real-Time Fraud Streaming
+              </span>
+            </li>
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--brand)' }} />
+              <span>
+                <strong>CloudOps Capstone:</strong> FastAPI + PostgreSQL + Multi-Stage Docker + GitHub Actions + K8s
+              </span>
+            </li>
+          </ul>
+          <div className="pillar-footer">
+            <button type="button" className="link-btn" onClick={() => onOpenTrack('projects-multicloud')}>
+              Open Projects &amp; Multi-Cloud ({projectsChapters.length} Modules) <ArrowRight size={15} />
+            </button>
+          </div>
+        </article>
       </section>
 
       {/* End-to-End Architecture Flow */}
@@ -868,6 +919,13 @@ export function HomePage({
             onClick={() => setDirectoryTrack('cloud-net-ai')}
           >
             VPC &amp; AI RAG ({cloudNetAiChapters.length} Modules)
+          </button>
+          <button
+            type="button"
+            className={`track-tab-btn ${directoryTrack === 'projects-multicloud' ? 'active' : ''}`}
+            onClick={() => setDirectoryTrack('projects-multicloud')}
+          >
+            Projects &amp; Azure/GCP ({projectsChapters.length} Modules)
           </button>
         </div>
       </div>

@@ -150,6 +150,14 @@ export function Navbar({
           </button>
           <button
             type="button"
+            className={`nav-tab ${activeView === 'track' && activeTrack === 'projects-multicloud' ? 'active' : ''}`}
+            onClick={() => onSelectTrack('projects-multicloud')}
+          >
+            <Layers size={15} />
+            Projects &amp; Azure/GCP
+          </button>
+          <button
+            type="button"
             className={`nav-tab ${activeView === 'labs' ? 'active' : ''}`}
             onClick={() => onOpenLabs('sql')}
           >
@@ -273,6 +281,13 @@ export function Navbar({
           onClick={() => onSelectTrack('cloud-net-ai')}
         >
           VPC &amp; AI
+        </button>
+        <button
+          type="button"
+          className={`nav-tab ${activeView === 'track' && activeTrack === 'projects-multicloud' ? 'active' : ''}`}
+          onClick={() => onSelectTrack('projects-multicloud')}
+        >
+          Projects
         </button>
         <button
           type="button"

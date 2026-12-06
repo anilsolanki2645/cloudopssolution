@@ -92,6 +92,10 @@ export function Footer({ onNavigateHome, onSelectTrack, onOpenLabs, onOpenLegal 
             <Layers size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
             VPC, Observability &amp; AI RAG
           </button>
+          <button type="button" className="preset-chip" onClick={() => onSelectTrack('projects-multicloud')}>
+            <Layers size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+            Multi-Cloud &amp; Projects
+          </button>
           <button type="button" className="preset-chip" onClick={() => onOpenLabs('sql')}>
             <Terminal size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
             Live SQL / Python Labs
