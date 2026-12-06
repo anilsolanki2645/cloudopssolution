@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import {
   Database,
   Code2,
@@ -10,8 +11,26 @@ import {
   Home,
   Sparkles,
   Flame,
+  ChevronDown,
 } from 'lucide-react';
 import type { TrackId } from '../types/curriculum';
+
+const ALL_TRACK_ITEMS: { id: TrackId; label: string; group: string }[] = [
+  { id: 'sql', label: 'SQL Mastery', group: 'Core Foundations' },
+  { id: 'python', label: 'Python Mastery', group: 'Core Foundations' },
+  { id: 'linux', label: 'Linux & Bash', group: 'Core Foundations' },
+  { id: 'cloud-de', label: 'Cloud & Data Eng', group: 'Data & Cloud' },
+  { id: 'aws-de', label: 'AWS Data Eng', group: 'Data & Cloud' },
+  { id: 'data-stack', label: 'Spark, Airflow & dbt', group: 'Data & Cloud' },
+  { id: 'py-data', label: 'pandas, boto3 & FastAPI', group: 'Data & Cloud' },
+  { id: 'docker', label: 'Docker & Containers', group: 'DevOps & SRE' },
+  { id: 'k8s', label: 'Kubernetes & CI/CD', group: 'DevOps & SRE' },
+  { id: 'terraform-sre', label: 'Terraform, GitOps & SRE', group: 'DevOps & SRE' },
+  { id: 'cloud-net-ai', label: 'VPC, Observability & AI RAG', group: 'DevOps & SRE' },
+  { id: 'interview-design', label: 'System Design & Interview', group: 'Careers & Capstones' },
+  { id: 'interview-arena', label: 'Interview & Outage Arena', group: 'Careers & Capstones' },
+  { id: 'projects-multicloud', label: 'Projects & Azure/GCP', group: 'Careers & Capstones' },
+];
 
 export type ActiveView = 'home' | 'track' | 'labs' | 'legal';
 
@@ -46,6 +65,26 @@ export function Navbar({
   streakDays,
   totalXp,
 }: NavbarProps) {
+  const [tracksOpen, setTracksOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setTracksOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setTracksOpen(false);
+    };
+    document.addEventListener('mousedown', onDocClick);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
+
   return (
     <header className="navbar">
       <div className="navbar-inner">
@@ -70,35 +109,11 @@ export function Navbar({
           </button>
           <button
             type="button"
-            className={`nav-tab ${activeView === 'track' && activeTrack === 'cloud-de' ? 'active' : ''}`}
-            onClick={() => onSelectTrack('cloud-de')}
-          >
-            <Layers size={15} />
-            Cloud &amp; Data Eng
-          </button>
-          <button
-            type="button"
-            className={`nav-tab ${activeView === 'track' && activeTrack === 'aws-de' ? 'active' : ''}`}
-            onClick={() => onSelectTrack('aws-de')}
-          >
-            <Database size={15} />
-            AWS Data Eng
-          </button>
-          <button
-            type="button"
-            className={`nav-tab ${activeView === 'track' && activeTrack === 'data-stack' ? 'active' : ''}`}
-            onClick={() => onSelectTrack('data-stack')}
-          >
-            <Layers size={15} />
-            Spark &amp; dbt
-          </button>
-          <button
-            type="button"
             className={`nav-tab ${activeView === 'track' && activeTrack === 'sql' ? 'active' : ''}`}
             onClick={() => onSelectTrack('sql')}
           >
             <Database size={15} />
-            SQL Mastery
+            SQL
           </button>
           <button
             type="button"
@@ -106,80 +121,54 @@ export function Navbar({
             onClick={() => onSelectTrack('python')}
           >
             <Code2 size={15} />
-            Python Mastery
+            Python
           </button>
           <button
             type="button"
-            className={`nav-tab ${activeView === 'track' && activeTrack === 'py-data' ? 'active' : ''}`}
-            onClick={() => onSelectTrack('py-data')}
-          >
-            <Code2 size={15} />
-            pandas &amp; boto3
-          </button>
-          <button
-            type="button"
-            className={`nav-tab ${activeView === 'track' && activeTrack === 'linux' ? 'active' : ''}`}
-            onClick={() => onSelectTrack('linux')}
-          >
-            <Terminal size={15} />
-            Linux &amp; Bash
-          </button>
-          <button
-            type="button"
-            className={`nav-tab ${activeView === 'track' && activeTrack === 'docker' ? 'active' : ''}`}
-            onClick={() => onSelectTrack('docker')}
+            className={`nav-tab ${activeView === 'track' && activeTrack === 'aws-de' ? 'active' : ''}`}
+            onClick={() => onSelectTrack('aws-de')}
           >
             <Layers size={15} />
-            Docker
+            AWS DE
           </button>
-          <button
-            type="button"
-            className={`nav-tab ${activeView === 'track' && activeTrack === 'k8s' ? 'active' : ''}`}
-            onClick={() => onSelectTrack('k8s')}
-          >
-            <Layers size={15} />
-            K8s &amp; CI/CD
-          </button>
-          <button
-            type="button"
-            className={`nav-tab ${activeView === 'track' && activeTrack === 'interview-design' ? 'active' : ''}`}
-            onClick={() => onSelectTrack('interview-design')}
-          >
-            <Database size={15} />
-            System Design
-          </button>
-          <button
-            type="button"
-            className={`nav-tab ${activeView === 'track' && activeTrack === 'cloud-net-ai' ? 'active' : ''}`}
-            onClick={() => onSelectTrack('cloud-net-ai')}
-          >
-            <Layers size={15} />
-            VPC &amp; AI RAG
-          </button>
-          <button
-            type="button"
-            className={`nav-tab ${activeView === 'track' && activeTrack === 'projects-multicloud' ? 'active' : ''}`}
-            onClick={() => onSelectTrack('projects-multicloud')}
-          >
-            <Layers size={15} />
-            Projects &amp; Azure/GCP
-          </button>
-          <button
-            type="button"
-            className={`nav-tab ${activeView === 'track' && activeTrack === 'terraform-sre' ? 'active' : ''}`}
-            onClick={() => onSelectTrack('terraform-sre')}
-          >
-            <Layers size={15} />
-            Terraform &amp; SRE
-          </button>
-          <button
-            type="button"
-            className={`nav-tab ${activeView === 'track' && activeTrack === 'interview-arena' ? 'active' : ''}`}
-            onClick={() => onSelectTrack('interview-arena')}
-          >
-            <Layers size={15} />
-            Interview Arena
-          </button>
+
+          <div className="tracks-dropdown-wrap" ref={dropdownRef}>
+            <button
+              type="button"
+              className={`nav-tab ${activeView === 'track' && !['sql', 'python', 'aws-de'].includes(activeTrack) ? 'active' : ''}`}
+              onClick={() => setTracksOpen((prev) => !prev)}
+              aria-expanded={tracksOpen}
+            >
+              <Layers size={15} />
+              All Tracks ({ALL_TRACK_ITEMS.length})
+              <ChevronDown
+                size={14}
+                style={{ transform: tracksOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }}
+              />
+            </button>
+
+            {tracksOpen && (
+              <div className="tracks-dropdown-menu" role="menu">
+                <div className="tracks-dropdown-grid">
+                  {ALL_TRACK_ITEMS.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`tracks-dropdown-item ${activeView === 'track' && activeTrack === item.id ? 'active' : ''}`}
+                      onClick={() => {
+                        onSelectTrack(item.id);
+                        setTracksOpen(false);
+                      }}
+                    >
+                      <span className="tracks-dropdown-group">{item.group}</span>
+                      <span className="tracks-dropdown-label">{item.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
           <button
             type="button"
             className={`nav-tab ${activeView === 'labs' ? 'active' : ''}`}
