@@ -26,7 +26,7 @@ export const CAREER_PATHS: CareerPath[] = [
     id: 'fullstack-interview',
     title: 'Data & Cloud Interview Ready',
     tagline: 'Core coding, PySpark/dbt, System Design & End-to-End Portfolio Projects',
-    tracks: ['sql', 'python', 'py-data', 'data-stack', 'interview-design', 'projects-multicloud'],
+    tracks: ['sql', 'python', 'py-data', 'data-stack', 'interview-design', 'interview-arena', 'projects-multicloud'],
   },
 ];
 

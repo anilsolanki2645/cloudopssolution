@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Play, RotateCcw, Database, Code2, Table as TableIcon, Loader2 } from 'lucide-react';
+import { Play, RotateCcw, Database, Code2, Table as TableIcon, Loader2, Trophy, CheckCircle2 } from 'lucide-react';
 import {
   executeSqlQuery,
   getSeededDatabase,
@@ -126,6 +126,94 @@ print("Grouped by destination:", when)`,
   },
 ];
 
+interface SqlChallenge {
+  id: string;
+  title: string;
+  prompt: string;
+  starterSql: string;
+  expectedRowsJson: string;
+  hint: string;
+}
+
+const SQL_CHALLENGES: SqlChallenge[] = [
+  {
+    id: 'sql-ch1',
+    title: 'Challenge 1: Filter Austin Contacts',
+    prompt: "Query `my_contacts` and return `first_name, last_name` for everyone in `'Austin, TX'`.",
+    starterSql: `SELECT first_name, last_name\nFROM my_contacts\nWHERE location = '';`,
+    expectedRowsJson: JSON.stringify([['Nigel', 'Funches']]),
+    hint: "Set WHERE location = 'Austin, TX'",
+  },
+  {
+    id: 'sql-ch2',
+    title: 'Challenge 2: Top Cookie Seller',
+    prompt: 'Return `first_name, ROUND(SUM(sales), 2) AS total_sales` for the #1 highest-selling person in `cookie_sales`.',
+    starterSql: `SELECT first_name, ROUND(SUM(sales), 2) AS total_sales\nFROM cookie_sales\nGROUP BY first_name\nORDER BY total_sales DESC\nLIMIT 1;`,
+    expectedRowsJson: JSON.stringify([['Lindsey', 58.8]]),
+    hint: 'Group by first_name, order by total_sales DESC, and LIMIT 1.',
+  },
+  {
+    id: 'sql-ch3',
+    title: 'Challenge 3: 2nd Highest Salary',
+    prompt: 'Classic interview question: Return the 2nd highest `salary` from `job_current` (single row, single column).',
+    starterSql: `SELECT salary\nFROM job_current\nORDER BY salary DESC\nLIMIT 1 OFFSET 1;`,
+    expectedRowsJson: JSON.stringify([[92000]]),
+    hint: 'Sort salary DESC and use LIMIT 1 OFFSET 1 (or a subquery with < MAX(salary)).',
+  },
+  {
+    id: 'sql-ch4',
+    title: 'Challenge 4: Boys Without a Toy',
+    prompt: 'Use a `LEFT JOIN` between `boys` and `toys` to return `b.boy` for any boy who has no toy (`t.toy_id IS NULL`).',
+    starterSql: `SELECT b.boy\nFROM boys b\nLEFT JOIN toys t ON b.toy_id = t.toy_id\nWHERE t.toy_id IS NULL;`,
+    expectedRowsJson: JSON.stringify([['Timmy']]),
+    hint: 'Filter WHERE t.toy_id IS NULL after the LEFT JOIN.',
+  },
+];
+
+interface PythonChallenge {
+  id: string;
+  title: string;
+  prompt: string;
+  starterCode: string;
+  expectedStdout: string;
+  hint: string;
+}
+
+const PYTHON_CHALLENGES: PythonChallenge[] = [
+  {
+    id: 'py-ch1',
+    title: 'Challenge 1: Deduplicate & Sort Events',
+    prompt: 'Given `events = ["e1", "e2", "e1", "e3", "e2"]`, print the sorted unique list.',
+    starterCode: `events = ["e1", "e2", "e1", "e3", "e2"]\n# Print sorted unique event IDs\nprint(sorted(set(events)))`,
+    expectedStdout: "['e1', 'e2', 'e3']",
+    hint: 'Use sorted(set(events)) and print it.',
+  },
+  {
+    id: 'py-ch2',
+    title: 'Challenge 2: Count Word Frequency',
+    prompt: 'Count how many times `"etl"` appears in `"etl sql etl python etl"` and print the integer count.',
+    starterCode: `text = "etl sql etl python etl"\n# Print the count of "etl"\nprint(text.split().count("etl"))`,
+    expectedStdout: '3',
+    hint: 'Split the string on spaces and count "etl".',
+  },
+  {
+    id: 'py-ch3',
+    title: 'Challenge 3: Flatten Nested Batches',
+    prompt: 'Flatten `batches = [[1, 2], [3, 4], [5]]` into a single list `[1, 2, 3, 4, 5]` and print it.',
+    starterCode: `batches = [[1, 2], [3, 4], [5]]\nflat = [x for b in batches for x in b]\nprint(flat)`,
+    expectedStdout: '[1, 2, 3, 4, 5]',
+    hint: 'Use a nested list comprehension: [x for b in batches for x in b].',
+  },
+  {
+    id: 'py-ch4',
+    title: 'Challenge 4: Sum High-Value Orders',
+    prompt: 'Sum `amt` for all orders where `amt >= 100` and print the total.',
+    starterCode: `orders = [{"id": 1, "amt": 40}, {"id": 2, "amt": 150}, {"id": 3, "amt": 220}]\ntotal = sum(o["amt"] for o in orders if o["amt"] >= 100)\nprint(total)`,
+    expectedStdout: '370',
+    hint: 'Use sum(o["amt"] for o in orders if o["amt"] >= 100).',
+  },
+];
+
 export function LiveLabs({ initialTab, initialSql, initialPython, onLabRun }: LiveLabsProps) {
   const [activeTab, setActiveTab] = useState<'sql' | 'python'>(initialTab);
   const [sqlText, setSqlText] = useState(initialSql || SQL_PRESETS[0].sql);
@@ -137,6 +225,27 @@ export function LiveLabs({ initialTab, initialSql, initialPython, onLabRun }: Li
 
   const [pyResult, setPyResult] = useState<PythonExecutionResult | null>(null);
   const [pyLoading, setPyLoading] = useState(false);
+
+  const [activeSqlChallengeId, setActiveSqlChallengeId] = useState<string | null>(null);
+  const [activePyChallengeId, setActivePyChallengeId] = useState<string | null>(null);
+
+  const activeSqlChallenge = SQL_CHALLENGES.find((c) => c.id === activeSqlChallengeId) ?? null;
+  const activePyChallenge = PYTHON_CHALLENGES.find((c) => c.id === activePyChallengeId) ?? null;
+
+  const sqlChallengePassed = Boolean(
+    activeSqlChallenge &&
+      sqlResult &&
+      !sqlResult.error &&
+      sqlResult.results[0] &&
+      JSON.stringify(sqlResult.results[0].values) === activeSqlChallenge.expectedRowsJson
+  );
+
+  const pyChallengePassed = Boolean(
+    activePyChallenge &&
+      pyResult &&
+      !pyResult.error &&
+      pyResult.stdout.trim() === activePyChallenge.expectedStdout
+  );
 
   const refreshTables = async () => {
     const t = await listTablesWithCounts();
@@ -221,11 +330,56 @@ export function LiveLabs({ initialTab, initialSql, initialPython, onLabRun }: Li
                   key={p.label}
                   type="button"
                   className="preset-chip"
-                  onClick={() => setSqlText(p.sql)}
+                  onClick={() => {
+                    setActiveSqlChallengeId(null);
+                    setSqlText(p.sql);
+                  }}
                 >
                   {p.label}
                 </button>
               ))}
+            </div>
+
+            <div
+              style={{
+                border: '1px solid var(--border)',
+                borderRadius: 'var(--radius-sm)',
+                padding: '0.7rem 0.85rem',
+                background: 'var(--bg-subtle)',
+                marginBottom: '0.75rem',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.82rem', fontWeight: 700, marginBottom: '0.45rem' }}>
+                <Trophy size={14} style={{ color: 'var(--accent-py)' }} />
+                Auto-Graded SQL Practice Challenges
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+                {SQL_CHALLENGES.map((ch) => (
+                  <button
+                    key={ch.id}
+                    type="button"
+                    className="preset-chip"
+                    style={
+                      activeSqlChallengeId === ch.id
+                        ? { background: 'var(--brand)', color: '#fff', borderColor: 'var(--brand)' }
+                        : undefined
+                    }
+                    onClick={() => {
+                      setActiveSqlChallengeId(ch.id);
+                      setSqlText(ch.starterSql);
+                      setSqlResult(null);
+                    }}
+                  >
+                    {ch.title}
+                  </button>
+                ))}
+              </div>
+              {activeSqlChallenge && (
+                <div style={{ marginTop: '0.55rem', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                  <strong>Goal:</strong> {activeSqlChallenge.prompt}{' '}
+                  <span style={{ color: 'var(--text-muted)' }}>({activeSqlChallenge.hint})</span>
+                </div>
+              )}
             </div>
 
             <textarea
@@ -249,6 +403,24 @@ export function LiveLabs({ initialTab, initialSql, initialPython, onLabRun }: Li
 
             {sqlResult && (
               <div style={{ marginTop: '1.25rem' }}>
+                {activeSqlChallenge && !sqlResult.error && (
+                  <div
+                    className={`callout ${sqlChallengePassed ? 'callout-anatomy' : 'callout-watch-out'}`}
+                    style={{ marginBottom: '0.85rem' }}
+                  >
+                    <div className="callout-title" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <CheckCircle2 size={15} />
+                      {sqlChallengePassed
+                        ? 'Challenge Passed! (+10 XP)'
+                        : 'Not quite yet — check your query'}
+                    </div>
+                    <p>
+                      {sqlChallengePassed
+                        ? 'Exact match with the expected result set!'
+                        : `Hint: ${activeSqlChallenge.hint}`}
+                    </p>
+                  </div>
+                )}
                 {sqlResult.error ? (
                   <div className="callout callout-watch-out">
                     <div className="callout-title">SQL Error</div>
@@ -340,11 +512,56 @@ export function LiveLabs({ initialTab, initialSql, initialPython, onLabRun }: Li
                   key={p.label}
                   type="button"
                   className="preset-chip"
-                  onClick={() => setPyText(p.code)}
+                  onClick={() => {
+                    setActivePyChallengeId(null);
+                    setPyText(p.code);
+                  }}
                 >
                   {p.label}
                 </button>
               ))}
+            </div>
+
+            <div
+              style={{
+                border: '1px solid var(--border)',
+                borderRadius: 'var(--radius-sm)',
+                padding: '0.7rem 0.85rem',
+                background: 'var(--bg-subtle)',
+                marginBottom: '0.75rem',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.82rem', fontWeight: 700, marginBottom: '0.45rem' }}>
+                <Trophy size={14} style={{ color: 'var(--accent-py)' }} />
+                Auto-Graded Python Practice Challenges
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+                {PYTHON_CHALLENGES.map((ch) => (
+                  <button
+                    key={ch.id}
+                    type="button"
+                    className="preset-chip"
+                    style={
+                      activePyChallengeId === ch.id
+                        ? { background: 'var(--brand)', color: '#fff', borderColor: 'var(--brand)' }
+                        : undefined
+                    }
+                    onClick={() => {
+                      setActivePyChallengeId(ch.id);
+                      setPyText(ch.starterCode);
+                      setPyResult(null);
+                    }}
+                  >
+                    {ch.title}
+                  </button>
+                ))}
+              </div>
+              {activePyChallenge && (
+                <div style={{ marginTop: '0.55rem', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                  <strong>Goal:</strong> {activePyChallenge.prompt}{' '}
+                  <span style={{ color: 'var(--text-muted)' }}>({activePyChallenge.hint})</span>
+                </div>
+              )}
             </div>
 
             <textarea
@@ -367,6 +584,24 @@ export function LiveLabs({ initialTab, initialSql, initialPython, onLabRun }: Li
 
             {pyResult && (
               <div style={{ marginTop: '1.25rem' }}>
+                {activePyChallenge && !pyResult.error && (
+                  <div
+                    className={`callout ${pyChallengePassed ? 'callout-anatomy' : 'callout-watch-out'}`}
+                    style={{ marginBottom: '0.85rem' }}
+                  >
+                    <div className="callout-title" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <CheckCircle2 size={15} />
+                      {pyChallengePassed
+                        ? 'Challenge Passed! (+10 XP)'
+                        : 'Not quite yet — check your output'}
+                    </div>
+                    <p>
+                      {pyChallengePassed
+                        ? `Exact stdout match: ${activePyChallenge.expectedStdout}`
+                        : `Expected stdout: ${activePyChallenge.expectedStdout} (${activePyChallenge.hint})`}
+                    </p>
+                  </div>
+                )}
                 {pyResult.error ? (
                   <div className="callout callout-watch-out">
                     <div className="callout-title">Runtime Notice</div>

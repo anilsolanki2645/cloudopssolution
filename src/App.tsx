@@ -116,6 +116,7 @@ export function App() {
           track === 'cloud-net-ai' ||
           track === 'projects-multicloud' ||
           track === 'terraform-sre' ||
+          track === 'interview-arena' ||
           track === 'docker' ||
           track === 'k8s' ||
           track === 'sql' ||

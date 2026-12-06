@@ -37,6 +37,7 @@ const TRACK_SHORT_LABEL: Record<TrackId, string> = {
   'cloud-net-ai': 'VPC & AI RAG',
   'projects-multicloud': 'Projects & Azure/GCP',
   'terraform-sre': 'Terraform & SRE',
+  'interview-arena': 'Interview Arena',
   'interview-design': 'System Design',
   docker: 'Docker',
   k8s: 'Kubernetes',
@@ -77,6 +78,7 @@ export function HomePage({
   const cloudNetAiChapters = chapters.filter((c) => c.track === 'cloud-net-ai');
   const projectsChapters = chapters.filter((c) => c.track === 'projects-multicloud');
   const terraformSreChapters = chapters.filter((c) => c.track === 'terraform-sre');
+  const interviewArenaChapters = chapters.filter((c) => c.track === 'interview-arena');
   const dockerChapters = chapters.filter((c) => c.track === 'docker');
   const k8sChapters = chapters.filter((c) => c.track === 'k8s');
   const linuxChapters = chapters.filter((c) => c.track === 'linux');
@@ -137,7 +139,9 @@ export function HomePage({
                       ? projectsChapters
                       : directoryTrack === 'terraform-sre'
                         ? terraformSreChapters
-                        : directoryTrack === 'docker'
+                        : directoryTrack === 'interview-arena'
+                          ? interviewArenaChapters
+                          : directoryTrack === 'docker'
                   ? dockerChapters
                   : directoryTrack === 'k8s'
                     ? k8sChapters
@@ -1097,6 +1101,42 @@ export function HomePage({
             </button>
           </div>
         </article>
+
+        <article className="pillar-card">
+          <div className="pillar-icon sql">
+            <Trophy size={22} />
+          </div>
+          <h3>Interview &amp; Troubleshooting Arena</h3>
+          <p>
+            Practice top SQL &amp; Python coding drills, diagnose real production outages, and turn your
+            projects into recruiter-ready resume bullets.
+          </p>
+          <ul className="pillar-list">
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--brand)' }} />
+              <span>
+                <strong>SQL &amp; Python Drills:</strong> Window functions, <code>LAG()</code>, O(1) dedup &amp; retries
+              </span>
+            </li>
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--brand)' }} />
+              <span>
+                <strong>Outage Playbook:</strong> <code>CrashLoopBackOff</code>, S3 KMS errors, full inodes &amp; Airflow
+              </span>
+            </li>
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--brand)' }} />
+              <span>
+                <strong>Career Playbook:</strong> Google X-Y-Z resume bullets &amp; portfolio README checklist
+              </span>
+            </li>
+          </ul>
+          <div className="pillar-footer">
+            <button type="button" className="link-btn" onClick={() => onOpenTrack('interview-arena')}>
+              Open Interview Arena ({interviewArenaChapters.length} Modules) <ArrowRight size={15} />
+            </button>
+          </div>
+        </article>
       </section>
 
       {/* End-to-End Architecture Flow */}
@@ -1246,6 +1286,13 @@ export function HomePage({
             onClick={() => setDirectoryTrack('terraform-sre')}
           >
             Terraform &amp; SRE ({terraformSreChapters.length} Modules)
+          </button>
+          <button
+            type="button"
+            className={`track-tab-btn ${directoryTrack === 'interview-arena' ? 'active' : ''}`}
+            onClick={() => setDirectoryTrack('interview-arena')}
+          >
+            Interview Arena ({interviewArenaChapters.length} Modules)
           </button>
         </div>
       </div>

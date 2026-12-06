@@ -9,6 +9,7 @@ export type TrackId =
   | 'cloud-net-ai'
   | 'projects-multicloud'
   | 'terraform-sre'
+  | 'interview-arena'
   | 'sql'
   | 'python'
   | 'linux';

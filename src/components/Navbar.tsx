@@ -174,6 +174,14 @@ export function Navbar({
           </button>
           <button
             type="button"
+            className={`nav-tab ${activeView === 'track' && activeTrack === 'interview-arena' ? 'active' : ''}`}
+            onClick={() => onSelectTrack('interview-arena')}
+          >
+            <Layers size={15} />
+            Interview Arena
+          </button>
+          <button
+            type="button"
             className={`nav-tab ${activeView === 'labs' ? 'active' : ''}`}
             onClick={() => onOpenLabs('sql')}
           >
@@ -331,6 +339,13 @@ export function Navbar({
           onClick={() => onSelectTrack('terraform-sre')}
         >
           Terraform &amp; SRE
+        </button>
+        <button
+          type="button"
+          className={`nav-tab ${activeView === 'track' && activeTrack === 'interview-arena' ? 'active' : ''}`}
+          onClick={() => onSelectTrack('interview-arena')}
+        >
+          Interview Arena
         </button>
         <button
           type="button"

@@ -100,6 +100,10 @@ export function Footer({ onNavigateHome, onSelectTrack, onOpenLabs, onOpenLegal 
             <Layers size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
             Terraform &amp; SRE
           </button>
+          <button type="button" className="preset-chip" onClick={() => onSelectTrack('interview-arena')}>
+            <Layers size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+            Interview Arena
+          </button>
           <button type="button" className="preset-chip" onClick={() => onOpenLabs('sql')}>
             <Terminal size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
             Live SQL / Python Labs
