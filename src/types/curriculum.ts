@@ -1,4 +1,13 @@
-export type TrackId = 'cloud-de' | 'aws-de' | 'docker' | 'k8s' | 'data-stack' | 'sql' | 'python' | 'linux';
+export type TrackId =
+  | 'cloud-de'
+  | 'aws-de'
+  | 'docker'
+  | 'k8s'
+  | 'data-stack'
+  | 'interview-design'
+  | 'sql'
+  | 'python'
+  | 'linux';
 
 export interface CodeBlock {
   title?: string;

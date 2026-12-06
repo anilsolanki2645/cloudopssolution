@@ -4,6 +4,7 @@ import { awsDeChapters } from './awsDe';
 import { dockerChapters } from './docker';
 import { k8sChapters } from './kubernetes';
 import { dataStackChapters } from './dataStack';
+import { interviewDesignChapters } from './interviewDesign';
 import { linuxChapters } from './linux';
 import { sqlPart1Chapters } from './sql/sqlPart1';
 import { sqlPart2Chapters } from './sql/sqlPart2';
@@ -28,6 +29,7 @@ export const allChapters: Chapter[] = [
   ...cloudDeChapters,
   ...awsDeChapters,
   ...dataStackChapters,
+  ...interviewDesignChapters,
   ...dockerChapters,
   ...k8sChapters,
   ...linuxChapters,

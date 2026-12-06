@@ -80,6 +80,10 @@ export function Footer({ onNavigateHome, onSelectTrack, onOpenLabs, onOpenLegal 
             <Layers size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
             K8s &amp; CI/CD
           </button>
+          <button type="button" className="preset-chip" onClick={() => onSelectTrack('interview-design')}>
+            <Database size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+            System Design &amp; Interview
+          </button>
           <button type="button" className="preset-chip" onClick={() => onOpenLabs('sql')}>
             <Terminal size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
             Live SQL / Python Labs

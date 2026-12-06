@@ -38,6 +38,7 @@ export function HomePage({
   const cloudChapters = chapters.filter((c) => c.track === 'cloud-de');
   const awsDeChapters = chapters.filter((c) => c.track === 'aws-de');
   const dataStackChapters = chapters.filter((c) => c.track === 'data-stack');
+  const interviewChapters = chapters.filter((c) => c.track === 'interview-design');
   const dockerChapters = chapters.filter((c) => c.track === 'docker');
   const k8sChapters = chapters.filter((c) => c.track === 'k8s');
   const linuxChapters = chapters.filter((c) => c.track === 'linux');
@@ -56,11 +57,13 @@ export function HomePage({
             ? awsDeChapters
             : directoryTrack === 'data-stack'
               ? dataStackChapters
-              : directoryTrack === 'docker'
-                ? dockerChapters
-                : directoryTrack === 'k8s'
-                  ? k8sChapters
-                  : cloudChapters;
+              : directoryTrack === 'interview-design'
+                ? interviewChapters
+                : directoryTrack === 'docker'
+                  ? dockerChapters
+                  : directoryTrack === 'k8s'
+                    ? k8sChapters
+                    : cloudChapters;
 
   return (
     <main className="container">
@@ -580,6 +583,54 @@ export function HomePage({
             </button>
           </div>
         </article>
+
+        {/* Pillar 10: Data Modeling, Kafka & System Design */}
+        <article className="pillar-card">
+          <div className="pillar-top">
+            <span
+              className="pillar-icon"
+              style={{ background: 'var(--accent-sql-soft)', color: 'var(--accent-sql)' }}
+            >
+              <Workflow size={22} />
+            </span>
+            <span
+              className="pillar-tag"
+              style={{ background: 'var(--accent-sql-soft)', color: 'var(--accent-sql)' }}
+            >
+              System Design &amp; Prep
+            </span>
+          </div>
+          <h3>Data Modeling, Kafka &amp; System Design</h3>
+          <p>
+            Level up for senior roles: SQL CTEs &amp; Window Functions, Star Schema &amp; SCD Type 1/2/3, Kafka
+            Partitions &amp; DLQs, Data Skew, and rapid-fire interview Q&amp;As.
+          </p>
+          <ul className="pillar-list">
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--accent-sql)' }} />
+              <span>
+                <strong>Advanced SQL:</strong> <code>WITH</code> CTEs, <code>ROW_NUMBER</code>, <code>DENSE_RANK</code>, <code>LAG</code>/<code>LEAD</code>
+              </span>
+            </li>
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--accent-sql)' }} />
+              <span>
+                <strong>Warehousing &amp; Kafka:</strong> Star Schema, SCD Type 2, Partitions &amp; Consumer Groups
+              </span>
+            </li>
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--accent-sql)' }} />
+              <span>
+                <strong>Architecture &amp; Prep:</strong> Small Files, Skew, Redis, CAP Theorem &amp; Interview Cheat Sheet
+              </span>
+            </li>
+          </ul>
+          <div className="pillar-footer">
+            <button type="button" className="link-btn" onClick={() => onOpenTrack('interview-design')}>
+              Open System Design ({interviewChapters.length} Modules) <ArrowRight size={15} />
+            </button>
+          </div>
+        </article>
       </section>
 
       {/* End-to-End Architecture Flow */}
@@ -694,6 +745,13 @@ export function HomePage({
             onClick={() => setDirectoryTrack('k8s')}
           >
             K8s &amp; CI/CD ({k8sChapters.length} Modules)
+          </button>
+          <button
+            type="button"
+            className={`track-tab-btn ${directoryTrack === 'interview-design' ? 'active' : ''}`}
+            onClick={() => setDirectoryTrack('interview-design')}
+          >
+            System Design ({interviewChapters.length} Modules)
           </button>
         </div>
       </div>
