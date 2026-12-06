@@ -10,121 +10,166 @@ interface FooterProps {
 }
 
 export function Footer({ onNavigateHome, onSelectTrack, onOpenLabs, onOpenLegal }: FooterProps) {
+  const year = new Date().getFullYear();
+
   return (
     <footer
       style={{
         borderTop: '1px solid var(--border)',
         background: 'var(--bg-elevated)',
-        padding: '2.2rem 1.25rem',
-        marginTop: '3rem',
+        padding: '2.5rem 1.25rem 1.5rem',
+        marginTop: '3.5rem',
       }}
     >
       <div
         style={{
           maxWidth: 1320,
           margin: '0 auto',
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))',
+          gap: '2rem',
+        }}
+      >
+        {/* Brand Column */}
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', fontWeight: 800, fontSize: '1.05rem' }}>
+            <img
+              src="/logo.jpg"
+              alt="CloudOpsSolution logo"
+              style={{ width: 32, height: 32, borderRadius: 8, objectFit: 'cover' }}
+            />
+            <span>CloudOpsSolution</span>
+          </div>
+          <p style={{ margin: '0.6rem 0 0', fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
+            Free, brain-friendly interactive academy for Cloud Infrastructure, AWS Data Engineering,
+            SQL, Python, Linux, Docker, Kubernetes, Terraform &amp; SRE.
+          </p>
+        </div>
+
+        {/* Popular Tracks */}
+        <div>
+          <h4 style={{ margin: '0 0 0.75rem', fontSize: '0.88rem', textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-muted)' }}>
+            Learning Tracks
+          </h4>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+            <button type="button" className="preset-chip" onClick={() => onSelectTrack('sql')}>
+              <Database size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+              SQL
+            </button>
+            <button type="button" className="preset-chip" onClick={() => onSelectTrack('python')}>
+              <Code2 size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+              Python
+            </button>
+            <button type="button" className="preset-chip" onClick={() => onSelectTrack('cloud-de')}>
+              <Layers size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+              Cloud &amp; DE
+            </button>
+            <button type="button" className="preset-chip" onClick={() => onSelectTrack('aws-de')}>
+              <Database size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+              AWS Data Eng
+            </button>
+            <button type="button" className="preset-chip" onClick={() => onSelectTrack('data-stack')}>
+              <Layers size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+              Spark &amp; dbt
+            </button>
+            <button type="button" className="preset-chip" onClick={() => onSelectTrack('py-data')}>
+              <Code2 size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+              pandas &amp; boto3
+            </button>
+            <button type="button" className="preset-chip" onClick={() => onSelectTrack('linux')}>
+              <Terminal size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+              Linux
+            </button>
+            <button type="button" className="preset-chip" onClick={() => onSelectTrack('docker')}>
+              <Layers size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+              Docker
+            </button>
+            <button type="button" className="preset-chip" onClick={() => onSelectTrack('k8s')}>
+              <Layers size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+              Kubernetes
+            </button>
+            <button type="button" className="preset-chip" onClick={() => onSelectTrack('terraform-sre')}>
+              <Layers size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+              Terraform &amp; SRE
+            </button>
+            <button type="button" className="preset-chip" onClick={() => onSelectTrack('data-quality-finops')}>
+              <Layers size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+              Data Quality &amp; FinOps
+            </button>
+            <button type="button" className="preset-chip" onClick={() => onSelectTrack('interview-design')}>
+              <Database size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+              System Design
+            </button>
+            <button type="button" className="preset-chip" onClick={() => onSelectTrack('interview-arena')}>
+              <Layers size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+              Interview Arena
+            </button>
+            <button type="button" className="preset-chip" onClick={() => onSelectTrack('cloud-net-ai')}>
+              <Layers size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+              VPC &amp; AI RAG
+            </button>
+            <button type="button" className="preset-chip" onClick={() => onSelectTrack('projects-multicloud')}>
+              <Layers size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+              Projects &amp; Azure/GCP
+            </button>
+          </div>
+        </div>
+
+        {/* Practice & Legal */}
+        <div>
+          <h4 style={{ margin: '0 0 0.75rem', fontSize: '0.88rem', textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-muted)' }}>
+            Practice &amp; Legal
+          </h4>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+            <button type="button" className="preset-chip" onClick={onNavigateHome}>
+              Home
+            </button>
+            <button type="button" className="preset-chip" onClick={() => onOpenLabs('sql')}>
+              <Terminal size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+              Live SQL Lab
+            </button>
+            <button type="button" className="preset-chip" onClick={() => onOpenLabs('python')}>
+              <Code2 size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+              Live Python Lab
+            </button>
+            <button type="button" className="preset-chip" onClick={() => onOpenLegal('about')}>
+              About
+            </button>
+            <button type="button" className="preset-chip" onClick={() => onOpenLegal('privacy-policy')}>
+              Privacy Policy
+            </button>
+            <button type="button" className="preset-chip" onClick={() => onOpenLegal('terms')}>
+              Terms of Use
+            </button>
+            <button type="button" className="preset-chip" onClick={() => onOpenLegal('contact')}>
+              Contact
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom Copyright Bar */}
+      <div
+        style={{
+          maxWidth: 1320,
+          margin: '1.75rem auto 0',
+          paddingTop: '1.15rem',
+          borderTop: '1px solid var(--border)',
           display: 'flex',
           flexWrap: 'wrap',
           justifyContent: 'space-between',
           alignItems: 'center',
-          gap: '1.25rem',
+          gap: '0.75rem',
+          fontSize: '0.82rem',
+          color: 'var(--text-muted)',
         }}
       >
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', fontWeight: 800 }}>
-            <img
-              src="/logo.jpg"
-              alt="CloudOpsSolution logo"
-              style={{ width: 28, height: 28, borderRadius: 7, objectFit: 'cover' }}
-            />
-            <span>CloudOpsSolution</span>
-          </div>
-          <p style={{ margin: '0.35rem 0 0', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-            Interactive Cloud, Data Engineering, SQL, Python &amp; Linux Learning Platform.
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
-          <button type="button" className="preset-chip" onClick={onNavigateHome}>
-            Home
-          </button>
-          <button type="button" className="preset-chip" onClick={() => onSelectTrack('cloud-de')}>
-            <Layers size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-            Cloud &amp; Data Eng
-          </button>
-          <button type="button" className="preset-chip" onClick={() => onSelectTrack('aws-de')}>
-            <Database size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-            AWS Data Eng
-          </button>
-          <button type="button" className="preset-chip" onClick={() => onSelectTrack('data-stack')}>
-            <Layers size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-            Spark, Airflow &amp; dbt
-          </button>
-          <button type="button" className="preset-chip" onClick={() => onSelectTrack('sql')}>
-            <Database size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-            SQL Track
-          </button>
-          <button type="button" className="preset-chip" onClick={() => onSelectTrack('python')}>
-            <Code2 size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-            Python Track
-          </button>
-          <button type="button" className="preset-chip" onClick={() => onSelectTrack('py-data')}>
-            <Code2 size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-            pandas &amp; boto3
-          </button>
-          <button type="button" className="preset-chip" onClick={() => onSelectTrack('linux')}>
-            <Terminal size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-            Linux &amp; Bash
-          </button>
-          <button type="button" className="preset-chip" onClick={() => onSelectTrack('docker')}>
-            <Layers size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-            Docker
-          </button>
-          <button type="button" className="preset-chip" onClick={() => onSelectTrack('k8s')}>
-            <Layers size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-            K8s &amp; CI/CD
-          </button>
-          <button type="button" className="preset-chip" onClick={() => onSelectTrack('interview-design')}>
-            <Database size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-            System Design &amp; Interview
-          </button>
-          <button type="button" className="preset-chip" onClick={() => onSelectTrack('cloud-net-ai')}>
-            <Layers size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-            VPC, Observability &amp; AI RAG
-          </button>
-          <button type="button" className="preset-chip" onClick={() => onSelectTrack('projects-multicloud')}>
-            <Layers size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-            Multi-Cloud &amp; Projects
-          </button>
-          <button type="button" className="preset-chip" onClick={() => onSelectTrack('terraform-sre')}>
-            <Layers size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-            Terraform &amp; SRE
-          </button>
-          <button type="button" className="preset-chip" onClick={() => onSelectTrack('interview-arena')}>
-            <Layers size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-            Interview Arena
-          </button>
-          <button type="button" className="preset-chip" onClick={() => onSelectTrack('data-quality-finops')}>
-            <Layers size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-            Data Quality &amp; FinOps
-          </button>
-          <button type="button" className="preset-chip" onClick={() => onOpenLabs('sql')}>
-            <Terminal size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-            Live SQL / Python Labs
-          </button>
-          <button type="button" className="preset-chip" onClick={() => onOpenLegal('about')}>
-            About
-          </button>
-          <button type="button" className="preset-chip" onClick={() => onOpenLegal('privacy-policy')}>
-            Privacy Policy
-          </button>
-          <button type="button" className="preset-chip" onClick={() => onOpenLegal('terms')}>
-            Terms of Use
-          </button>
-          <button type="button" className="preset-chip" onClick={() => onOpenLegal('contact')}>
-            Contact
-          </button>
-        </div>
+        <span>
+          &copy; {year} <strong>CloudOpsSolution</strong>. All rights reserved.
+        </span>
+        <span>
+          www.cloudopssolution.site · Cloud, Data Engineering, SQL, Python &amp; DevOps Academy
+        </span>
       </div>
     </footer>
   );
