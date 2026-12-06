@@ -9,6 +9,7 @@ interface FooterProps {
   onOpenLegal: (page: LegalPageId) => void;
   onOpenCheatSheets?: () => void;
   onOpenTutorials?: () => void;
+  onOpenPractice?: () => void;
 }
 
 export function Footer({
@@ -18,6 +19,7 @@ export function Footer({
   onOpenLegal,
   onOpenCheatSheets,
   onOpenTutorials,
+  onOpenPractice,
 }: FooterProps) {
   const year = new Date().getFullYear();
 
@@ -144,6 +146,11 @@ export function Footer({
             {onOpenTutorials && (
               <button type="button" className="preset-chip" onClick={onOpenTutorials}>
                 Platform Tutorials
+              </button>
+            )}
+            {onOpenPractice && (
+              <button type="button" className="preset-chip" onClick={onOpenPractice}>
+                Practice Simulators
               </button>
             )}
             {onOpenCheatSheets && (

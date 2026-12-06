@@ -1,0 +1,50 @@
+import { useState } from 'react';
+import { Cpu, Sparkles } from 'lucide-react';
+import { ArchitectureSimulator } from './ArchitectureSimulator';
+
+export type PracticeToolId = 'architecture' | 'incidents' | 'finops' | 'mock-interview';
+
+interface PracticeHubProps {
+  onAwardXp: (key: string, xp: number) => void;
+  solvedItems: Record<string, boolean>;
+}
+
+export function PracticeHub({ onAwardXp, solvedItems }: PracticeHubProps) {
+  const [activeTool, setActiveTool] = useState<PracticeToolId>('architecture');
+
+  return (
+    <main className="container">
+      <div className="section-header" style={{ marginTop: 0 }}>
+        <div>
+          <div className="section-kicker" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <Sparkles size={14} /> Interactive Practice Arena
+          </div>
+          <h1 style={{ fontSize: '2rem', margin: '0.25rem 0 0.4rem' }}>
+            Cloud &amp; Data Engineering Simulators
+          </h1>
+          <p className="section-sub">
+            Design real-world architectures, diagnose outages, estimate FinOps savings, and practice timed mock interviews.
+          </p>
+        </div>
+      </div>
+
+      <div className="track-tabs" style={{ marginBottom: '1.5rem' }}>
+        <button
+          type="button"
+          className={`track-tab-btn ${activeTool === 'architecture' ? 'active' : ''}`}
+          onClick={() => setActiveTool('architecture')}
+        >
+          <Cpu size={14} style={{ verticalAlign: 'middle', marginRight: 5 }} />
+          1. Build the Pipeline
+        </button>
+      </div>
+
+      {activeTool === 'architecture' && (
+        <ArchitectureSimulator
+          solvedIds={solvedItems}
+          onSolved={(id) => onAwardXp(id, 25)}
+        />
+      )}
+    </main>
+  );
+}

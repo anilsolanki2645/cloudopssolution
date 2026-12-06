@@ -10,6 +10,7 @@ import {
   Sparkles,
   Flame,
   ChevronDown,
+  Cpu,
 } from 'lucide-react';
 import type { TrackId } from '../types/curriculum';
 
@@ -31,7 +32,7 @@ const ALL_TRACK_ITEMS: { id: TrackId; label: string; group: string }[] = [
   { id: 'projects-multicloud', label: 'Projects & Azure/GCP', group: 'Careers & Capstones' },
 ];
 
-export type ActiveView = 'home' | 'track' | 'labs' | 'tutorials' | 'legal';
+export type ActiveView = 'home' | 'track' | 'labs' | 'tutorials' | 'practice' | 'legal';
 
 interface NavbarProps {
   activeView: ActiveView;
@@ -40,6 +41,7 @@ interface NavbarProps {
   onSelectTrack: (track: TrackId) => void;
   onOpenLabs: (tab?: 'sql' | 'python') => void;
   onOpenTutorials: () => void;
+  onOpenPractice: () => void;
   onOpenSearch: () => void;
   onOpenFlashcards: () => void;
   theme: 'light' | 'dark';
@@ -57,6 +59,7 @@ export function Navbar({
   onSelectTrack,
   onOpenLabs,
   onOpenTutorials,
+  onOpenPractice,
   onOpenSearch,
   onOpenFlashcards,
   theme,
@@ -156,11 +159,19 @@ export function Navbar({
           </button>
           <button
             type="button"
+            className={`nav-tab ${activeView === 'practice' ? 'active' : ''}`}
+            onClick={onOpenPractice}
+          >
+            <Cpu size={15} />
+            Practice
+          </button>
+          <button
+            type="button"
             className={`nav-tab ${activeView === 'labs' ? 'active' : ''}`}
             onClick={() => onOpenLabs('sql')}
           >
             <Terminal size={15} />
-            Live Labs
+            Labs
           </button>
         </nav>
 
@@ -334,6 +345,13 @@ export function Navbar({
           onClick={onOpenTutorials}
         >
           Tutorials
+        </button>
+        <button
+          type="button"
+          className={`nav-tab ${activeView === 'practice' ? 'active' : ''}`}
+          onClick={onOpenPractice}
+        >
+          Practice
         </button>
         <button
           type="button"

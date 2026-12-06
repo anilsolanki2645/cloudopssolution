@@ -4,6 +4,7 @@ import { HomePage } from './components/HomePage';
 import { TutorialReader } from './components/TutorialReader';
 import { LiveLabs } from './components/LiveLabs';
 import { TutorialsHub } from './components/TutorialsHub';
+import { PracticeHub } from './components/PracticeHub';
 import { SearchModal } from './components/SearchModal';
 import { FlashcardsModal } from './components/FlashcardsModal';
 import { CheatSheetsModal } from './components/CheatSheetsModal';
@@ -53,6 +54,14 @@ export function App() {
   const [completedTutorials, setCompletedTutorials] = useState<Record<string, boolean>>(() => {
     try {
       const raw = localStorage.getItem('cloudopssolution_tutorials_v1');
+      return raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [solvedPractice, setSolvedPractice] = useState<Record<string, boolean>>(() => {
+    try {
+      const raw = localStorage.getItem('cloudopssolution_practice_v1');
       return raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
     } catch {
       return {};
@@ -115,6 +124,10 @@ export function App() {
         const parts = hash.split('/');
         setTutorialId(parts[1] || undefined);
         setActiveView('tutorials');
+        return;
+      }
+      if (hash === 'practice') {
+        setActiveView('practice');
         return;
       }
       const parts = hash.split('/');
@@ -219,6 +232,26 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const openPractice = () => {
+    window.location.hash = 'practice';
+    setActiveView('practice');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handlePracticeAwardXp = (key: string, xp: number) => {
+    setSolvedPractice((prev) => {
+      if (prev[key]) return prev;
+      const next = { ...prev, [key]: true };
+      try {
+        localStorage.setItem('cloudopssolution_practice_v1', JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      setGamification((g) => recordLearningActivity(g, xp));
+      return next;
+    });
+  };
+
   const handleTutorialComplete = (id: string) => {
     setCompletedTutorials((prev) => {
       if (prev[id]) return prev;
@@ -283,6 +316,7 @@ export function App() {
         onSelectTrack={openTrack}
         onOpenLabs={openLabs}
         onOpenTutorials={() => openTutorials()}
+        onOpenPractice={openPractice}
         onOpenSearch={() => setSearchOpen(true)}
         onOpenFlashcards={() => setFlashcardsOpen(true)}
         theme={theme}
@@ -341,6 +375,13 @@ export function App() {
           />
         )}
 
+        {activeView === 'practice' && (
+          <PracticeHub
+            solvedItems={solvedPractice}
+            onAwardXp={handlePracticeAwardXp}
+          />
+        )}
+
         {activeView === 'legal' && (
           <LegalPages
             page={legalPage}
@@ -357,6 +398,7 @@ export function App() {
         onOpenLegal={openLegal}
         onOpenCheatSheets={() => setCheatSheetsOpen(true)}
         onOpenTutorials={() => openTutorials()}
+        onOpenPractice={openPractice}
       />
 
       {searchOpen && (
