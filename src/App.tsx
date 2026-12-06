@@ -98,6 +98,7 @@ export function App() {
           track === 'data-stack' ||
           track === 'interview-design' ||
           track === 'py-data' ||
+          track === 'cloud-net-ai' ||
           track === 'docker' ||
           track === 'k8s' ||
           track === 'sql' ||

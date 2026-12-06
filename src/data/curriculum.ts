@@ -6,6 +6,7 @@ import { k8sChapters } from './kubernetes';
 import { dataStackChapters } from './dataStack';
 import { interviewDesignChapters } from './interviewDesign';
 import { pyDataChapters } from './pyDataEng';
+import { cloudNetAiChapters } from './cloudOpsPro';
 import { linuxChapters } from './linux';
 import { sqlPart1Chapters } from './sql/sqlPart1';
 import { sqlPart2Chapters } from './sql/sqlPart2';
@@ -31,6 +32,7 @@ export const allChapters: Chapter[] = [
   ...awsDeChapters,
   ...dataStackChapters,
   ...pyDataChapters,
+  ...cloudNetAiChapters,
   ...interviewDesignChapters,
   ...dockerChapters,
   ...k8sChapters,

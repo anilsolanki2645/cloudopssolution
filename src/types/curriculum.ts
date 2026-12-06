@@ -6,6 +6,7 @@ export type TrackId =
   | 'data-stack'
   | 'interview-design'
   | 'py-data'
+  | 'cloud-net-ai'
   | 'sql'
   | 'python'
   | 'linux';

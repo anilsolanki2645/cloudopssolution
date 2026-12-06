@@ -40,6 +40,7 @@ export function HomePage({
   const dataStackChapters = chapters.filter((c) => c.track === 'data-stack');
   const interviewChapters = chapters.filter((c) => c.track === 'interview-design');
   const pyDataChapters = chapters.filter((c) => c.track === 'py-data');
+  const cloudNetAiChapters = chapters.filter((c) => c.track === 'cloud-net-ai');
   const dockerChapters = chapters.filter((c) => c.track === 'docker');
   const k8sChapters = chapters.filter((c) => c.track === 'k8s');
   const linuxChapters = chapters.filter((c) => c.track === 'linux');
@@ -62,7 +63,9 @@ export function HomePage({
                 ? interviewChapters
                 : directoryTrack === 'py-data'
                   ? pyDataChapters
-                  : directoryTrack === 'docker'
+                  : directoryTrack === 'cloud-net-ai'
+                    ? cloudNetAiChapters
+                    : directoryTrack === 'docker'
                   ? dockerChapters
                   : directoryTrack === 'k8s'
                     ? k8sChapters
@@ -682,6 +685,54 @@ export function HomePage({
             </button>
           </div>
         </article>
+
+        {/* Pillar 12: Cloud Networking, Observability & GenAI RAG */}
+        <article className="pillar-card">
+          <div className="pillar-top">
+            <span
+              className="pillar-icon"
+              style={{ background: 'var(--accent-cloud-soft)', color: 'var(--accent-cloud)' }}
+            >
+              <ShieldCheck size={22} />
+            </span>
+            <span
+              className="pillar-tag"
+              style={{ background: 'var(--accent-cloud-soft)', color: 'var(--accent-cloud)' }}
+            >
+              VPC · SRE · AI RAG
+            </span>
+          </div>
+          <h3>VPC Networking, SRE &amp; AI RAG Pipelines</h3>
+          <p>
+            Architect secure private VPC networks, monitor systems with Prometheus &amp; Grafana, and build modern
+            GenAI RAG pipelines with vector embeddings.
+          </p>
+          <ul className="pillar-list">
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--accent-cloud)' }} />
+              <span>
+                <strong>VPC &amp; TLS:</strong> Public/Private Subnets, NAT Gateway, Security Groups, ALB vs. NLB
+              </span>
+            </li>
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--accent-cloud)' }} />
+              <span>
+                <strong>Observability:</strong> 4 Golden Signals (Latency p99, Traffic, Errors, Saturation) &amp; OTel
+              </span>
+            </li>
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--accent-cloud)' }} />
+              <span>
+                <strong>GenAI Data Eng:</strong> Document chunking, embeddings, <code>pgvector</code> &amp; RAG search
+              </span>
+            </li>
+          </ul>
+          <div className="pillar-footer">
+            <button type="button" className="link-btn" onClick={() => onOpenTrack('cloud-net-ai')}>
+              Open VPC &amp; AI RAG ({cloudNetAiChapters.length} Modules) <ArrowRight size={15} />
+            </button>
+          </div>
+        </article>
       </section>
 
       {/* End-to-End Architecture Flow */}
@@ -810,6 +861,13 @@ export function HomePage({
             onClick={() => setDirectoryTrack('interview-design')}
           >
             System Design ({interviewChapters.length} Modules)
+          </button>
+          <button
+            type="button"
+            className={`track-tab-btn ${directoryTrack === 'cloud-net-ai' ? 'active' : ''}`}
+            onClick={() => setDirectoryTrack('cloud-net-ai')}
+          >
+            VPC &amp; AI RAG ({cloudNetAiChapters.length} Modules)
           </button>
         </div>
       </div>

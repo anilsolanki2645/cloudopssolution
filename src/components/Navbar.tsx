@@ -142,6 +142,14 @@ export function Navbar({
           </button>
           <button
             type="button"
+            className={`nav-tab ${activeView === 'track' && activeTrack === 'cloud-net-ai' ? 'active' : ''}`}
+            onClick={() => onSelectTrack('cloud-net-ai')}
+          >
+            <Layers size={15} />
+            VPC &amp; AI RAG
+          </button>
+          <button
+            type="button"
             className={`nav-tab ${activeView === 'labs' ? 'active' : ''}`}
             onClick={() => onOpenLabs('sql')}
           >
@@ -258,6 +266,13 @@ export function Navbar({
           onClick={() => onSelectTrack('interview-design')}
         >
           System Design
+        </button>
+        <button
+          type="button"
+          className={`nav-tab ${activeView === 'track' && activeTrack === 'cloud-net-ai' ? 'active' : ''}`}
+          onClick={() => onSelectTrack('cloud-net-ai')}
+        >
+          VPC &amp; AI
         </button>
         <button
           type="button"

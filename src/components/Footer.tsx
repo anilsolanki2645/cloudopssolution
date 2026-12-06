@@ -88,6 +88,10 @@ export function Footer({ onNavigateHome, onSelectTrack, onOpenLabs, onOpenLegal 
             <Database size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
             System Design &amp; Interview
           </button>
+          <button type="button" className="preset-chip" onClick={() => onSelectTrack('cloud-net-ai')}>
+            <Layers size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+            VPC, Observability &amp; AI RAG
+          </button>
           <button type="button" className="preset-chip" onClick={() => onOpenLabs('sql')}>
             <Terminal size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
             Live SQL / Python Labs
