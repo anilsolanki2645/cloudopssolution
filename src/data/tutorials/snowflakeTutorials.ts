@@ -613,4 +613,175 @@ ALTER TABLE retail_db.silver.customers ADD COLUMN IF NOT EXISTS loyalty_tier STR
       },
     ],
   },
+  {
+    id: 'snowflake-query-profile-spilling',
+    platform: 'Snowflake',
+    category: 'Performance & Tuning',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Diagnose & Fix Warehouse Memory Spilling in Query Profile',
+    summary:
+      'Identify queries spilling to local SSD or remote object storage via ACCOUNT_USAGE.QUERY_HISTORY and eliminate bottlenecks by pruning, rewriting joins, or scaling warehouse size.',
+    prerequisites: ['Snowsight access', 'ACCOUNTADMIN or MONITOR USAGE privileges on SNOWFLAKE.ACCOUNT_USAGE'],
+    outcome: 'Faster BI/ETL queries and lower credit waste from disk-bound warehouse operations.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Find Queries Spilling to Local & Remote Storage',
+        explanation: 'Query SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY for high BYTES_SPILLED_TO_REMOTE_STORAGE.',
+        language: 'sql',
+        code: `SELECT
+  QUERY_ID,
+  WAREHOUSE_NAME,
+  WAREHOUSE_SIZE,
+  ROUND(BYTES_SPILLED_TO_LOCAL_STORAGE / 1e9, 2) AS local_spill_gb,
+  ROUND(BYTES_SPILLED_TO_REMOTE_STORAGE / 1e9, 2) AS remote_spill_gb,
+  EXECUTION_TIME / 1000 AS exec_seconds
+FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY
+WHERE START_TIME >= DATEADD('day', -7, CURRENT_TIMESTAMP())
+  AND (BYTES_SPILLED_TO_LOCAL_STORAGE > 0 OR BYTES_SPILLED_TO_REMOTE_STORAGE > 0)
+ORDER BY BYTES_SPILLED_TO_REMOTE_STORAGE DESC
+LIMIT 20;`,
+        tip: 'Remote spilling (to S3/Blob/GCS) is orders of magnitude slower than local SSD spilling.',
+      },
+      {
+        stepNumber: 2,
+        title: 'Inspect Operators & Rewrite Exploding Joins',
+        explanation: 'Filter early before joins and replace SELECT * with explicit columns to shrink in-memory hash tables.',
+        language: 'sql',
+        code: `-- Before: joins full history before filtering
+-- After: push date predicate into CTEs and project only needed columns
+WITH recent_orders AS (
+  SELECT order_id, customer_id, order_total
+  FROM retail_db.silver.orders
+  WHERE order_date >= DATEADD('day', -30, CURRENT_DATE())
+)
+SELECT o.customer_id, SUM(o.order_total) AS total_30d
+FROM recent_orders o
+JOIN retail_db.silver.customers c ON o.customer_id = c.customer_id
+GROUP BY o.customer_id;`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Scale Up Warehouse Temporarily for Memory-Bound Jobs',
+        explanation: 'Each warehouse size step doubles available RAM; scale up for heavy batch transforms, then scale back down.',
+        language: 'sql',
+        code: `ALTER WAREHOUSE etl_wh SET WAREHOUSE_SIZE = 'LARGE';
+-- Run memory-intensive MERGE or windowing job here
+ALTER WAREHOUSE etl_wh SET WAREHOUSE_SIZE = 'SMALL';`,
+      },
+    ],
+  },
+  {
+    id: 'snowflake-cortex-ai-sql',
+    platform: 'Snowflake',
+    category: 'AI & ML',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Run LLM Sentiment & Summarization in SQL With Snowflake Cortex',
+    summary:
+      'Analyze customer support tickets and product reviews directly inside Snowflake SQL using built-in Cortex AI functions without moving data to external APIs.',
+    prerequisites: ['Snowflake account in a Cortex-supported region', 'SNOWFLAKE.CORTEX_USER database role'],
+    outcome: 'Serverless LLM enrichment pipelines running inside your Snowflake security boundary.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Grant Cortex Access & Create Sample Reviews Table',
+        explanation: 'Ensure your role has CORTEX_USER and stage sample unstructured text.',
+        language: 'sql',
+        code: `USE ROLE ACCOUNTADMIN;
+GRANT DATABASE ROLE SNOWFLAKE.CORTEX_USER TO ROLE ANALYST_ROLE;
+
+CREATE OR REPLACE TABLE retail_db.silver.support_tickets (
+  ticket_id STRING,
+  body STRING
+);
+INSERT INTO retail_db.silver.support_tickets VALUES
+  ('T-101', 'Delivery arrived two days late and the outer box was crushed, but support refunded me quickly.'),
+  ('T-102', 'Checkout page froze twice on mobile Safari before my card finally went through.');`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Score Sentiment & Summarize Tickets in SQL',
+        explanation: 'Call SNOWFLAKE.CORTEX.SENTIMENT and SUMMARIZE inline across rows.',
+        language: 'sql',
+        code: `SELECT
+  ticket_id,
+  ROUND(SNOWFLAKE.CORTEX.SENTIMENT(body), 3) AS sentiment_score,
+  SNOWFLAKE.CORTEX.SUMMARIZE(body) AS short_summary
+FROM retail_db.silver.support_tickets;`,
+        tip: 'SENTIMENT returns a float from -1.0 (negative) to +1.0 (positive).',
+      },
+      {
+        stepNumber: 3,
+        title: 'Classify & Extract JSON With COMPLETE',
+        explanation: 'Use SNOWFLAKE.CORTEX.COMPLETE with a hosted model to tag category and urgency.',
+        language: 'sql',
+        code: `SELECT
+  ticket_id,
+  SNOWFLAKE.CORTEX.COMPLETE(
+    'llama3.1-8b',
+    CONCAT(
+      'Classify this ticket into one category (Shipping, Billing, Bug) and urgency (Low, High). Return JSON only: ',
+      body
+    )
+  ) AS llm_classification
+FROM retail_db.silver.support_tickets;`,
+      },
+    ],
+  },
+  {
+    id: 'snowflake-row-access-policies',
+    platform: 'Snowflake',
+    category: 'Security & Governance',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Multi-Tenant Row-Level Security With Row Access Policies',
+    summary:
+      'Enforce strict tenant and regional data isolation on shared Snowflake tables using Row Access Policies and mapping tables.',
+    prerequisites: ['SECURITYADMIN or GOVERNANCE_ADMIN role', 'Shared fact table with a tenant_id or region column'],
+    outcome: 'One governed table serving multiple teams or customers with zero view-sprawl.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create a Role-to-Tenant Entitlement Mapping Table',
+        explanation: 'Decouple access rules from policy DDL by storing allowed roles and tenants in a lookup table.',
+        language: 'sql',
+        code: `CREATE OR REPLACE TABLE retail_db.security.tenant_entitlements (
+  role_name STRING,
+  tenant_id STRING
+);
+INSERT INTO retail_db.security.tenant_entitlements VALUES
+  ('TENANT_US_ROLE', 'US_EAST'),
+  ('TENANT_EU_ROLE', 'EU_WEST');`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Create the Row Access Policy',
+        explanation: 'Allow ADMIN roles full visibility while filtering all other roles via the mapping table.',
+        language: 'sql',
+        code: `CREATE OR REPLACE ROW ACCESS POLICY retail_db.security.tenant_isolation_policy
+AS (row_tenant_id STRING) RETURNS BOOLEAN ->
+  CURRENT_ROLE() IN ('ACCOUNTADMIN', 'SYSADMIN')
+  OR EXISTS (
+    SELECT 1
+    FROM retail_db.security.tenant_entitlements e
+    WHERE e.role_name = CURRENT_ROLE()
+      AND e.tenant_id = row_tenant_id
+  );`,
+        tip: 'Use IS_ROLE_IN_SESSION() instead of CURRENT_ROLE() if users inherit entitlements from secondary or nested roles.',
+      },
+      {
+        stepNumber: 3,
+        title: 'Attach Policy to Fact Table & Test Isolation',
+        explanation: 'Bind the policy to the tenant_id column and verify filtered results per role.',
+        language: 'sql',
+        code: `ALTER TABLE retail_db.silver.orders
+  ADD ROW ACCESS POLICY retail_db.security.tenant_isolation_policy ON (tenant_id);
+
+USE ROLE TENANT_EU_ROLE;
+SELECT tenant_id, COUNT(*) FROM retail_db.silver.orders GROUP BY tenant_id;`,
+      },
+    ],
+  },
 ];

@@ -573,4 +573,175 @@ SELECT dt, country, dau, events FROM analytics_gold.daily_kpis WHERE dt >= DATE_
       },
     ],
   },
+  {
+    id: 'gcp-bigquery-materialized-views',
+    platform: 'GCP',
+    category: 'Performance & FinOps',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Speed Up BI Queries & Cut Costs With BigQuery Materialized Views',
+    summary: 'Pre-compute aggregations that BigQuery auto-refreshes incrementally and uses via smart query tuning.',
+    prerequisites: ['BigQuery base table with a partitioned timestamp or date column'],
+    outcome: 'Sub-second BI dashboard queries with automatic incremental refresh and smart query rewrite.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create a Partitioned Materialized View',
+        explanation: 'Enable automatic background refresh every 30 minutes.',
+        language: 'sql',
+        code: `CREATE MATERIALIZED VIEW IF NOT EXISTS analytics_gold.mv_daily_revenue
+PARTITION BY dt
+OPTIONS (
+  enable_refresh = true,
+  refresh_interval_minutes = 30
+) AS
+SELECT
+  DATE(event_ts) AS dt,
+  country,
+  SUM(amount_usd) AS total_revenue,
+  COUNT(*) AS order_count
+FROM analytics.orders
+GROUP BY 1, 2;`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Query the Base Table & Benefit From Smart Tuning',
+        explanation: 'BigQuery automatically rewrites compatible queries on the base table to read from the materialized view.',
+        language: 'sql',
+        code: `SELECT DATE(event_ts) AS dt, SUM(amount_usd) AS revenue
+FROM analytics.orders
+WHERE DATE(event_ts) >= DATE_SUB(CURRENT_DATE(), INTERVAL 30 DAY)
+GROUP BY 1
+ORDER BY 1 DESC;`,
+        tip: 'Check the Execution Details tab in BigQuery Console to confirm smart tuning used mv_daily_revenue.',
+      },
+      {
+        stepNumber: 3,
+        title: 'Monitor Refresh Status & Watermark',
+        explanation: 'Verify when the materialized view was last refreshed via INFORMATION_SCHEMA.',
+        language: 'sql',
+        code: `SELECT table_name, last_refresh_time, refresh_watermark
+FROM analytics_gold.INFORMATION_SCHEMA.MATERIALIZED_VIEWS;`,
+      },
+    ],
+  },
+  {
+    id: 'gcp-cloud-workflows-etl',
+    platform: 'GCP',
+    category: 'Orchestration',
+    difficulty: 'Intermediate',
+    durationMinutes: 25,
+    title: 'Orchestrate Cloud Run + BigQuery Jobs With Google Cloud Workflows',
+    summary: 'Chain serverless Cloud Run extractors and BigQuery SQL transformations in YAML with built-in retries.',
+    prerequisites: ['Cloud Workflows API enabled', 'Cloud Run service + BigQuery dataset'],
+    outcome: 'Serverless, pay-per-step ETL orchestration without managing Airflow clusters.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Define `workflow.yaml` With Cloud Run + BigQuery Steps',
+        explanation: 'Call an ingestion endpoint on Cloud Run, then run a BigQuery merge job.',
+        language: 'bash',
+        code: `main:
+  params: [args]
+  steps:
+    - extract_to_gcs:
+        call: http.post
+        args:
+          url: https://ingest-service-xyz.a.run.app/run
+          auth:
+            type: OIDC
+          body:
+            run_date: \${args.run_date}
+        result: extract_res
+    - run_bq_transform:
+        call: googleapis.bigquery.v2.jobs.insert
+        args:
+          projectId: \${sys.get_env("GOOGLE_CLOUD_PROJECT_ID")}
+          body:
+            configuration:
+              query:
+                query: "CALL analytics.sp_merge_daily_orders();"
+                useLegacySql: false
+        result: bq_res
+    - return_status:
+        return:
+          extracted: \${extract_res.body}
+          bq_job: \${bq_res.jobReference.jobId}`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Deploy the Workflow With `gcloud`',
+        explanation: 'Attach a least-privilege service account with Cloud Run Invoker and BigQuery Job User roles.',
+        language: 'bash',
+        code: `gcloud workflows deploy daily-etl-workflow \\
+  --source=workflow.yaml \\
+  --location=us-central1 \\
+  --service-account=etl-runner@my-gcp-project.iam.gserviceaccount.com`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Trigger & Inspect a Workflow Execution',
+        explanation: 'Pass runtime JSON arguments and verify step outputs.',
+        language: 'bash',
+        code: `gcloud workflows run daily-etl-workflow --location=us-central1 --data='{"run_date":"2026-12-06"}'`,
+      },
+    ],
+  },
+  {
+    id: 'gcp-vertex-ai-vector-search',
+    platform: 'GCP',
+    category: 'AI & RAG',
+    difficulty: 'Advanced',
+    durationMinutes: 30,
+    title: 'Build Scalable Vector Embeddings & RAG With Vertex AI Vector Search',
+    summary: 'Generate text embeddings with Vertex AI, index them in Vector Search, and run low-latency similarity queries.',
+    prerequisites: ['Vertex AI API enabled', 'GCS bucket for initial embeddings JSONL'],
+    outcome: 'Production-grade ANN vector index for enterprise RAG applications on GCP.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Generate Text Embeddings With `text-embedding-004`',
+        explanation: 'Encode knowledge-base chunks into 768-dimensional vectors and export JSONL to GCS.',
+        language: 'python',
+        code: `import json
+import vertexai
+from vertexai.language_models import TextEmbeddingModel
+
+vertexai.init(project="my-gcp-project", location="us-central1")
+model = TextEmbeddingModel.from_pretrained("text-embedding-004")
+docs = [{"id": "doc-1", "text": "BigQuery partitions reduce bytes scanned."}]
+embeddings = model.get_embeddings([d["text"] for d in docs])
+
+with open("embeddings.json", "w") as f:
+    for doc, emb in zip(docs, embeddings):
+        f.write(json.dumps({"id": doc["id"], "embedding": emb.values}) + "\\n")`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Create & Deploy a Tree-AH Vector Search Index',
+        explanation: 'Upload `embeddings.json` to GCS, then build and deploy the index to an endpoint.',
+        language: 'python',
+        code: `from google.cloud import aiplatform
+
+aiplatform.init(project="my-gcp-project", location="us-central1")
+index = aiplatform.MatchingEngineIndex.create_tree_ah_index(
+    display_name="kb_rag_index",
+    contents_delta_uri="gs://my-gcp-rag-bucket/embeddings/",
+    dimensions=768,
+    approximate_neighbors_count=10,
+)
+endpoint = aiplatform.MatchingEngineIndexEndpoint.create(display_name="kb_rag_endpoint", public_endpoint_enabled=True)
+endpoint.deploy_index(index=index, deployed_index_id="kb_deployed_v1")`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Query Nearest Neighbors for RAG Context',
+        explanation: 'Embed the user question and retrieve the top-3 matching document IDs.',
+        language: 'python',
+        code: `query_vec = model.get_embeddings(["How do I cut BigQuery scan costs?"])[0].values
+matches = endpoint.find_neighbors(deployed_index_id="kb_deployed_v1", queries=[query_vec], num_neighbors=3)
+print([(m.id, round(m.distance, 4)) for m in matches[0]])`,
+      },
+    ],
+  },
 ];

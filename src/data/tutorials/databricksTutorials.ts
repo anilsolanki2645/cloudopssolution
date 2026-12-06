@@ -563,4 +563,140 @@ GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 10;`,
       },
     ],
   },
+  {
+    id: 'databricks-deletion-vectors-merge',
+    platform: 'Databricks',
+    category: 'Performance & FinOps',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: '10x Faster Delta MERGE & Deletes With Deletion Vectors',
+    summary: 'Enable Delta Deletion Vectors to mark modified rows in lightweight bitmaps instead of rewriting entire Parquet files.',
+    prerequisites: ['Databricks Runtime 14.1+ or Databricks SQL Warehouse'],
+    outcome: 'Dramatically faster MERGE, UPDATE, and DELETE operations with lower write amplification.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Enable Deletion Vectors on a Delta Table',
+        explanation: 'Turn on Deletion Vectors via table properties (enabled by default on new Unity Catalog managed tables).',
+        language: 'sql',
+        code: `ALTER TABLE retail.silver_orders
+SET TBLPROPERTIES ('delta.enableDeletionVectors' = true);`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Run Incremental `MERGE INTO` With Row-Level Deletes',
+        explanation: 'Updated and deleted rows are recorded in compact deletion vector files without rewriting untouched rows.',
+        language: 'sql',
+        code: `MERGE INTO retail.silver_orders AS target
+USING retail.orders_cdc AS src
+ON target.order_id = src.order_id
+WHEN MATCHED AND src.op = 'DELETE' THEN DELETE
+WHEN MATCHED THEN UPDATE SET *
+WHEN NOT MATCHED THEN INSERT *;`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Materialize Soft Deletes Periodically With `OPTIMIZE`',
+        explanation: 'Rewrite files with heavy deletion ratios during off-peak maintenance.',
+        language: 'sql',
+        code: `OPTIMIZE retail.silver_orders;`,
+        tip: 'Check DESCRIBE DETAIL retail.silver_orders to inspect table properties and file counts.',
+      },
+    ],
+  },
+  {
+    id: 'databricks-lakehouse-monitoring',
+    platform: 'Databricks',
+    category: 'Data Quality',
+    difficulty: 'Intermediate',
+    durationMinutes: 25,
+    title: 'Detect Data Drift & Quality Regressions With Lakehouse Monitoring',
+    summary: 'Attach a Unity Catalog monitor to any Delta table to automatically track null rates, schema drift, and distribution shifts.',
+    prerequisites: ['Unity Catalog enabled', 'Databricks SDK (`pip install databricks-sdk`)'],
+    outcome: 'Automated profile metrics, drift tables, and SQL dashboards for production tables.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create a Time-Series Quality Monitor via Databricks SDK',
+        explanation: 'Attach a monitor to `prod.silver.orders` using `order_ts` as the window timestamp.',
+        language: 'python',
+        code: `from databricks.sdk import WorkspaceClient
+from databricks.sdk.service.catalog import MonitorTimeSeries
+
+w = WorkspaceClient()
+w.quality_monitors.create(
+    table_name="prod.silver.orders",
+    assets_dir="/Workspace/Shared/monitors/orders",
+    output_schema_name="prod.monitoring",
+    time_series=MonitorTimeSeries(timestamp_col="order_ts", granularities=["1 day"]),
+)`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Trigger a Monitor Refresh',
+        explanation: 'Compute profile and drift metrics on demand or on a schedule.',
+        language: 'python',
+        code: `w.quality_monitors.run_refresh(table_name="prod.silver.orders")`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Query Null-Rate & Drift Metrics in SQL',
+        explanation: 'Alert when null percentages spike or Kolmogorov-Smirnov p-values drop below 0.05.',
+        language: 'sql',
+        code: `SELECT window.start, column_name, percent_null, ks_test.pvalue
+FROM prod.monitoring.orders_drift_metrics
+WHERE column_name = 'amount_usd'
+ORDER BY window.start DESC
+LIMIT 10;`,
+      },
+    ],
+  },
+  {
+    id: 'databricks-autoloader-schema-evolution',
+    platform: 'Databricks',
+    category: 'Lakehouse',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Handle Evolving Upstream JSON Schemas Safely With Auto Loader',
+    summary: 'Configure `addNewColumns` and `_rescued_data` in Auto Loader so new or mismatched JSON fields never break your pipeline.',
+    prerequisites: ['Databricks Workspace + cloud object storage landing path'],
+    outcome: 'Resilient streaming ingestion that adapts to new columns and quarantines malformed values.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Enable `addNewColumns` & `_rescued_data` in Auto Loader',
+        explanation: 'Automatically add new JSON keys to the Bronze table while capturing type mismatches.',
+        language: 'python',
+        code: `(spark.readStream.format("cloudFiles")
+  .option("cloudFiles.format", "json")
+  .option("cloudFiles.schemaLocation", "/Volumes/retail/bronze/checkpoints/events_schema")
+  .option("cloudFiles.schemaEvolutionMode", "addNewColumns")
+  .option("rescuedDataColumn", "_rescued_data")
+  .load("/Volumes/retail/landing/events/")
+  .writeStream
+  .option("checkpointLocation", "/Volumes/retail/bronze/checkpoints/events")
+  .option("mergeSchema", "true")
+  .trigger(availableNow=True)
+  .toTable("retail.bronze_events"))`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Audit Rescued Records in SQL',
+        explanation: 'Inspect rows where upstream producers sent unexpected types (e.g., string in a numeric field).',
+        language: 'sql',
+        code: `SELECT event_id, _rescued_data
+FROM retail.bronze_events
+WHERE _rescued_data IS NOT NULL
+LIMIT 20;`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Pin Critical Column Types With `schemaHints`',
+        explanation: 'Prevent schema inference mistakes on timestamps and decimals.',
+        language: 'python',
+        code: `# Add to readStream options:
+# .option("cloudFiles.schemaHints", "event_ts TIMESTAMP, amount_usd DECIMAL(10,2)")`,
+      },
+    ],
+  },
 ];

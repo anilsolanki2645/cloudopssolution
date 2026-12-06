@@ -587,4 +587,182 @@ templater = dbt`,
       },
     ],
   },
+  {
+    id: 'dbt-semantic-layer-metricflow',
+    platform: 'dbt',
+    category: 'Analytics Engineering',
+    difficulty: 'Intermediate',
+    durationMinutes: 25,
+    title: 'Define Consistent Business KPIs With the dbt Semantic Layer (MetricFlow)',
+    summary: 'Centralize revenue, order count, and ratio metrics in YAML so every BI tool queries the exact same MetricFlow definition.',
+    prerequisites: ['dbt-core 1.6+ or dbt Cloud', 'MetricFlow CLI (`pip install dbt-metricflow`)'],
+    outcome: 'Single source of truth for business KPIs across BI dashboards and ad-hoc queries.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Define a Semantic Model (`models/marts/sem_orders.yml`)',
+        explanation: 'Declare entities, time dimensions, and base measures on top of `fct_orders`.',
+        language: 'bash',
+        code: `semantic_models:
+  - name: orders
+    defaults:
+      agg_time_dimension: order_date
+    model: ref('fct_orders')
+    entities:
+      - name: order_id
+        type: primary
+      - name: customer_id
+        type: foreign
+    dimensions:
+      - name: order_date
+        type: time
+        type_params:
+          time_granularity: day
+    measures:
+      - name: order_total
+        agg: sum
+        expr: amount_usd
+      - name: order_count
+        agg: count
+        expr: order_id`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Define Governed Metrics in YAML',
+        explanation: 'Expose simple and ratio metrics derived from your semantic model measures.',
+        language: 'bash',
+        code: `metrics:
+  - name: total_revenue
+    type: simple
+    label: Total Revenue (USD)
+    type_params:
+      measure: order_total
+  - name: average_order_value
+    type: ratio
+    label: Average Order Value
+    type_params:
+      numerator: total_revenue
+      denominator: order_count`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Validate & Query Metrics With `mf` CLI',
+        explanation: 'Verify semantic configs and preview generated SQL by month.',
+        language: 'bash',
+        code: `mf validate-configs && mf query --metrics total_revenue,average_order_value --group-by metric_time__month`,
+      },
+    ],
+  },
+  {
+    id: 'dbt-incremental-microbatch',
+    platform: 'dbt',
+    category: 'Analytics Engineering',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Process Partitioned Time-Series Data Cleanly With dbt Microbatch (v1.9+)',
+    summary: 'Replace boilerplate `is_incremental()` filters with dbt microbatch to process and backfill large event tables batch by batch.',
+    prerequisites: ['dbt-core 1.9+'],
+    outcome: 'Idempotent, parallelizable time-partitioned incremental models with zero custom Jinja.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Configure `event_time` on Upstream Model (`models/staging/stg_events.yml`)',
+        explanation: 'Tell dbt which timestamp column to filter when slicing microbatches.',
+        language: 'bash',
+        code: `models:
+  - name: stg_events
+    config:
+      event_time: event_ts`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Create a Microbatch Incremental Model (`models/marts/fct_events_daily.sql`)',
+        explanation: 'Set `incremental_strategy="microbatch"` and `batch_size="day"` — dbt injects the time filter per batch.',
+        language: 'sql',
+        code: `{{
+  config(
+    materialized='incremental',
+    incremental_strategy='microbatch',
+    event_time='event_ts',
+    begin='2026-01-01',
+    batch_size='day',
+    lookback=1
+  )
+}}
+SELECT
+  DATE_TRUNC('day', event_ts) AS event_day,
+  event_ts,
+  user_id,
+  event_name
+FROM {{ ref('stg_events') }}`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Backfill a Specific Date Window With `--event-time-start`',
+        explanation: 'Reprocess only the affected days without touching the rest of the table.',
+        language: 'bash',
+        code: `dbt run --select fct_events_daily --event-time-start "2026-12-01" --event-time-end "2026-12-06"`,
+      },
+    ],
+  },
+  {
+    id: 'dbt-ci-github-actions-workflow',
+    platform: 'dbt',
+    category: 'DevOps & CI/CD',
+    difficulty: 'Intermediate',
+    durationMinutes: 25,
+    title: 'Complete GitHub Actions CI/CD Workflow for dbt Core',
+    summary: 'Automate `dbt deps`, Slim CI `state:modified+` builds on PRs, and production `dbt build` on merge to `main`.',
+    prerequisites: ['GitHub repository with dbt project', 'Warehouse credentials stored in GitHub Secrets'],
+    outcome: 'Automated PR validation and zero-downtime production dbt deployments.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create `.github/workflows/dbt_ci.yml` for Pull Requests',
+        explanation: 'Install dbt, pull the production manifest artifact, and run only modified models + tests.',
+        language: 'bash',
+        code: `name: dbt CI
+on:
+  pull_request:
+    branches: [main]
+jobs:
+  dbt-slim-ci:
+    runs-on: ubuntu-latest
+    env:
+      DBT_PASSWORD: \${{ secrets.DBT_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install dbt-snowflake
+      - run: dbt deps
+      - run: dbt build --select state:modified+ --state ./prod_artifacts --target ci`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Add Production Deployment Job on Merge to `main`',
+        explanation: 'Run full `dbt build` and upload `target/manifest.json` for future Slim CI runs.',
+        language: 'bash',
+        code: `  dbt-prod-deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install dbt-snowflake && dbt deps && dbt build --target prod
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prod-manifest
+          path: target/manifest.json`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Require the `dbt-slim-ci` Status Check in GitHub',
+        explanation: 'Enable branch protection on `main` so broken SQL or failing schema tests cannot be merged.',
+        language: 'bash',
+        code: `# In GitHub Repo -> Settings -> Branches -> Branch protection rules:
+# Require status check: "dbt-slim-ci"`,
+      },
+    ],
+  },
 ];

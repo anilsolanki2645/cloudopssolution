@@ -562,4 +562,196 @@ GRANT SELECT ON SCHEMA retail_prod.silver TO \`analysts-aad-group\`;`,
       },
     ],
   },
+  {
+    id: 'azure-adf-data-flows-scd2',
+    platform: 'Azure',
+    category: 'Data Integration',
+    difficulty: 'Intermediate',
+    durationMinutes: 25,
+    title: 'No-Code SCD Type 2 Dimension Tables in ADF Mapping Data Flows',
+    summary:
+      'Build Slowly Changing Dimension Type 2 pipelines in Azure Data Factory Mapping Data Flows using Surrogate Key, Exists, Derived Column, and Alter Row transformations.',
+    prerequisites: ['Azure Data Factory workspace', 'ADLS Gen2 + Azure SQL or Synapse sink table'],
+    outcome: 'Automated historical tracking (effective_from, effective_to, is_current) without writing Spark code.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Prepare Target SCD2 Dimension Table',
+        explanation: 'Create the dimension table with a surrogate key, business key, hash column, and validity window.',
+        language: 'sql',
+        code: `CREATE TABLE dbo.dim_customer_scd2 (
+  customer_sk BIGINT IDENTITY(1,1) PRIMARY KEY,
+  customer_id NVARCHAR(64) NOT NULL,
+  tier NVARCHAR(32) NOT NULL,
+  row_hash CHAR(64) NOT NULL,
+  effective_from DATETIME2 NOT NULL,
+  effective_to DATETIME2 NULL,
+  is_current BIT NOT NULL
+);`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Compute Change Hash & Split New vs Updated Rows',
+        explanation: 'In ADF Mapping Data Flow, compute sha2(256, tier) on source rows, Lookup current active rows (is_current == 1), and route via Conditional Split.',
+        language: 'python',
+        code: `# ADF Mapping Data Flow expressions (configure in UI expression builder):
+# 1. DerivedColumn (srcHash): row_hash = sha2(256, toString(tier))
+# 2. Exists / Lookup against dim_customer_scd2 where is_current == 1
+# 3. ConditionalSplit streams:
+#    - NewRows:      isNull(dim_customer_id)
+#    - ChangedRows:  !isNull(dim_customer_id) && src_row_hash != dim_row_hash`,
+        tip: 'Enable "Allow insert" and "Allow update" in the Sink settings and use Alter Row to mark expired rows.',
+      },
+      {
+        stepNumber: 3,
+        title: 'Expire Old Records & Insert New Versions',
+        explanation: 'Use Alter Row (updateIf(true())) to close out old versions and Sink Insert for new/changed rows, then verify in SQL.',
+        language: 'sql',
+        code: `SELECT customer_id, tier, effective_from, effective_to, is_current
+FROM dbo.dim_customer_scd2
+WHERE customer_id = 'CUST-0042'
+ORDER BY effective_from;`,
+      },
+    ],
+  },
+  {
+    id: 'azure-event-grid-blob-events',
+    platform: 'Azure',
+    category: 'Event-Driven Architecture',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Route ADLS File-Created Events to Multiple Consumers via Event Grid',
+    summary:
+      'Subscribe Azure Functions, Storage Queues, and Logic Apps to ADLS Gen2 BlobCreated events with prefix/suffix filters using Azure Event Grid.',
+    prerequisites: ['Azure CLI', 'ADLS Gen2 Storage Account'],
+    outcome: 'Decoupled fan-out ingestion where one file landing triggers validation, cataloging, and alerting in parallel.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Register Event Grid Provider & Create Dead-Letter Storage',
+        explanation: 'Ensure Microsoft.EventGrid is registered and provision a blob container for undelivered events.',
+        language: 'bash',
+        code: `az provider register --namespace Microsoft.EventGrid
+az storage container create --name eventgrid-dlq --account-name acmelakegen2`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Create Filtered Event Grid Subscription to Storage Queue',
+        explanation: 'Filter for Microsoft.Storage.BlobCreated events only under /bronze/orders/ ending in .parquet.',
+        language: 'bash',
+        code: `STORAGE_ID=$(az storage account show -n acmelakegen2 -g rg-data --query id -o tsv)
+QUEUE_ID="/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-data/providers/Microsoft.Storage/storageAccounts/acmelakegen2/queueservices/default/queues/bronze-ingest-queue"
+
+az eventgrid event-subscription create \\
+  --name sub-bronze-parquet \\
+  --source-resource-id "$STORAGE_ID" \\
+  --endpoint-type storagequeue \\
+  --endpoint "$QUEUE_ID" \\
+  --included-event-types Microsoft.Storage.BlobCreated \\
+  --subject-begins-with /blobServices/default/containers/bronze/blobs/orders/ \\
+  --subject-ends-with .parquet \\
+  --deadletter-endpoint "$STORAGE_ID/blobServices/default/containers/eventgrid-dlq"`,
+        tip: 'Use --advanced-filter with data.api StringIn PutBlob FlushWithClose for ADLS Gen2 HNS accounts.',
+      },
+      {
+        stepNumber: 3,
+        title: 'Upload a Test File & Inspect Queued Event',
+        explanation: 'Verify Event Grid delivers the JSON CloudEvent/EventGrid payload to your queue.',
+        language: 'bash',
+        code: `az storage fs file upload -f bronze -p orders/test_2026.parquet -s ./sample.parquet --account-name acmelakegen2
+az storage message peek --queue-name bronze-ingest-queue --account-name acmelakegen2`,
+      },
+    ],
+  },
+  {
+    id: 'azure-openai-rag-ai-search',
+    platform: 'Azure',
+    category: 'AI & RAG',
+    difficulty: 'Intermediate',
+    durationMinutes: 25,
+    title: 'Build Enterprise RAG With Azure AI Search & Azure OpenAI',
+    summary:
+      'Index enterprise PDFs/Markdown into Azure AI Search with vector embeddings and ground Azure OpenAI GPT responses using hybrid semantic retrieval.',
+    prerequisites: ['Azure AI Search service', 'Azure OpenAI resource with text-embedding-3-small & gpt-4o deployments'],
+    outcome: 'Grounded, citation-backed enterprise Q&A with private data staying inside your Azure tenant.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create a Vector-Enabled Index in Azure AI Search',
+        explanation: 'Define content, title, and a 1536-dimension HNSW vector field using the azure-search-documents SDK.',
+        language: 'python',
+        code: `from azure.identity import DefaultAzureCredential
+from azure.search.documents.indexes import SearchIndexClient
+from azure.search.documents.indexes.models import (
+    SearchIndex, SimpleField, SearchableField, SearchField,
+    SearchFieldDataType, VectorSearch, HnswAlgorithmConfiguration, VectorSearchProfile
+)
+
+index = SearchIndex(
+    name="kb-docs",
+    fields=[
+        SimpleField(name="id", type=SearchFieldDataType.String, key=True),
+        SearchableField(name="title", type=SearchFieldDataType.String),
+        SearchableField(name="content", type=SearchFieldDataType.String),
+        SearchField(
+            name="content_vector",
+            type=SearchFieldDataType.Collection(SearchFieldDataType.Single),
+            searchable=True,
+            vector_search_dimensions=1536,
+            vector_search_profile_name="hnsw-profile",
+        ),
+    ],
+    vector_search=VectorSearch(
+        algorithms=[HnswAlgorithmConfiguration(name="hnsw-algo")],
+        profiles=[VectorSearchProfile(name="hnsw-profile", algorithm_configuration_name="hnsw-algo")],
+    ),
+)
+SearchIndexClient("https://acme-search.search.windows.net", DefaultAzureCredential()).create_or_update_index(index)`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Embed Documents & Upload to the Search Index',
+        explanation: 'Generate embeddings with Azure OpenAI and upsert chunks to Azure AI Search.',
+        language: 'python',
+        code: `from openai import AzureOpenAI
+from azure.search.documents import SearchClient
+
+aoai = AzureOpenAI(azure_endpoint="https://acme-aoai.openai.azure.com/", api_version="2024-06-01", azure_ad_token_provider=...)
+emb = aoai.embeddings.create(input="Snowflake Time Travel retains data up to 90 days on Enterprise.", model="text-embedding-3-small").data[0].embedding
+
+search = SearchClient("https://acme-search.search.windows.net", "kb-docs", DefaultAzureCredential())
+search.upload_documents([{
+    "id": "doc-1",
+    "title": "Snowflake Retention Policy",
+    "content": "Snowflake Time Travel retains data up to 90 days on Enterprise.",
+    "content_vector": emb,
+}])`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Run Hybrid Search & Ground the Chat Completion',
+        explanation: 'Combine keyword + vector search to retrieve top chunks and pass them as context to GPT.',
+        language: 'python',
+        code: `from azure.search.documents.models import VectorizedQuery
+
+q_vec = aoai.embeddings.create(input="How long does Time Travel retain data?", model="text-embedding-3-small").data[0].embedding
+results = search.search(
+    search_text="Time Travel retain data",
+    vector_queries=[VectorizedQuery(vector=q_vec, k_nearest_neighbors=3, fields="content_vector")],
+    top=3,
+)
+context = "\\n".join(f"[{r['title']}] {r['content']}" for r in results)
+
+reply = aoai.chat.completions.create(
+    model="gpt-4o",
+    messages=[
+        {"role": "system", "content": "Answer using only the provided context and cite titles."},
+        {"role": "user", "content": f"Context:\\n{context}\\n\\nQuestion: How long does Time Travel retain data?"},
+    ],
+)
+print(reply.choices[0].message.content)`,
+        tip: 'Using DefaultAzureCredential (Entra ID / Managed Identity) eliminates hardcoded API keys in production.',
+      },
+    ],
+  },
 ];

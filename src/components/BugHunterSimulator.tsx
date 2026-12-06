@@ -177,6 +177,69 @@ for ev in events:  # 2,000,000 events
       },
     ],
   },
+  {
+    id: 'bug-dbt-incremental-missing-guard',
+    tech: 'dbt',
+    title: 'dbt Incremental Model Still Scans Full 10-Year Table',
+    language: 'SQL / JINJA',
+    code: `{{ config(materialized='incremental', unique_key='order_id') }}
+
+SELECT order_id, amount_usd, updated_at
+FROM {{ ref('stg_orders') }};`,
+    question: 'Even with `materialized="incremental"`, why does this model still reprocess all 10 years of rows every run?',
+    options: [
+      {
+        id: 'is-incr',
+        label: 'Missing `{% if is_incremental() %} WHERE updated_at > (SELECT MAX(updated_at) FROM {{ this }}) {% endif %}`',
+        isCorrect: true,
+        explanation: 'Exact fix! Setting `materialized="incremental"` alone does not filter `stg_orders`—you must add the `is_incremental()` WHERE guard.',
+      },
+      {
+        id: 'full-refresh',
+        label: 'Run `dbt run --full-refresh` every hour',
+        isCorrect: false,
+        explanation: '`--full-refresh` forces a complete table rebuild from scratch.',
+      },
+      {
+        id: 'view',
+        label: 'Change `materialized` to `ephemeral`',
+        isCorrect: false,
+        explanation: 'Ephemeral models compile as CTEs and still scan all upstream data.',
+      },
+    ],
+  },
+  {
+    id: 'bug-airflow-dynamic-startdate',
+    tech: 'Airflow',
+    title: 'Airflow DAG Never Triggers on Schedule',
+    language: 'PYTHON',
+    code: `from datetime import datetime
+from airflow import DAG
+
+with DAG("daily_orders", start_date=datetime.now(), schedule="@daily") as dag:
+    ...`,
+    question: 'Why does this Airflow DAG stay stuck and never schedule a run?',
+    options: [
+      {
+        id: 'static-date',
+        label: '`start_date=datetime.now()` recalculates on every scheduler heartbeat—use a static past date like `datetime(2026, 1, 1)`',
+        isCorrect: true,
+        explanation: 'Classic Airflow trap! A moving `datetime.now()` means the scheduled interval never completes; always use a fixed `start_date`.',
+      },
+      {
+        id: 'catchup-true',
+        label: 'Set `catchup=True`',
+        isCorrect: false,
+        explanation: 'Does not fix a moving `datetime.now()` start_date.',
+      },
+      {
+        id: 'rename-dag',
+        label: 'Rename the DAG file to `main.py`',
+        isCorrect: false,
+        explanation: 'Filename does not affect `start_date` evaluation.',
+      },
+    ],
+  },
 ];
 
 interface BugHunterSimulatorProps {

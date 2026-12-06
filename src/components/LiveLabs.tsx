@@ -168,6 +168,22 @@ const SQL_CHALLENGES: SqlChallenge[] = [
     expectedRowsJson: JSON.stringify([['Timmy']]),
     hint: 'Filter WHERE t.toy_id IS NULL after the LEFT JOIN.',
   },
+  {
+    id: 'sql-ch5',
+    title: 'Challenge 5: Count Contacts per City',
+    prompt: 'Return `location, COUNT(*) AS cnt` from `my_contacts` where `location = \'San Fran, CA\'`.',
+    starterSql: `SELECT location, COUNT(*) AS cnt\nFROM my_contacts\nWHERE location = 'San Fran, CA'\nGROUP BY location;`,
+    expectedRowsJson: JSON.stringify([['San Fran, CA', 4]]),
+    hint: "Filter WHERE location = 'San Fran, CA' and GROUP BY location.",
+  },
+  {
+    id: 'sql-ch6',
+    title: 'Challenge 6: Low-Calorie Drinks Count',
+    prompt: 'Count how many drinks in `drink_info` have `calories <= 50` (single row, single integer column).',
+    starterSql: `SELECT COUNT(*)\nFROM drink_info\nWHERE calories <= 50;`,
+    expectedRowsJson: JSON.stringify([[3]]),
+    hint: 'Use SELECT COUNT(*) FROM drink_info WHERE calories <= 50.',
+  },
 ];
 
 interface PythonChallenge {
@@ -211,6 +227,22 @@ const PYTHON_CHALLENGES: PythonChallenge[] = [
     starterCode: `orders = [{"id": 1, "amt": 40}, {"id": 2, "amt": 150}, {"id": 3, "amt": 220}]\ntotal = sum(o["amt"] for o in orders if o["amt"] >= 100)\nprint(total)`,
     expectedStdout: '370',
     hint: 'Use sum(o["amt"] for o in orders if o["amt"] >= 100).',
+  },
+  {
+    id: 'py-ch5',
+    title: 'Challenge 5: Safe Nested Dict Lookup',
+    prompt: 'Safely extract `country` from `payload = {"user": {"id": 9}}` defaulting to `"US"` when missing, and print it.',
+    starterCode: `payload = {"user": {"id": 9}}\ncountry = payload.get("user", {}).get("country", "US")\nprint(country)`,
+    expectedStdout: 'US',
+    hint: 'Chain .get("user", {}).get("country", "US").',
+  },
+  {
+    id: 'py-ch6',
+    title: 'Challenge 6: Sort Tuples by Latency Desc',
+    prompt: 'Sort `services = [("auth", 45), ("db", 210), ("cache", 12)]` by latency descending and print the slowest service name.',
+    starterCode: `services = [("auth", 45), ("db", 210), ("cache", 12)]\nslowest = sorted(services, key=lambda x: x[1], reverse=True)[0][0]\nprint(slowest)`,
+    expectedStdout: 'db',
+    hint: 'Use sorted(..., key=lambda x: x[1], reverse=True)[0][0].',
   },
 ];
 

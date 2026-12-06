@@ -589,4 +589,181 @@ docker push 123456789012.dkr.ecr.us-east-1.amazonaws.com/etl-worker:v1`,
       },
     ],
   },
+  {
+    id: 'aws-athena-ctas-iceberg',
+    platform: 'AWS',
+    category: 'Lakehouse & Analytics',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Create & Update ACID Apache Iceberg Tables Directly in Amazon Athena',
+    summary:
+      'Build ACID-compliant Apache Iceberg tables on S3 using Athena SQL, run row-level MERGE/UPDATE operations, and compact small files with OPTIMIZE.',
+    prerequisites: ['Amazon Athena v3 workgroup', 'S3 bucket + AWS Glue Data Catalog permissions'],
+    outcome: 'Transactional S3 lakehouse tables with time travel and zero Spark cluster management.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create an Iceberg Table in Athena',
+        explanation: "Specify table_type = 'ICEBERG' and hidden partitioning by day on the event timestamp.",
+        language: 'sql',
+        code: `CREATE TABLE retail_db.orders_iceberg (
+  order_id string,
+  customer_id string,
+  status string,
+  amount double,
+  updated_at timestamp
+)
+PARTITIONED BY (day(updated_at))
+LOCATION 's3://acme-lakehouse/silver/orders_iceberg/'
+TBLPROPERTIES (
+  'table_type' = 'ICEBERG',
+  'format' = 'parquet',
+  'write_compression' = 'snappy'
+);`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Perform Row-Level ACID MERGE Into Iceberg',
+        explanation: 'Upsert incoming CDC batches without rewriting entire partitions.',
+        language: 'sql',
+        code: `MERGE INTO retail_db.orders_iceberg AS target
+USING retail_db.orders_staging AS src
+ON target.order_id = src.order_id
+WHEN MATCHED THEN
+  UPDATE SET status = src.status, amount = src.amount, updated_at = src.updated_at
+WHEN NOT MATCHED THEN
+  INSERT (order_id, customer_id, status, amount, updated_at)
+  VALUES (src.order_id, src.customer_id, src.status, src.amount, src.updated_at);`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Query Time Travel & Compact Small Files',
+        explanation: 'Inspect historical snapshots and run OPTIMIZE to merge tiny Parquet files.',
+        language: 'sql',
+        code: `SELECT * FROM retail_db.orders_iceberg FOR TIMESTAMP AS OF (CURRENT_TIMESTAMP - INTERVAL '1' HOUR);
+
+OPTIMIZE retail_db.orders_iceberg REWRITE DATA USING BIN_PACK;
+VACUUM retail_db.orders_iceberg;`,
+        tip: 'Schedule OPTIMIZE and VACUUM periodically so delete files and old snapshots do not slow down reads.',
+      },
+    ],
+  },
+  {
+    id: 'aws-eventbridge-scheduler-etl',
+    platform: 'AWS',
+    category: 'Orchestration & Serverless',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Serverless Cron & Event-Driven Triggers With Amazon EventBridge',
+    summary:
+      'Replace EC2 cron jobs with EventBridge Scheduler for timezone-aware ETL runs and EventBridge Rules for real-time S3-to-Step-Functions triggers.',
+    prerequisites: ['AWS CLI v2', 'IAM execution role for EventBridge Scheduler'],
+    outcome: 'Reliable, zero-infrastructure scheduling and event routing with built-in retries and DLQs.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create a Timezone-Aware Cron Schedule',
+        explanation: 'Use EventBridge Scheduler to trigger an AWS Glue or Step Functions workflow every weekday at 06:00 America/New_York.',
+        language: 'bash',
+        code: `aws scheduler create-schedule \\
+  --name daily-silver-etl \\
+  --schedule-expression "cron(0 6 ? * MON-FRI *)" \\
+  --schedule-expression-timezone "America/New_York" \\
+  --flexible-time-window '{"Mode":"OFF"}' \\
+  --target '{"Arn":"arn:aws:states:us-east-1:123456789012:stateMachine:etl-pipeline","RoleArn":"arn:aws:iam::123456789012:role/EventBridgeSchedulerRole"}'`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Create an EventBridge Rule for S3 Object Created',
+        explanation: 'Enable EventBridge notifications on your S3 bucket, then match only .parquet uploads under bronze/.',
+        language: 'bash',
+        code: `aws events put-rule \\
+  --name s3-bronze-parquet-arrival \\
+  --event-pattern '{
+    "source": ["aws.s3"],
+    "detail-type": ["Object Created"],
+    "detail": {
+      "bucket": { "name": ["acme-data-lake"] },
+      "object": { "key": [{ "prefix": "bronze/orders/" }, { "suffix": ".parquet" }] }
+    }
+  }'`,
+        tip: 'Unlike direct S3->Lambda triggers, EventBridge supports content-based filtering and multiple downstream targets.',
+      },
+      {
+        stepNumber: 3,
+        title: 'Attach Step Functions & Dead-Letter Queue Target',
+        explanation: 'Route matched events to your state machine with an SQS DLQ for failed invocations.',
+        language: 'bash',
+        code: `aws events put-targets \\
+  --rule s3-bronze-parquet-arrival \\
+  --targets '[{
+    "Id": "step-fn-target",
+    "Arn": "arn:aws:states:us-east-1:123456789012:stateMachine:etl-pipeline",
+    "RoleArn": "arn:aws:iam::123456789012:role/EventBridgeToStepFnRole",
+    "DeadLetterConfig": { "Arn": "arn:aws:sqs:us-east-1:123456789012:etl-events-dlq" }
+  }]'`,
+      },
+    ],
+  },
+  {
+    id: 'aws-redshift-spectrum-s3',
+    platform: 'AWS',
+    category: 'Data Warehousing',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Query Cold S3 Parquet Alongside Hot Redshift Tables via Spectrum',
+    summary:
+      'Keep recent hot data on Redshift local SSDs while querying multi-year historical Parquet archives directly in S3 using Redshift Spectrum external schemas.',
+    prerequisites: ['Amazon Redshift cluster or Serverless workgroup', 'IAM role with S3 + Glue Data Catalog read access'],
+    outcome: 'Cost-effective tiered storage combining fast Redshift joins with cheap S3 history.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create an External Schema Linked to Glue Catalog',
+        explanation: 'Register your AWS Glue database inside Redshift so Spectrum can resolve S3 Parquet metadata.',
+        language: 'sql',
+        code: `CREATE EXTERNAL SCHEMA spectrum_archive
+FROM DATA CATALOG
+DATABASE 'retail_archive_db'
+IAM_ROLE 'arn:aws:iam::123456789012:role/RedshiftSpectrumRole'
+CREATE EXTERNAL DATABASE IF NOT EXISTS;`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Define a Partitioned External Parquet Table',
+        explanation: 'Point the external table at your S3 Parquet prefix and partition by year and month.',
+        language: 'sql',
+        code: `CREATE EXTERNAL TABLE spectrum_archive.orders_cold (
+  order_id VARCHAR(64),
+  customer_id VARCHAR(64),
+  order_total DECIMAL(12,2),
+  order_ts TIMESTAMP
+)
+PARTITIONED BY (year INT, month INT)
+STORED AS PARQUET
+LOCATION 's3://acme-data-lake/archive/orders/';
+
+ALTER TABLE spectrum_archive.orders_cold
+  ADD IF NOT EXISTS PARTITION (year=2024, month=12)
+  LOCATION 's3://acme-data-lake/archive/orders/year=2024/month=12/';`,
+        tip: 'Always filter on partition columns (year, month) to minimize S3 bytes scanned and Spectrum cost.',
+      },
+      {
+        stepNumber: 3,
+        title: 'Join Hot Redshift Tables With Cold S3 Data',
+        explanation: 'Run a single federated SQL query across local Redshift dimensions and S3 Parquet history.',
+        language: 'sql',
+        code: `SELECT
+  c.segment,
+  s.year,
+  COUNT(*) AS order_count,
+  SUM(s.order_total) AS gross_revenue
+FROM spectrum_archive.orders_cold s
+JOIN public.dim_customers c ON s.customer_id = c.customer_id
+WHERE s.year = 2024 AND s.month >= 10
+GROUP BY c.segment, s.year
+ORDER BY gross_revenue DESC;`,
+      },
+    ],
+  },
 ];

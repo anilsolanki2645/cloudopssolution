@@ -106,6 +106,31 @@ const CHEAT_SHEETS: CheatSheetCategory[] = [
       { cmd: 'df.repartition(16, "dt").write.mode("overwrite").partitionBy("dt").parquet("s3://...")', desc: 'Write partitioned Parquet files cleanly' },
     ],
   },
+  {
+    id: 'snowflake-dbt',
+    label: 'Snowflake & dbt',
+    summary: 'Stages, Streams, Dynamic Tables & dbt Slim CI',
+    items: [
+      { cmd: 'COPY INTO raw_orders FROM @s3_orders_stage FILE_FORMAT = (TYPE = JSON);', desc: 'Bulk load S3 JSON files into Snowflake VARIANT table' },
+      { cmd: 'SELECT payload:order_id::STRING, item.value:sku::STRING FROM raw_orders, LATERAL FLATTEN(input => payload:items) item;', desc: 'Flatten nested JSON array in Snowflake' },
+      { cmd: 'SELECT SYSTEM$STREAM_HAS_DATA(\'orders_stream\');', desc: 'Check if a Snowflake Stream has pending CDC rows' },
+      { cmd: 'dbt build --select state:modified+ --defer --state ./prod_artifacts/', desc: 'Run & test only PR-modified dbt models + dependents (Slim CI)' },
+      { cmd: 'dbt source freshness', desc: 'Verify upstream raw tables meet freshness SLAs' },
+      { cmd: 'dbt test --select test_type:unit', desc: 'Run offline dbt unit tests with mocked YAML rows' },
+    ],
+  },
+  {
+    id: 'git-cicd',
+    label: 'Git & CI/CD',
+    summary: 'Safe Branching, Rebasing, Bisect & Recovery',
+    items: [
+      { cmd: 'git reflog', desc: 'Recover lost commits/branches from local Git history' },
+      { cmd: 'git cherry-pick <commit-sha>', desc: 'Apply a single hotfix commit onto production branch' },
+      { cmd: 'git commit --amend --no-edit', desc: 'Add forgotten staged files to the previous local commit' },
+      { cmd: 'git diff --staged', desc: 'Review staged changes before committing' },
+      { cmd: 'gh pr create --fill', desc: 'Open a GitHub Pull Request directly from terminal' },
+    ],
+  },
 ];
 
 interface CheatSheetsModalProps {

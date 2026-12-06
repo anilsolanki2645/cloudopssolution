@@ -200,6 +200,43 @@ Table Format: Uncompressed CSV, Partitioned: NO`,
       },
     ],
   },
+  {
+    id: 'inc-tf-state-lock',
+    severity: 'SEV-2',
+    title: 'Terraform Apply Blocked by "Error Acquiring the State Lock"',
+    alertText:
+      'CI/CD Alert: Every infrastructure PR is failing with `Error locking state: ConditionalCheckFailedException: LockID ... already locked by ci-runner-84`.',
+    diagnostics: [
+      {
+        id: 'tf-lock-info',
+        cmd: 'gh run list --limit 5 && aws dynamodb get-item --table-name tf-locks --key \'{"LockID":{"S":"prod/main.tfstate"}}\'',
+        isHelpful: true,
+        output: `GitHub Actions Run #84: Cancelled mid-apply 45 mins ago (runner killed).
+Lock Info: Who=ci-runner-84, Created=45m ago, Operation=OperationTypeApply`,
+      },
+      {
+        id: 'tf-fmt',
+        cmd: 'terraform fmt -check',
+        isHelpful: false,
+        output: `Formatting is valid—this does not clear a stale state lock.`,
+      },
+    ],
+    fixes: [
+      {
+        id: 'force-unlock',
+        label: 'Confirm no apply is running, then run `terraform force-unlock <LOCK_ID>`',
+        isCorrect: true,
+        explanation:
+          'Exact fix! When a CI runner crashes mid-apply, it leaves a stale lock. Verify no job is active, then release with `force-unlock`.',
+      },
+      {
+        id: 'delete-state',
+        label: 'Delete `terraform.tfstate` from the S3 bucket',
+        isCorrect: false,
+        explanation: 'Catastrophic mistake—deleting `terraform.tfstate` makes Terraform forget every live cloud resource!',
+      },
+    ],
+  },
 ];
 
 interface IncidentSimulatorProps {
