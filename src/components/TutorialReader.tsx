@@ -201,6 +201,7 @@ export function TutorialReader({
 }: TutorialReaderProps) {
   const [expandedChapters, setExpandedChapters] = useState<Record<string, boolean>>({});
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -231,7 +232,6 @@ export function TutorialReader({
   const topicKey = `${activeChapter.id}:${activeTopic.id}`;
   const isDone = Boolean(completedTopics[topicKey]);
   const isSaved = Boolean(bookmarks[topicKey]);
-  const [linkCopied, setLinkCopied] = useState(false);
 
   const handleShareLink = async () => {
     try {
