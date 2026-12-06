@@ -37,6 +37,7 @@ export function HomePage({
   const pythonChapters = chapters.filter((c) => c.track === 'python');
   const cloudChapters = chapters.filter((c) => c.track === 'cloud-de');
   const awsDeChapters = chapters.filter((c) => c.track === 'aws-de');
+  const dataStackChapters = chapters.filter((c) => c.track === 'data-stack');
   const dockerChapters = chapters.filter((c) => c.track === 'docker');
   const k8sChapters = chapters.filter((c) => c.track === 'k8s');
   const linuxChapters = chapters.filter((c) => c.track === 'linux');
@@ -53,11 +54,13 @@ export function HomePage({
           ? linuxChapters
           : directoryTrack === 'aws-de'
             ? awsDeChapters
-            : directoryTrack === 'docker'
-              ? dockerChapters
-              : directoryTrack === 'k8s'
-                ? k8sChapters
-                : cloudChapters;
+            : directoryTrack === 'data-stack'
+              ? dataStackChapters
+              : directoryTrack === 'docker'
+                ? dockerChapters
+                : directoryTrack === 'k8s'
+                  ? k8sChapters
+                  : cloudChapters;
 
   return (
     <main className="container">
@@ -529,6 +532,54 @@ export function HomePage({
             </button>
           </div>
         </article>
+
+        {/* Pillar 9: Modern Data Stack (Spark, Airflow, dbt, Iceberg & Git) */}
+        <article className="pillar-card">
+          <div className="pillar-top">
+            <span
+              className="pillar-icon"
+              style={{ background: 'var(--accent-de-soft)', color: 'var(--accent-de)' }}
+            >
+              <Database size={22} />
+            </span>
+            <span
+              className="pillar-tag"
+              style={{ background: 'var(--accent-de-soft)', color: 'var(--accent-de)' }}
+            >
+              Modern Data Stack
+            </span>
+          </div>
+          <h3>PySpark, Airflow, dbt &amp; Lakehouse</h3>
+          <p>
+            Master the tools every senior Data Engineer uses daily—distributed PySpark transformations, Airflow DAGs,
+            dbt SQL testing, Snowflake/Iceberg Lakehouses, and Git workflows.
+          </p>
+          <ul className="pillar-list">
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--accent-de)' }} />
+              <span>
+                <strong>PySpark &amp; Airflow:</strong> Lazy evaluation, Broadcast Joins, Window functions, TaskFlow DAGs
+              </span>
+            </li>
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--accent-de)' }} />
+              <span>
+                <strong>dbt &amp; Lakehouse:</strong> <code>ref()</code> lineage, <code>schema.yml</code> tests, Snowflake &amp; Apache Iceberg
+              </span>
+            </li>
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--accent-de)' }} />
+              <span>
+                <strong>Git Collaboration:</strong> Feature branches, PRs, <code>git stash</code> &amp; safe <code>git revert</code>
+              </span>
+            </li>
+          </ul>
+          <div className="pillar-footer">
+            <button type="button" className="link-btn" onClick={() => onOpenTrack('data-stack')}>
+              Open Data Stack ({dataStackChapters.length} Modules) <ArrowRight size={15} />
+            </button>
+          </div>
+        </article>
       </section>
 
       {/* End-to-End Architecture Flow */}
@@ -615,6 +666,13 @@ export function HomePage({
             onClick={() => setDirectoryTrack('aws-de')}
           >
             AWS Data Eng ({awsDeChapters.length} Modules)
+          </button>
+          <button
+            type="button"
+            className={`track-tab-btn ${directoryTrack === 'data-stack' ? 'active' : ''}`}
+            onClick={() => setDirectoryTrack('data-stack')}
+          >
+            Spark &amp; dbt ({dataStackChapters.length} Modules)
           </button>
           <button
             type="button"

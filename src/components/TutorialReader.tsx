@@ -239,11 +239,13 @@ export function TutorialReader({
           ? 'Linux, Bash & Automation Scripting'
           : track === 'aws-de'
             ? 'AWS Data Engineering Track'
-            : track === 'docker'
-              ? 'Docker & Containers (Basic to Advanced)'
-              : track === 'k8s'
-                ? 'Kubernetes, CI/CD & Terraform'
-                : 'Cloud & Data Engineering';
+            : track === 'data-stack'
+              ? 'PySpark, Airflow, dbt, Lakehouse & Git'
+              : track === 'docker'
+                ? 'Docker & Containers (Basic to Advanced)'
+                : track === 'k8s'
+                  ? 'Kubernetes, CI/CD & Terraform'
+                  : 'Cloud & Data Engineering';
 
   const toggleChapter = (id: string) => {
     setExpandedChapters((prev) => {

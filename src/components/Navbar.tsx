@@ -78,6 +78,14 @@ export function Navbar({
           </button>
           <button
             type="button"
+            className={`nav-tab ${activeView === 'track' && activeTrack === 'data-stack' ? 'active' : ''}`}
+            onClick={() => onSelectTrack('data-stack')}
+          >
+            <Layers size={15} />
+            Spark &amp; dbt
+          </button>
+          <button
+            type="button"
             className={`nav-tab ${activeView === 'track' && activeTrack === 'sql' ? 'active' : ''}`}
             onClick={() => onSelectTrack('sql')}
           >
@@ -178,6 +186,13 @@ export function Navbar({
           onClick={() => onSelectTrack('aws-de')}
         >
           AWS DE
+        </button>
+        <button
+          type="button"
+          className={`nav-tab ${activeView === 'track' && activeTrack === 'data-stack' ? 'active' : ''}`}
+          onClick={() => onSelectTrack('data-stack')}
+        >
+          Spark &amp; dbt
         </button>
         <button
           type="button"
