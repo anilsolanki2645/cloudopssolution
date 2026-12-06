@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { AlertTriangle, Award, Cpu, DollarSign, Sparkles } from 'lucide-react';
+import { AlertTriangle, Award, Bug, Cpu, DollarSign, Sparkles } from 'lucide-react';
 import { ArchitectureSimulator } from './ArchitectureSimulator';
 import { IncidentSimulator } from './IncidentSimulator';
 import { FinopsCalculator } from './FinopsCalculator';
 import { MockInterviewSimulator } from './MockInterviewSimulator';
+import { BugHunterSimulator } from './BugHunterSimulator';
 
-export type PracticeToolId = 'architecture' | 'incidents' | 'finops' | 'mock-interview';
+export type PracticeToolId = 'architecture' | 'incidents' | 'finops' | 'mock-interview' | 'bug-hunter';
 
 interface PracticeHubProps {
   onAwardXp: (key: string, xp: number) => void;
@@ -64,6 +65,14 @@ export function PracticeHub({ onAwardXp, solvedItems }: PracticeHubProps) {
           <Award size={14} style={{ verticalAlign: 'middle', marginRight: 5 }} />
           4. Timed Mock Interview
         </button>
+        <button
+          type="button"
+          className={`track-tab-btn ${activeTool === 'bug-hunter' ? 'active' : ''}`}
+          onClick={() => setActiveTool('bug-hunter')}
+        >
+          <Bug size={14} style={{ verticalAlign: 'middle', marginRight: 5 }} />
+          5. Bug Hunter
+        </button>
       </div>
 
       {activeTool === 'architecture' && (
@@ -91,6 +100,13 @@ export function PracticeHub({ onAwardXp, solvedItems }: PracticeHubProps) {
         <MockInterviewSimulator
           solvedIds={solvedItems}
           onPass={(id) => onAwardXp(id, 30)}
+        />
+      )}
+
+      {activeTool === 'bug-hunter' && (
+        <BugHunterSimulator
+          solvedIds={solvedItems}
+          onSolved={(id) => onAwardXp(id, 20)}
         />
       )}
     </main>

@@ -1,15 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { Navbar, type ActiveView } from './components/Navbar';
 import { HomePage } from './components/HomePage';
 import { TutorialReader } from './components/TutorialReader';
-import { LiveLabs } from './components/LiveLabs';
-import { TutorialsHub } from './components/TutorialsHub';
-import { PracticeHub } from './components/PracticeHub';
 import { SearchModal } from './components/SearchModal';
-import { FlashcardsModal } from './components/FlashcardsModal';
-import { CheatSheetsModal } from './components/CheatSheetsModal';
 import { Footer } from './components/Footer';
 import { LegalPages, type LegalPageId } from './components/LegalPages';
+
+const LiveLabs = lazy(() => import('./components/LiveLabs').then((m) => ({ default: m.LiveLabs })));
+const TutorialsHub = lazy(() => import('./components/TutorialsHub').then((m) => ({ default: m.TutorialsHub })));
+const PracticeHub = lazy(() => import('./components/PracticeHub').then((m) => ({ default: m.PracticeHub })));
+const FlashcardsModal = lazy(() => import('./components/FlashcardsModal').then((m) => ({ default: m.FlashcardsModal })));
+const CheatSheetsModal = lazy(() => import('./components/CheatSheetsModal').then((m) => ({ default: m.CheatSheetsModal })));
 import { allChapters } from './data/curriculum';
 import {
   calculateTotalXp,
@@ -358,28 +359,34 @@ export function App() {
         )}
 
         {activeView === 'labs' && (
-          <LiveLabs
-            key={`${labTab}-${labKey}`}
-            initialTab={labTab}
-            initialSql={labSqlCode}
-            initialPython={labPythonCode}
-            onLabRun={handleLabRun}
-          />
+          <Suspense fallback={<div className="container">Loading Live Labs...</div>}>
+            <LiveLabs
+              key={`${labTab}-${labKey}`}
+              initialTab={labTab}
+              initialSql={labSqlCode}
+              initialPython={labPythonCode}
+              onLabRun={handleLabRun}
+            />
+          </Suspense>
         )}
 
         {activeView === 'tutorials' && (
-          <TutorialsHub
-            initialTutorialId={tutorialId}
-            completedTutorials={completedTutorials}
-            onTutorialComplete={handleTutorialComplete}
-          />
+          <Suspense fallback={<div className="container">Loading Tutorials...</div>}>
+            <TutorialsHub
+              initialTutorialId={tutorialId}
+              completedTutorials={completedTutorials}
+              onTutorialComplete={handleTutorialComplete}
+            />
+          </Suspense>
         )}
 
         {activeView === 'practice' && (
-          <PracticeHub
-            solvedItems={solvedPractice}
-            onAwardXp={handlePracticeAwardXp}
-          />
+          <Suspense fallback={<div className="container">Loading Practice Simulators...</div>}>
+            <PracticeHub
+              solvedItems={solvedPractice}
+              onAwardXp={handlePracticeAwardXp}
+            />
+          </Suspense>
         )}
 
         {activeView === 'legal' && (
@@ -410,16 +417,20 @@ export function App() {
       )}
 
       {flashcardsOpen && (
-        <FlashcardsModal
-          onClose={() => setFlashcardsOpen(false)}
-          chapters={allChapters}
-          completedTopics={completedTopics}
-          onCardMastered={handleFlashcardMastered}
-        />
+        <Suspense fallback={null}>
+          <FlashcardsModal
+            onClose={() => setFlashcardsOpen(false)}
+            chapters={allChapters}
+            completedTopics={completedTopics}
+            onCardMastered={handleFlashcardMastered}
+          />
+        </Suspense>
       )}
 
       {cheatSheetsOpen && (
-        <CheatSheetsModal onClose={() => setCheatSheetsOpen(false)} />
+        <Suspense fallback={null}>
+          <CheatSheetsModal onClose={() => setCheatSheetsOpen(false)} />
+        </Suspense>
       )}
     </div>
   );
