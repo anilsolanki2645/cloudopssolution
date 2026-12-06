@@ -1,5 +1,4 @@
 import {
-  Cloud,
   Database,
   Code2,
   Terminal,
@@ -44,7 +43,7 @@ export function Navbar({
       <div className="navbar-inner">
         <button type="button" className="brand-btn" onClick={onNavigateHome}>
           <span className="brand-icon">
-            <Cloud size={20} />
+            <img src="/logo.jpg" alt="CloudOpsSolution logo" className="brand-logo-img" />
           </span>
           <span>
             <span className="brand-name">CloudOpsSolution</span>

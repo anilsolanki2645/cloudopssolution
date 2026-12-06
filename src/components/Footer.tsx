@@ -1,4 +1,4 @@
-import { Cloud, Database, Code2, Layers, Terminal } from 'lucide-react';
+import { Database, Code2, Layers, Terminal } from 'lucide-react';
 import type { TrackId } from '../types/curriculum';
 import type { LegalPageId } from './LegalPages';
 
@@ -31,8 +31,12 @@ export function Footer({ onNavigateHome, onSelectTrack, onOpenLabs, onOpenLegal 
         }}
       >
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 800 }}>
-            <Cloud size={18} color="var(--brand)" />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', fontWeight: 800 }}>
+            <img
+              src="/logo.jpg"
+              alt="CloudOpsSolution logo"
+              style={{ width: 28, height: 28, borderRadius: 7, objectFit: 'cover' }}
+            />
             <span>CloudOpsSolution</span>
           </div>
           <p style={{ margin: '0.35rem 0 0', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
