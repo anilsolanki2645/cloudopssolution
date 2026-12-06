@@ -36,6 +36,7 @@ export function HomePage({
   const pythonChapters = chapters.filter((c) => c.track === 'python');
   const cloudChapters = chapters.filter((c) => c.track === 'cloud-de');
   const awsDeChapters = chapters.filter((c) => c.track === 'aws-de');
+  const dockerChapters = chapters.filter((c) => c.track === 'docker');
   const linuxChapters = chapters.filter((c) => c.track === 'linux');
 
   const totalTopics = chapters.reduce((acc, c) => acc + c.topics.length, 0);
@@ -50,7 +51,9 @@ export function HomePage({
           ? linuxChapters
           : directoryTrack === 'aws-de'
             ? awsDeChapters
-            : cloudChapters;
+            : directoryTrack === 'docker'
+              ? dockerChapters
+              : cloudChapters;
 
   return (
     <main className="container">
@@ -424,6 +427,56 @@ export function HomePage({
             </button>
           </div>
         </article>
+
+        {/* Pillar 7: Docker & Containers */}
+        <article className="pillar-card">
+          <div className="pillar-top">
+            <span
+              className="pillar-icon"
+              style={{ background: 'var(--accent-cloud-soft)', color: 'var(--accent-cloud)' }}
+            >
+              <Layers size={22} />
+            </span>
+            <span
+              className="pillar-tag"
+              style={{ background: 'var(--accent-cloud-soft)', color: 'var(--accent-cloud)' }}
+            >
+              Basic to Advanced
+            </span>
+          </div>
+          <h3>Docker &amp; Containers</h3>
+          <p>
+            Step-by-step from zero to production: containers vs. VMs, Dockerfiles &amp; layer caching, persistent
+            volumes, Docker Compose stacks, multi-stage builds, security, and AWS ECR/ECS deployment.
+          </p>
+          <ul className="pillar-list">
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--accent-cloud)' }} />
+              <span>
+                <strong>Basics &amp; Dockerfiles:</strong> <code>run</code>, <code>exec</code>, <code>FROM</code>,{' '}
+                <code>COPY</code> caching, <code>CMD</code> vs <code>ENTRYPOINT</code>
+              </span>
+            </li>
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--accent-cloud)' }} />
+              <span>
+                <strong>Data &amp; Compose:</strong> Named volumes, bridge DNS, <code>compose.yml</code> +{' '}
+                <code>service_healthy</code>
+              </span>
+            </li>
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--accent-cloud)' }} />
+              <span>
+                <strong>Production:</strong> Multi-stage builds, non-root <code>USER</code>, <code>HEALTHCHECK</code>, AWS ECR
+              </span>
+            </li>
+          </ul>
+          <div className="pillar-footer">
+            <button type="button" className="link-btn" onClick={() => onOpenTrack('docker')}>
+              Open Docker Track ({dockerChapters.length} Modules) <ArrowRight size={15} />
+            </button>
+          </div>
+        </article>
       </section>
 
       {/* End-to-End Architecture Flow */}
@@ -517,6 +570,13 @@ export function HomePage({
             onClick={() => setDirectoryTrack('linux')}
           >
             Linux &amp; Bash ({linuxChapters.length} Modules)
+          </button>
+          <button
+            type="button"
+            className={`track-tab-btn ${directoryTrack === 'docker' ? 'active' : ''}`}
+            onClick={() => setDirectoryTrack('docker')}
+          >
+            Docker ({dockerChapters.length} Modules)
           </button>
         </div>
       </div>

@@ -102,6 +102,14 @@ export function Navbar({
           </button>
           <button
             type="button"
+            className={`nav-tab ${activeView === 'track' && activeTrack === 'docker' ? 'active' : ''}`}
+            onClick={() => onSelectTrack('docker')}
+          >
+            <Layers size={15} />
+            Docker
+          </button>
+          <button
+            type="button"
             className={`nav-tab ${activeView === 'labs' ? 'active' : ''}`}
             onClick={() => onOpenLabs('sql')}
           >
@@ -183,6 +191,13 @@ export function Navbar({
           onClick={() => onSelectTrack('linux')}
         >
           Linux
+        </button>
+        <button
+          type="button"
+          className={`nav-tab ${activeView === 'track' && activeTrack === 'docker' ? 'active' : ''}`}
+          onClick={() => onSelectTrack('docker')}
+        >
+          Docker
         </button>
         <button
           type="button"

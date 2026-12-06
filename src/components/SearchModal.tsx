@@ -79,7 +79,9 @@ export function SearchModal({ onClose, chapters, onSelectTopic }: SearchModalPro
           ? 'Linux & Bash'
           : t === 'aws-de'
             ? 'AWS Data Eng'
-            : 'Cloud & Data Eng';
+            : t === 'docker'
+              ? 'Docker & Containers'
+              : 'Cloud & Data Eng';
 
   return (
     <div className="modal-backdrop" onClick={onClose}>

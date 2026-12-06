@@ -68,6 +68,10 @@ export function Footer({ onNavigateHome, onSelectTrack, onOpenLabs, onOpenLegal 
             <Terminal size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
             Linux &amp; Bash
           </button>
+          <button type="button" className="preset-chip" onClick={() => onSelectTrack('docker')}>
+            <Layers size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+            Docker
+          </button>
           <button type="button" className="preset-chip" onClick={() => onOpenLabs('sql')}>
             <Terminal size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
             Live SQL / Python Labs

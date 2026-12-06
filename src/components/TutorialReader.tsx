@@ -239,7 +239,9 @@ export function TutorialReader({
           ? 'Linux, Bash & Automation Scripting'
           : track === 'aws-de'
             ? 'AWS Data Engineering Track'
-            : 'Cloud & Data Engineering';
+            : track === 'docker'
+              ? 'Docker & Containers (Basic to Advanced)'
+              : 'Cloud & Data Engineering';
 
   const toggleChapter = (id: string) => {
     setExpandedChapters((prev) => {
