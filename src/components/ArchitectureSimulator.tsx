@@ -443,6 +443,216 @@ const SCENARIOS: ArchitectureScenario[] = [
       },
     ],
   },
+  {
+    id: 'arch-azure-fabric',
+    title: 'Enterprise Lakehouse on Microsoft Azure',
+    cloud: 'Azure',
+    prompt:
+      'A financial enterprise on Microsoft 365 needs a passwordless Bronze -> Silver -> Gold Lakehouse feeding Power BI dashboards with row-level governance.',
+    stages: [
+      {
+        key: 'ingestion',
+        title: '1. Ingestion & Auth',
+        options: [
+          {
+            id: 'adf-mi',
+            label: 'Azure Data Factory + Managed Identity + Key Vault',
+            isOptimal: true,
+            feedback: 'Optimal! Metadata-driven Copy with zero stored SAS tokens or passwords.',
+          },
+          {
+            id: 'sas-git',
+            label: 'Hardcoded SAS Tokens in Python Cron',
+            isOptimal: false,
+            feedback: 'Security risk: Static SAS tokens should never live in source code.',
+          },
+          {
+            id: 'ftp-vm',
+            label: 'Manual FileZilla Uploads to VM',
+            isOptimal: false,
+            feedback: 'Manual, brittle, and unmonitored.',
+          },
+        ],
+      },
+      {
+        key: 'processing',
+        title: '2. Transform Engine',
+        options: [
+          {
+            id: 'synapse-spark',
+            label: 'Fabric / Synapse PySpark -> Delta Lake',
+            isOptimal: true,
+            feedback: 'Optimal! ACID Delta Lake merges with automatic compaction.',
+          },
+          {
+            id: 'excel-macros',
+            label: 'Excel VBA Macros on Shared Drive',
+            isOptimal: false,
+            feedback: 'Cannot scale to enterprise data volumes or CI/CD.',
+          },
+          {
+            id: 'cosmos-etl',
+            label: 'Transform Inside Cosmos DB Triggers',
+            isOptimal: false,
+            feedback: 'Anti-pattern: Burns expensive OLTP RUs for batch ETL.',
+          },
+        ],
+      },
+      {
+        key: 'storage',
+        title: '3. Lake Storage',
+        options: [
+          {
+            id: 'adls-hns',
+            label: 'ADLS Gen2 (Hierarchical Namespace) / OneLake',
+            isOptimal: true,
+            feedback: 'Optimal! Atomic directory renames and native Delta/Parquet performance.',
+          },
+          {
+            id: 'azure-files-txt',
+            label: 'Unstructured `.txt` on SMB File Share',
+            isOptimal: false,
+            feedback: 'Not optimized for columnar analytical scans.',
+          },
+          {
+            id: 'sql-single',
+            label: 'Store 50 TB Raw Logs in Azure SQL',
+            isOptimal: false,
+            feedback: 'Prohibitively expensive compared to ADLS Gen2.',
+          },
+        ],
+      },
+      {
+        key: 'serving',
+        title: '4. Governance & BI',
+        options: [
+          {
+            id: 'purview-pbi',
+            label: 'Microsoft Purview + Power BI Direct Lake',
+            isOptimal: true,
+            feedback: 'Optimal! Automated PII lineage + sub-second Power BI over Delta.',
+          },
+          {
+            id: 'email-xlsx',
+            label: 'Email Weekly `.xlsx` Extracts',
+            isOptimal: false,
+            feedback: 'Insecure and immediately stale.',
+          },
+          {
+            id: 'public-blob',
+            label: 'Public Anonymous Blob URLs',
+            isOptimal: false,
+            feedback: 'Critical data breach!',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'arch-snowflake-dbt',
+    title: 'Modern ELT Stack: Snowflake + dbt + Airflow',
+    cloud: 'Snowflake / dbt',
+    prompt:
+      'A SaaS startup wants an automated, tested ELT warehouse where SQL analysts own business models and JSON payloads from S3 load continuously.',
+    stages: [
+      {
+        key: 'ingestion',
+        title: '1. Continuous Load',
+        options: [
+          {
+            id: 'snowpipe',
+            label: 'Snowpipe (AUTO_INGEST) from S3 Stage',
+            isOptimal: true,
+            feedback: 'Optimal! Serverless event-driven loading into Bronze VARIANT tables.',
+          },
+          {
+            id: 'manual-put',
+            label: 'Manual SnowSQL `PUT` From Laptop',
+            isOptimal: false,
+            feedback: 'Requires manual runs and breaks automation.',
+          },
+          {
+            id: 'mysql-dump',
+            label: 'Nightly `mysqldump` Over SSH',
+            isOptimal: false,
+            feedback: 'Heavy on OLTP and not continuous.',
+          },
+        ],
+      },
+      {
+        key: 'processing',
+        title: '2. SQL Transformation',
+        options: [
+          {
+            id: 'dbt-incr',
+            label: 'dbt Core (Staging Views + Incremental Fact Models)',
+            isOptimal: true,
+            feedback: 'Optimal! Modular `ref()` DAG, `schema.yml` tests, and Slim CI.',
+          },
+          {
+            id: 'stored-procs',
+            label: '50 Unversioned Stored Procedures Edited in UI',
+            isOptimal: false,
+            feedback: 'No Git history, no lineage graph, and no automated unit tests.',
+          },
+          {
+            id: 'pandas-ec2',
+            label: 'Pull All Snowflake Tables Into pandas on EC2',
+            isOptimal: false,
+            feedback: 'Wastes network egress and slows down transformations.',
+          },
+        ],
+      },
+      {
+        key: 'storage',
+        title: '3. Warehouse & FinOps',
+        options: [
+          {
+            id: 'sf-wh-rm',
+            label: 'Auto-Suspend (60s) Warehouse + Resource Monitor',
+            isOptimal: true,
+            feedback: 'Optimal! Prevents idle credit burn and caps monthly spend.',
+          },
+          {
+            id: 'xlarge-247',
+            label: 'X-Large Warehouse Running 24/7 (`AUTO_SUSPEND = 0`)',
+            isOptimal: false,
+            feedback: 'Burns thousands of dollars on idle compute.',
+          },
+          {
+            id: 'no-rbac',
+            label: 'Give Every Analyst `ACCOUNTADMIN`',
+            isOptimal: false,
+            feedback: 'Violates least-privilege security.',
+          },
+        ],
+      },
+      {
+        key: 'serving',
+        title: '4. Orchestration & Quality',
+        options: [
+          {
+            id: 'airflow-dbt-test',
+            label: 'Airflow + `dbt build` + `dbt source freshness`',
+            isOptimal: true,
+            feedback: 'Optimal! Verifies upstream SLAs and runs tests before exposing Gold marts.',
+          },
+          {
+            id: 'no-tests',
+            label: 'Skip Tests & Refresh Dashboards Blindly',
+            isOptimal: false,
+            feedback: 'Silent null/duplicate bugs will reach executive dashboards.',
+          },
+          {
+            id: 'cron-rm',
+            label: 'Cron `DROP TABLE` Every Night',
+            isOptimal: false,
+            feedback: 'Causes dashboard downtime during rebuilds.',
+          },
+        ],
+      },
+    ],
+  },
 ];
 
 interface ArchitectureSimulatorProps {

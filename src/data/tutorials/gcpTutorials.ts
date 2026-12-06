@@ -744,4 +744,191 @@ print([(m.id, round(m.distance, 4)) for m in matches[0]])`,
       },
     ],
   },
+  {
+    id: 'gcp-bigquery-omni-s3-azure',
+    platform: 'GCP',
+    category: 'Multi-Cloud Analytics',
+    difficulty: 'Intermediate',
+    durationMinutes: 25,
+    title: 'Query AWS S3 & Azure Blob Directly From BigQuery Omni',
+    summary: 'Analyze Parquet and Iceberg data stored in AWS S3 or Azure Blob Storage in-place using BigQuery Omni connections without cross-cloud egress.',
+    prerequisites: ['BigQuery Connection API enabled', 'AWS IAM role or Azure AD app configured for BigQuery Omni'],
+    outcome: 'Federated SQL analytics across AWS S3 and Azure Blob from a single BigQuery interface.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create a BigQuery Omni AWS Connection',
+        explanation: 'Provision an external connection in the `aws-us-east-1` BigQuery Omni region.',
+        language: 'bash',
+        code: `bq mk --connection --connection_type=AWS \\
+  --iam_role_id="arn:aws:iam::123456789012:role/bq-omni-s3-reader" \\
+  --location=aws-us-east-1 \\
+  aws_s3_conn`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Create an External BigLake Table Over S3 Parquet',
+        explanation: 'Register the S3 prefix as a BigLake table so BigQuery queries it in-place on AWS.',
+        language: 'sql',
+        code: `CREATE OR REPLACE EXTERNAL TABLE omni_aws.s3_orders
+WITH CONNECTION \`aws-us-east-1.aws_s3_conn\`
+OPTIONS (
+  format = 'PARQUET',
+  uris = ['s3://acme-prod-lake/orders/*.parquet']
+);`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Aggregate S3 Data & Export Results to BigQuery US',
+        explanation: 'Run compute where the data lives and materialize only small aggregated summaries into GCP.',
+        language: 'sql',
+        code: `LOAD DATA INTO analytics.daily_s3_revenue
+FROM FILES (
+  format = 'PARQUET',
+  uris = ['s3://acme-prod-lake/orders/*.parquet']
+);
+
+SELECT DATE(order_ts) AS order_date, SUM(amount_usd) AS total_usd
+FROM omni_aws.s3_orders
+GROUP BY order_date
+ORDER BY order_date DESC;`,
+        tip: 'Keep raw scans in the `aws-*` or `azure-*` Omni region and only transfer aggregated tables to avoid cloud egress fees.',
+      },
+    ],
+  },
+  {
+    id: 'gcp-bigquery-change-history',
+    platform: 'GCP',
+    category: 'CDC & Auditing',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Audit & Replicate Row Changes With BigQuery `APPENDS` & `CHANGES`',
+    summary: 'Track inserted, updated, and deleted rows natively in BigQuery using the `APPENDS` and `CHANGES` table-valued functions.',
+    prerequisites: ['BigQuery table with `enable_change_history = TRUE`'],
+    outcome: 'Incremental downstream CDC replication and row-level audit trails without external triggers.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Enable Change History on a BigQuery Table',
+        explanation: 'Turn on `enable_change_history` so BigQuery retains row-level mutation metadata within the time travel window.',
+        language: 'sql',
+        code: `ALTER TABLE retail.customers
+SET OPTIONS (enable_change_history = TRUE);`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Read Newly Appended Rows With `APPENDS`',
+        explanation: 'Fetch only rows inserted between two timestamps for lightweight incremental pipelines.',
+        language: 'sql',
+        code: `SELECT customer_id, email, _CHANGE_TYPE, _CHANGE_TIMESTAMP
+FROM APPENDS(
+  TABLE retail.customers,
+  TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 1 HOUR),
+  CURRENT_TIMESTAMP()
+);`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Capture Inserts, Updates & Deletes With `CHANGES`',
+        explanation: 'Inspect `INSERT`, `UPDATE_BEFORE`, `UPDATE_AFTER`, and `DELETE` records for full CDC sync.',
+        language: 'sql',
+        code: `SELECT customer_id, tier, _CHANGE_TYPE, _CHANGE_TIMESTAMP
+FROM CHANGES(
+  TABLE retail.customers,
+  TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 1 HOUR),
+  CURRENT_TIMESTAMP()
+)
+ORDER BY _CHANGE_TIMESTAMP ASC;`,
+      },
+    ],
+  },
+  {
+    id: 'gcp-cloud-scheduler-pubsub-cron',
+    platform: 'GCP',
+    category: 'Orchestration',
+    difficulty: 'Beginner',
+    durationMinutes: 15,
+    title: 'Trigger Serverless Data Pipelines on Cron With Cloud Scheduler',
+    summary: 'Schedule recurring data ingestion jobs by publishing cron-triggered JSON payloads from Cloud Scheduler to Pub/Sub or Cloud Run.',
+    prerequisites: ['Cloud Scheduler & Pub/Sub APIs enabled'],
+    outcome: 'Reliable, zero-infrastructure cron orchestration for serverless GCP data jobs.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create a Target Pub/Sub Topic for Pipeline Triggers',
+        explanation: 'Cloud Run, Cloud Functions, or Dataflow subscribers listen to this topic.',
+        language: 'bash',
+        code: `gcloud pubsub topics create daily-etl-triggers`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Create a Cron Job in Cloud Scheduler',
+        explanation: 'Run every day at 02:00 UTC with a JSON payload specifying the pipeline mode.',
+        language: 'bash',
+        code: `gcloud scheduler jobs create pubsub nightly-warehouse-sync \\
+  --location=us-central1 \\
+  --schedule="0 2 * * *" \\
+  --time-zone="UTC" \\
+  --topic=daily-etl-triggers \\
+  --message-body='{"pipeline":"orders_sync","mode":"incremental"}'`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Force-Run & Verify the Job Status',
+        explanation: 'Trigger the schedule immediately to confirm the message is delivered.',
+        language: 'bash',
+        code: `gcloud scheduler jobs run nightly-warehouse-sync --location=us-central1
+gcloud scheduler jobs describe nightly-warehouse-sync --location=us-central1`,
+      },
+    ],
+  },
+  {
+    id: 'gcp-dataplex-data-governance',
+    platform: 'GCP',
+    category: 'Governance',
+    difficulty: 'Advanced',
+    durationMinutes: 30,
+    title: 'Centralized Data Mesh & Quality Scans With Google Dataplex',
+    summary: 'Organize GCS and BigQuery assets into a Dataplex Lake, auto-discover metadata, and run automated Data Quality scans.',
+    prerequisites: ['Dataplex API enabled', 'BigQuery dataset or GCS bucket'],
+    outcome: 'Unified data mesh discovery, profiling, and scheduled SQL quality assertions across GCP.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create a Dataplex Lake & Curated Zone',
+        explanation: 'Group domain-specific BigQuery datasets and GCS buckets under a single logical lake.',
+        language: 'bash',
+        code: `gcloud dataplex lakes create retail-data-mesh --location=us-central1 --display-name="Retail Data Mesh"
+gcloud dataplex zones create curated-orders \\
+  --location=us-central1 \\
+  --lake=retail-data-mesh \\
+  --type=CURATED \\
+  --resource-location-type=SINGLE_REGION`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Attach a BigQuery Dataset Asset to the Zone',
+        explanation: 'Register the BigQuery dataset so Dataplex catalogs tables and tracks lineage.',
+        language: 'bash',
+        code: `gcloud dataplex assets create orders-bq-asset \\
+  --location=us-central1 \\
+  --lake=retail-data-mesh \\
+  --zone=curated-orders \\
+  --resource-type=BIGQUERY_DATASET \\
+  --resource-name="projects/my-gcp-project/datasets/analytics" \\
+  --discovery-enabled`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Create & Run an Automated Data Quality Scan',
+        explanation: 'Enforce non-null and positive-amount rules on `analytics.orders` via `dq-rules.yaml`.',
+        language: 'bash',
+        code: `gcloud dataplex datascans create data-quality orders-dq-scan \\
+  --location=us-central1 \\
+  --data-source-resource="//bigquery.googleapis.com/projects/my-gcp-project/datasets/analytics/tables/orders" \\
+  --data-quality-spec-file=dq-rules.yaml
+gcloud dataplex datascans run orders-dq-scan --location=us-central1`,
+      },
+    ],
+  },
 ];

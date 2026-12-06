@@ -766,4 +766,277 @@ ORDER BY gross_revenue DESC;`,
       },
     ],
   },
+  {
+    id: 'aws-glue-flex-cost-savings',
+    platform: 'AWS',
+    category: 'FinOps & Cost',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Cut AWS Glue Costs by 34% With Glue Flex Execution',
+    summary:
+      'Switch non-urgent batch ETL jobs to AWS Glue Flex execution class using spare capacity with Glue Bookmarks for safe retries and 34% lower DPU pricing.',
+    prerequisites: ['AWS CLI v2 configured', 'IAM role for AWS Glue with S3 read/write permissions'],
+    outcome: 'Fault-tolerant nightly Glue Spark jobs running at $0.29/DPU-hour instead of $0.44/DPU-hour.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create a Glue Job With FLEX Execution Class',
+        explanation: 'Set --execution-class FLEX and enable Glue job bookmarks so interrupted runs resume cleanly.',
+        language: 'bash',
+        code: `aws glue create-job \\
+  --name nightly-orders-flex-etl \\
+  --role arn:aws:iam::123456789012:role/GlueETLRole \\
+  --execution-class FLEX \\
+  --glue-version "4.0" \\
+  --worker-type G.1X \\
+  --number-of-workers 4 \\
+  --command '{"Name":"glueetl","ScriptLocation":"s3://acme-glue-scripts/orders_etl.py","PythonVersion":"3"}' \\
+  --default-arguments '{"--job-bookmark-option":"job-bookmark-enable","--enable-metrics":"true"}'`,
+        tip: 'Glue Flex is ideal for SLA-flexible batch workloads (nightly rollups, ML feature prep, historical backfills) that tolerate variable start times.',
+      },
+      {
+        stepNumber: 2,
+        title: 'Write an Idempotent PySpark Script With Bookmarks',
+        explanation: 'Pass transformation_ctx to Glue DynamicFrames and call job.commit() at the end.',
+        language: 'python',
+        code: `import sys
+from awsglue.transforms import *
+from awsglue.utils import getResolvedOptions
+from pyspark.context import SparkContext
+from awsglue.context import GlueContext
+from awsglue.job import Job
+
+args = getResolvedOptions(sys.argv, ["JOB_NAME"])
+glueContext = GlueContext(SparkContext.getOrCreate())
+job = Job(glueContext)
+job.init(args["JOB_NAME"], args)
+
+raw_dyf = glueContext.create_dynamic_frame.from_catalog(
+    database="bronze_db",
+    table_name="orders_json",
+    transformation_ctx="raw_dyf",
+)
+
+glueContext.write_dynamic_frame.from_options(
+    frame=raw_dyf,
+    connection_type="s3",
+    connection_options={"path": "s3://acme-lake/silver/orders/", "partitionKeys": ["order_date"]},
+    format="parquet",
+    transformation_ctx="sink_dyf",
+)
+job.commit()`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Audit Execution Class & DPU-Seconds via AWS CLI',
+        explanation: 'Inspect completed runs to verify FLEX execution and track DPU consumption.',
+        language: 'bash',
+        code: `aws glue start-job-run --job-name nightly-orders-flex-etl
+
+aws glue get-job-runs \\
+  --job-name nightly-orders-flex-etl \\
+  --query "JobRuns[0].{State:JobRunState,ExecClass:ExecutionClass,DPUSeconds:DPUSeconds}" \\
+  --output table`,
+      },
+    ],
+  },
+  {
+    id: 'aws-s3-tables-iceberg',
+    platform: 'AWS',
+    category: 'Lakehouse & Iceberg',
+    difficulty: 'Intermediate',
+    durationMinutes: 25,
+    title: 'Managed Apache Iceberg Tables With Amazon S3 Tables',
+    summary:
+      'Create an Amazon S3 Table Bucket for native Apache Iceberg storage with automated compaction, snapshot expiration, and direct Athena SQL querying.',
+    prerequisites: ['AWS CLI v2 (latest version with s3tables)', 'Athena / Glue Data Catalog integration enabled'],
+    outcome: 'Fully managed Iceberg tables on S3 with automatic small-file compaction and zero manual vacuum jobs.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create an S3 Table Bucket & Namespace',
+        explanation: 'Provision a purpose-built S3 Table Bucket and organize tables under a logical namespace.',
+        language: 'bash',
+        code: `aws s3tables create-table-bucket --name acme-analytics-tables
+
+aws s3tables create-namespace \\
+  --table-bucket-arn arn:aws:s3tables:us-east-1:123456789012:bucket/acme-analytics-tables \\
+  --namespace retail`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Create an Iceberg Table & Configure Maintenance',
+        explanation: 'Define the Iceberg schema and set automated snapshot expiration rules.',
+        language: 'bash',
+        code: `aws s3tables create-table \\
+  --table-bucket-arn arn:aws:s3tables:us-east-1:123456789012:bucket/acme-analytics-tables \\
+  --namespace retail \\
+  --name orders_iceberg \\
+  --format ICEBERG \\
+  --metadata '{"iceberg":{"schema":{"fields":[{"name":"order_id","type":"string","required":true},{"name":"customer_id","type":"string"},{"name":"amount_usd","type":"double"},{"name":"order_ts","type":"timestamp"}]}}}'
+
+aws s3tables put-table-maintenance-configuration \\
+  --table-bucket-arn arn:aws:s3tables:us-east-1:123456789012:bucket/acme-analytics-tables \\
+  --namespace retail \\
+  --name orders_iceberg \\
+  --type icebergSnapshotManagement \\
+  --value '{"status":"enabled","settings":{"icebergSnapshotManagement":{"minSnapshotsToKeep":5,"maxSnapshotAgeHours":168}}}'`,
+        tip: 'S3 Tables automatically compacts small Parquet files in the background to keep Athena and Spark read latency low.',
+      },
+      {
+        stepNumber: 3,
+        title: 'Insert & Query the S3 Table From Amazon Athena',
+        explanation: 'Run standard Iceberg SQL writes and time-travel queries against the cataloged S3 Table.',
+        language: 'sql',
+        code: `INSERT INTO "s3tablescatalog/acme-analytics-tables".retail.orders_iceberg
+VALUES
+  ('ord-1001', 'cust-42', 149.50, TIMESTAMP '2025-02-01 10:15:00'),
+  ('ord-1002', 'cust-88', 299.00, TIMESTAMP '2025-02-01 10:20:00');
+
+SELECT customer_id, SUM(amount_usd) AS total_spend
+FROM "s3tablescatalog/acme-analytics-tables".retail.orders_iceberg
+GROUP BY customer_id;`,
+      },
+    ],
+  },
+  {
+    id: 'aws-bedrock-rag-knowledge-base',
+    platform: 'AWS',
+    category: 'AI & ML',
+    difficulty: 'Intermediate',
+    durationMinutes: 25,
+    title: 'Serverless GenAI RAG With Amazon Bedrock Knowledge Bases & S3',
+    summary:
+      'Sync S3 documents into an Amazon Bedrock Knowledge Base and run grounded Retrieval-Augmented Generation with inline source citations via boto3.',
+    prerequisites: ['Amazon Bedrock model access (Claude / Titan Embeddings)', 'Bedrock Knowledge Base connected to an S3 data source'],
+    outcome: 'A serverless RAG endpoint that chunks, embeds, retrieves, and cites enterprise documents from S3.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Upload Docs to S3 & Trigger Knowledge Base Sync',
+        explanation: 'Upload updated runbooks to S3 and start an ingestion job so Bedrock chunks and embeds them.',
+        language: 'python',
+        code: `import time
+import boto3
+
+s3 = boto3.client("s3", region_name="us-east-1")
+s3.upload_file("data_retention_policy.md", "acme-kb-docs", "policies/data_retention_policy.md")
+
+bedrock_agent = boto3.client("bedrock-agent", region_name="us-east-1")
+sync = bedrock_agent.start_ingestion_job(
+    knowledgeBaseId="KB12345678",
+    dataSourceId="DS87654321",
+)
+job_id = sync["ingestionJob"]["ingestionJobId"]
+print("Started ingestion job:", job_id)`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Wait for Ingestion Job Completion',
+        explanation: 'Poll get_ingestion_job until the vector index reflects the newly uploaded S3 files.',
+        language: 'python',
+        code: `while True:
+    resp = bedrock_agent.get_ingestion_job(
+        knowledgeBaseId="KB12345678",
+        dataSourceId="DS87654321",
+        ingestionJobId=job_id,
+    )
+    status = resp["ingestionJob"]["status"]
+    if status in ("COMPLETE", "FAILED"):
+        print("Final status:", status, resp["ingestionJob"].get("statistics"))
+        break
+    time.sleep(5)`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Query With RetrieveAndGenerate & Print Citations',
+        explanation: 'Call bedrock-agent-runtime to retrieve relevant chunks and generate a grounded answer.',
+        language: 'python',
+        code: `runtime = boto3.client("bedrock-agent-runtime", region_name="us-east-1")
+
+answer = runtime.retrieve_and_generate(
+    input={"text": "What is our S3 Glacier retention period for audit logs?"},
+    retrieveAndGenerateConfiguration={
+        "type": "KNOWLEDGE_BASE",
+        "knowledgeBaseConfiguration": {
+            "knowledgeBaseId": "KB12345678",
+            "modelArn": "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-3-5-sonnet-20240620-v1:0",
+        },
+    },
+)
+
+print("Answer:", answer["output"]["text"])
+for cite in answer.get("citations", []):
+    for ref in cite.get("retrievedReferences", []):
+        print("Source:", ref["location"]["s3Location"]["uri"])`,
+        tip: 'Enable metadata filtering in retrievalConfiguration to enforce per-tenant or per-department document access.',
+      },
+    ],
+  },
+  {
+    id: 'aws-athena-workgroups-cost-caps',
+    platform: 'AWS',
+    category: 'FinOps & Cost',
+    difficulty: 'Beginner',
+    durationMinutes: 15,
+    title: 'Enforce Per-Team Query Limits With Athena Workgroups',
+    summary:
+      'Prevent runaway Amazon Athena bills by isolating teams into dedicated Workgroups with hard per-query byte-scan caps and CloudWatch metrics.',
+    prerequisites: ['AWS CLI v2', 'S3 bucket for Athena query results'],
+    outcome: 'Hard FinOps guardrails that automatically cancel unpartitioned full-table scans before costs spike.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create an Athena Workgroup With a Byte-Scan Cutoff',
+        explanation: 'Set BytesScannedCutoffPerQuery to 10 GB and enforce the team output bucket.',
+        language: 'bash',
+        code: `aws athena create-work-group \\
+  --name marketing-analysts \\
+  --description "Workgroup for marketing BI with 10 GB per-query cap" \\
+  --configuration '{
+    "ResultConfiguration": {
+      "OutputLocation": "s3://acme-athena-results/marketing/"
+    },
+    "EnforceWorkGroupConfiguration": true,
+    "PublishCloudWatchMetricsEnabled": true,
+    "BytesScannedCutoffPerQuery": 10737418240
+  }'`,
+        tip: 'EnforceWorkGroupConfiguration=true prevents users from overriding the scan limit or output location in their client.',
+      },
+      {
+        stepNumber: 2,
+        title: 'Restrict IAM Analysts to Their Team Workgroup',
+        explanation: 'Attach an IAM condition so analysts can only submit queries inside marketing-analysts.',
+        language: 'bash',
+        code: `aws iam put-role-policy \\
+  --role-name MarketingAnalystRole \\
+  --policy-name EnforceAthenaWorkgroup \\
+  --policy-document '{
+    "Version": "2012-10-17",
+    "Statement": [{
+      "Effect": "Deny",
+      "Action": ["athena:StartQueryExecution"],
+      "Resource": "*",
+      "Condition": {
+        "StringNotEquals": {
+          "aws:ResourceTag/Team": "marketing"
+        }
+      }
+    }]
+  }'`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Test Query Execution & Verify Cutoff Protection',
+        explanation: 'Run a partition-filtered query that succeeds and confirm oversized scans are aborted.',
+        language: 'bash',
+        code: `aws athena start-query-execution \\
+  --work-group marketing-analysts \\
+  --query-string "SELECT campaign_id, COUNT(*) FROM retail_db.clickstream WHERE dt = '2025-02-01' GROUP BY 1;"
+
+aws athena get-work-group --work-group marketing-analysts \\
+  --query "WorkGroup.Configuration.{CutoffBytes:BytesScannedCutoffPerQuery,Enforced:EnforceWorkGroupConfiguration}"`,
+      },
+    ],
+  },
 ];

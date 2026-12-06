@@ -784,4 +784,270 @@ SELECT tenant_id, COUNT(*) FROM retail_db.silver.orders GROUP BY tenant_id;`,
       },
     ],
   },
+  {
+    id: 'snowflake-hybrid-tables-unistore',
+    platform: 'Snowflake',
+    category: 'Data Architecture',
+    difficulty: 'Intermediate',
+    durationMinutes: 25,
+    title: 'Unistore Hybrid Tables: Combining OLTP & OLAP in Snowflake',
+    summary:
+      'Create Unistore Hybrid Tables with enforced primary/foreign keys and secondary indexes for low-latency transactional writes alongside analytical joins.',
+    prerequisites: ['Snowflake Enterprise account in a Unistore-enabled region', 'SYSADMIN or CREATE HYBRID TABLE privilege'],
+    outcome: 'A unified transactional + analytical schema without syncing a separate Postgres/MySQL database.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create Hybrid Tables With Enforced Constraints & Indexes',
+        explanation: 'Define primary keys, foreign keys, and secondary indexes directly on Hybrid Tables.',
+        language: 'sql',
+        code: `CREATE OR REPLACE HYBRID TABLE retail_db.oltp.customers (
+  customer_id STRING PRIMARY KEY,
+  email STRING NOT NULL,
+  tier STRING DEFAULT 'STANDARD',
+  created_at TIMESTAMP_NTZ DEFAULT CURRENT_TIMESTAMP(),
+  INDEX idx_customers_email (email)
+);
+
+CREATE OR REPLACE HYBRID TABLE retail_db.oltp.order_state (
+  order_id STRING PRIMARY KEY,
+  customer_id STRING NOT NULL REFERENCES retail_db.oltp.customers(customer_id),
+  status STRING NOT NULL,
+  updated_at TIMESTAMP_NTZ DEFAULT CURRENT_TIMESTAMP(),
+  INDEX idx_order_status (status)
+);`,
+        tip: 'Hybrid Tables enforce PRIMARY KEY, UNIQUE, and FOREIGN KEY constraints at write time, unlike standard Snowflake tables.',
+      },
+      {
+        stepNumber: 2,
+        title: 'Execute Low-Latency OLTP Upserts & Point Lookups',
+        explanation: 'Perform row-level transactional writes and indexed single-row reads.',
+        language: 'sql',
+        code: `INSERT INTO retail_db.oltp.customers (customer_id, email, tier)
+VALUES ('c-101', 'alex@acme.io', 'VIP');
+
+INSERT INTO retail_db.oltp.order_state (order_id, customer_id, status)
+VALUES ('ord-9001', 'c-101', 'PAID');
+
+UPDATE retail_db.oltp.order_state
+SET status = 'SHIPPED', updated_at = CURRENT_TIMESTAMP()
+WHERE order_id = 'ord-9001';`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Join Hybrid Tables With Analytical Fact Tables',
+        explanation: 'Combine live operational state with historical analytical data in a single SQL query.',
+        language: 'sql',
+        code: `SELECT
+  c.tier,
+  s.status,
+  COUNT(*) AS order_count,
+  SUM(o.total_usd) AS total_revenue
+FROM retail_db.oltp.order_state s
+JOIN retail_db.oltp.customers c ON s.customer_id = c.customer_id
+JOIN retail_db.silver.orders o ON s.order_id = o.order_id
+GROUP BY c.tier, s.status
+ORDER BY total_revenue DESC;`,
+      },
+    ],
+  },
+  {
+    id: 'snowflake-git-integration-notebooks',
+    platform: 'Snowflake',
+    category: 'AI & ML',
+    difficulty: 'Intermediate',
+    durationMinutes: 25,
+    title: 'Git-Connected Snowflake Notebooks & Snowpark ML',
+    summary:
+      'Connect a GitHub repository to Snowflake, sync notebook code via Git stages, train a Snowpark ML classifier, and register the model in Snowflake Model Registry.',
+    prerequisites: ['GitHub repository and Personal Access Token', 'ACCOUNTADMIN or CREATE INTEGRATION privilege'],
+    outcome: 'Version-controlled Snowflake Notebooks with reproducible ML training and model registration inside Snowflake.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Configure Secret, API Integration & Git Repository',
+        explanation: 'Store your Git token in a Snowflake Secret and bind it to an API Integration and Git Repository object.',
+        language: 'sql',
+        code: `CREATE OR REPLACE SECRET ml_db.git.github_pat
+  TYPE = PASSWORD
+  USERNAME = 'ci-bot'
+  PASSWORD = '<YOUR_GITHUB_PAT>';
+
+CREATE OR REPLACE API INTEGRATION github_api_int
+  API_PROVIDER = git_https_api
+  API_ALLOWED_PREFIXES = ('https://github.com/acme-data/')
+  ALLOWED_AUTHENTICATION_SECRETS = (ml_db.git.github_pat)
+  ENABLED = TRUE;
+
+CREATE OR REPLACE GIT REPOSITORY ml_db.git.churn_repo
+  API_INTEGRATION = github_api_int
+  GIT_CREDENTIALS = ml_db.git.github_pat
+  ORIGIN = 'https://github.com/acme-data/snowpark-churn-ml.git';`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Fetch Latest Commits & Create a Git-Backed Notebook',
+        explanation: 'Sync the remote repository and mount the .ipynb file as a Snowflake Notebook.',
+        language: 'sql',
+        code: `ALTER GIT REPOSITORY ml_db.git.churn_repo FETCH;
+
+LS @ml_db.git.churn_repo/branches/main/notebooks/;
+
+CREATE OR REPLACE NOTEBOOK ml_db.notebooks.churn_training_nb
+  FROM '@ml_db.git.churn_repo/branches/main/notebooks'
+  MAIN_FILE = 'train_churn_model.ipynb'
+  QUERY_WAREHOUSE = ml_wh;`,
+        tip: 'Use ALTER GIT REPOSITORY ... FETCH in CI/CD to pull the latest notebook version automatically.',
+      },
+      {
+        stepNumber: 3,
+        title: 'Train & Register a Snowpark ML Model in the Notebook',
+        explanation: 'Fit a Snowpark ML XGBClassifier on Snowflake tables and log it to the Model Registry.',
+        language: 'python',
+        code: `from snowflake.snowpark.context import get_active_session
+from snowflake.ml.modeling.xgboost import XGBClassifier
+from snowflake.ml.registry import Registry
+
+session = get_active_session()
+df = session.table("ML_DB.FEATURES.CUSTOMER_CHURN")
+train_df, test_df = df.random_split([0.8, 0.2], seed=42)
+
+model = XGBClassifier(
+    input_cols=["TENURE_MONTHS", "MONTHLY_SPEND", "SUPPORT_TICKETS"],
+    label_cols=["CHURNED"],
+    output_cols=["PREDICTED_CHURN"],
+)
+model.fit(train_df)
+
+reg = Registry(session=session, database_name="ML_DB", schema_name="MODELS")
+reg.log_model(model=model, model_name="customer_churn_xgb", version_name="v1")`,
+      },
+    ],
+  },
+  {
+    id: 'snowflake-search-optimization-service',
+    platform: 'Snowflake',
+    category: 'Performance Tuning',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Sub-Second Point Lookups With Search Optimization Service',
+    summary:
+      'Accelerate selective point lookups, substring searches, and VARIANT path filters on multi-terabyte tables using Snowflake Search Optimization.',
+    prerequisites: ['Snowflake Enterprise Edition or higher', 'Table with >100M rows and selective lookup queries'],
+    outcome: 'Sub-second needle-in-a-haystack queries without maintaining separate secondary databases.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Enable Targeted Search Optimization on Columns',
+        explanation: 'Add EQUALITY and SUBSTRING search access paths only on the columns your queries filter on.',
+        language: 'sql',
+        code: `ALTER TABLE retail_db.silver.events
+  ADD SEARCH OPTIMIZATION ON EQUALITY(user_id, session_id);
+
+ALTER TABLE retail_db.silver.events
+  ADD SEARCH OPTIMIZATION ON SUBSTRING(request_path);
+
+ALTER TABLE retail_db.silver.events
+  ADD SEARCH OPTIMIZATION ON EQUALITY(payload:device.os);`,
+        tip: 'Scoping Search Optimization to specific columns instead of the whole table significantly reduces build and storage credits.',
+      },
+      {
+        stepNumber: 2,
+        title: 'Monitor Index Build Progress & Credit Usage',
+        explanation: 'Confirm search access paths are 100% built and inspect serverless maintenance cost.',
+        language: 'sql',
+        code: `DESCRIBE SEARCH OPTIMIZATION ON retail_db.silver.events;
+
+SELECT
+  DATE_TRUNC('day', start_time) AS day,
+  SUM(credits_used) AS sos_credits
+FROM SNOWFLAKE.ACCOUNT_USAGE.SEARCH_OPTIMIZATION_HISTORY
+WHERE table_name = 'EVENTS'
+GROUP BY 1
+ORDER BY 1 DESC;`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Run Selective Queries & Verify Partition Pruning',
+        explanation: 'Execute point lookups and inspect operator stats to verify micro-partitions were pruned.',
+        language: 'sql',
+        code: `SELECT event_id, event_ts, request_path
+FROM retail_db.silver.events
+WHERE user_id = 'usr_984210'
+  AND payload:device.os::STRING = 'iOS';
+
+SELECT operator_type, operator_statistics
+FROM TABLE(GET_QUERY_OPERATOR_STATS(LAST_QUERY_ID()))
+WHERE operator_type = 'TableScan';`,
+      },
+    ],
+  },
+  {
+    id: 'snowflake-alerts-serverless-tasks',
+    platform: 'Snowflake',
+    category: 'CDC & Orchestration',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Serverless Tasks & Native Snowflake Email/Webhook Alerts',
+    summary:
+      'Automate lightweight pipelines with Serverless Tasks and trigger real-time email or Slack/PagerDuty webhook notifications using native Snowflake Alerts.',
+    prerequisites: ['ACCOUNTADMIN to create Notification Integrations', 'Verified email address or webhook endpoint'],
+    outcome: 'Zero-infrastructure pipeline scheduling and automated data-quality alerting inside Snowflake.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create an Email Notification Integration',
+        explanation: 'Configure a Snowflake Notification Integration restricted to approved recipient addresses.',
+        language: 'sql',
+        code: `CREATE OR REPLACE NOTIFICATION INTEGRATION data_ops_email_int
+  TYPE = EMAIL
+  ENABLED = TRUE
+  ALLOWED_RECIPIENTS = ('data-oncall@acme.io', 'analytics-leads@acme.io');
+
+GRANT USAGE ON INTEGRATION data_ops_email_int TO ROLE DATA_ENG_ROLE;`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Schedule a Serverless Task Without a Virtual Warehouse',
+        explanation: 'Omit WAREHOUSE and let Snowflake auto-size serverless compute for periodic transformations.',
+        language: 'sql',
+        code: `CREATE OR REPLACE TASK retail_db.silver.refresh_daily_kpis
+  SCHEDULE = 'USING CRON 0 * * * * UTC'
+  USER_TASK_MANAGED_INITIAL_WAREHOUSE_SIZE = 'XSMALL'
+  SUSPEND_TASK_AFTER_NUM_FAILURES = 3
+AS
+  MERGE INTO retail_db.gold.daily_kpis t
+  USING retail_db.silver.v_hourly_kpi_rollup s
+  ON t.kpi_date = s.kpi_date
+  WHEN MATCHED THEN UPDATE SET t.revenue = s.revenue
+  WHEN NOT MATCHED THEN INSERT (kpi_date, revenue) VALUES (s.kpi_date, s.revenue);
+
+ALTER TASK retail_db.silver.refresh_daily_kpis RESUME;`,
+        tip: 'Serverless Tasks bill per-second based on actual compute used, avoiding idle warehouse minimum-charge overhead.',
+      },
+      {
+        stepNumber: 3,
+        title: 'Create & Resume a Native Data Freshness Alert',
+        explanation: 'Check table freshness every 15 minutes and send an email if ingestion stalls.',
+        language: 'sql',
+        code: `CREATE OR REPLACE ALERT retail_db.monitoring.stale_orders_alert
+  WAREHOUSE = monitor_wh
+  SCHEDULE = '15 MINUTE'
+  IF (EXISTS (
+    SELECT 1
+    FROM retail_db.silver.orders
+    HAVING MAX(updated_at) < DATEADD('minute', -30, CURRENT_TIMESTAMP())
+  ))
+  THEN
+    CALL SYSTEM$SEND_EMAIL(
+      'data_ops_email_int',
+      'data-oncall@acme.io',
+      '[ALERT] Orders pipeline stale > 30 minutes',
+      'No new rows landed in retail_db.silver.orders in the last 30 minutes.'
+    );
+
+ALTER ALERT retail_db.monitoring.stale_orders_alert RESUME;`,
+      },
+    ],
+  },
 ];

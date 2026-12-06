@@ -765,4 +765,165 @@ jobs:
       },
     ],
   },
+  {
+    id: 'dbt-mesh-cross-project-ref',
+    platform: 'dbt',
+    category: 'Architecture & Mesh',
+    difficulty: 'Advanced',
+    durationMinutes: 30,
+    title: 'Scale Multi-Team Analytics With dbt Mesh & Cross-Project `ref()`',
+    summary: 'Split a monolithic dbt repo into domain-owned projects connected by `access: public` model contracts and cross-project `ref()`.',
+    prerequisites: ['dbt Cloud Enterprise or dbt-core with `dbt-loom`', 'Two domain dbt projects (`core_finance`, `marketing_analytics`)'],
+    outcome: 'Decoupled, contract-enforced multi-project analytics architecture.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Expose a Public Model With a Contract in `core_finance`',
+        explanation: 'Set `access: public` and `contract.enforced: true` so downstream teams can depend on a stable schema.',
+        language: 'bash',
+        code: `models:
+  - name: fct_revenue_daily
+    config:
+      access: public
+      contract:
+        enforced: true
+    columns:
+      - name: revenue_date
+        data_type: date
+      - name: net_revenue_usd
+        data_type: numeric`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Declare the Upstream Dependency in `marketing_analytics`',
+        explanation: 'Reference the upstream project in `dependencies.yml` (dbt Cloud Mesh) or `dbt_loom` config.',
+        language: 'bash',
+        code: `projects:
+  - name: core_finance`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Query the Upstream Model With Two-Argument `ref()`',
+        explanation: 'Pass the upstream project name as the first argument to `ref()`.',
+        language: 'sql',
+        code: `SELECT
+  r.revenue_date,
+  r.net_revenue_usd,
+  c.ad_spend_usd,
+  ROUND(r.net_revenue_usd / NULLIF(c.ad_spend_usd, 0), 2) AS roas
+FROM {{ ref('core_finance', 'fct_revenue_daily') }} AS r
+JOIN {{ ref('fct_ad_spend_daily') }} AS c
+  ON r.revenue_date = c.spend_date`,
+      },
+    ],
+  },
+  {
+    id: 'dbt-clone-zero-copy-dev',
+    platform: 'dbt',
+    category: 'DevOps & CI/CD',
+    difficulty: 'Intermediate',
+    durationMinutes: 15,
+    title: 'Create Zero-Copy Dev/PR Environments With `dbt clone`',
+    summary: 'Instantly clone production tables into a developer or CI schema using zero-copy warehouse cloning before running `state:modified+`.',
+    prerequisites: ['Snowflake, Databricks Unity Catalog, or BigQuery', 'Production `manifest.json`'],
+    outcome: 'Instantaneous, zero-storage-cost dev/CI environments seeded with production data.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Clone Unmodified Production Models Into Your Target Schema',
+        explanation: 'Use `--state` pointing to production artifacts so `dbt clone` creates zero-copy clones of prod tables.',
+        language: 'bash',
+        code: `dbt clone --state ./prod_artifacts --target dev`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Build Only Your Modified Models on Top of the Clones',
+        explanation: 'Combine `dbt clone` with `state:modified+` so downstream incremental models read from cloned prod data.',
+        language: 'bash',
+        code: `dbt build --select state:modified+ --state ./prod_artifacts --target dev`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Clone Only a Specific Upstream Subgraph',
+        explanation: 'Limit cloning to the models needed for your feature branch to save even more time.',
+        language: 'bash',
+        code: `dbt clone --select +fct_orders --state ./prod_artifacts --target dev`,
+        tip: 'On Snowflake and BigQuery, zero-copy clones incur zero additional storage cost until rows diverge.',
+      },
+    ],
+  },
+  {
+    id: 'dbt-retry-failed-models',
+    platform: 'dbt',
+    category: 'DevOps & CI/CD',
+    difficulty: 'Beginner',
+    durationMinutes: 10,
+    title: 'Resume Long Warehouse Runs From Point of Failure With `dbt retry`',
+    summary: 'Skip already-succeeded models after a transient warehouse timeout or permission error using `dbt retry`.',
+    prerequisites: ['dbt-core 1.6+ or dbt Cloud', 'A failed `run_results.json` in `target/`'],
+    outcome: 'Faster incident recovery without re-computing expensive upstream models.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Run a Pipeline That Encounters a Mid-Run Failure',
+        explanation: 'When `dbt build` fails partway through, dbt writes exact node statuses to `target/run_results.json`.',
+        language: 'bash',
+        code: `dbt build --target prod`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Fix the Issue & Resume With `dbt retry`',
+        explanation: 'Execute `dbt retry` to re-run only the failed nodes and any skipped downstream dependents.',
+        language: 'bash',
+        code: `dbt retry`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Point `dbt retry` to a Custom Artifact Path in CI/CD',
+        explanation: 'Use `--state` if `run_results.json` was archived outside the default `target/` directory.',
+        language: 'bash',
+        code: `dbt retry --state ./ci_artifacts --target prod`,
+      },
+    ],
+  },
+  {
+    id: 'dbt-state-selection-patterns',
+    platform: 'dbt',
+    category: 'Analytics Engineering',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Master dbt Node Selection Syntax (`+model+`, `tag:`, `config.materialized:`)',
+    summary: 'Target exact subgraphs of your dbt DAG using graph operators, intersections, exclusions, and config selectors.',
+    prerequisites: ['dbt project with multiple models and tags'],
+    outcome: 'Precision command execution for faster local development and targeted production jobs.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Use Graph Operators (`+` and `@`) for Upstream/Downstream Runs',
+        explanation: 'Run a model with its ancestors (`+model`), descendants (`model+`), or both plus tests (`@model`).',
+        language: 'bash',
+        code: `# Run stg_orders and all downstream models
+dbt run --select stg_orders+
+
+# Build fct_orders, its upstream dependencies, and downstream children of those dependencies
+dbt build --select @fct_orders`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Combine Tags & Materialization Selectors With Intersection',
+        explanation: 'Use a comma `,` for set intersection (AND) and space ` ` for union (OR).',
+        language: 'bash',
+        code: `# Run only incremental models tagged "finance"
+dbt run --select tag:finance,config.materialized:incremental`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Exclude Slow or Unrelated Models With `--exclude`',
+        explanation: 'Run everything in `marts/` except heavy ML feature tables.',
+        language: 'bash',
+        code: `dbt build --select path:models/marts --exclude tag:heavy_ml`,
+        tip: 'Preview what any selector will run without touching your warehouse using `dbt ls --select ...`.',
+      },
+    ],
+  },
 ];

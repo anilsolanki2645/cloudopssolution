@@ -754,4 +754,247 @@ print(reply.choices[0].message.content)`,
       },
     ],
   },
+  {
+    id: 'azure-fabric-realtime-intelligence',
+    platform: 'Azure',
+    category: 'Streaming & Ingestion',
+    difficulty: 'Intermediate',
+    durationMinutes: 25,
+    title: 'Real-Time Streaming Analytics With Microsoft Fabric Eventhouse (KQL)',
+    summary:
+      'Ingest streaming JSON telemetry into a Microsoft Fabric Eventhouse, transform it automatically with KQL Update Policies, and run sub-second time-series queries.',
+    prerequisites: ['Microsoft Fabric workspace with Real-Time Intelligence enabled', 'Eventstream or Event Hubs telemetry source'],
+    outcome: 'A real-time streaming analytics store with automated Bronze-to-Silver KQL transformations.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create Raw KQL Table & JSON Ingestion Mapping',
+        explanation: 'Define a landing table for Eventstream JSON payloads and map fields at ingest time.',
+        language: 'sql',
+        code: `.create table raw_telemetry (payload: dynamic, ingested_at: datetime)
+
+.create-or-alter table raw_telemetry ingestion json mapping "telemetry_json_map"
+'['
+'  {"column": "payload", "path": "$", "datatype": "dynamic"},'
+'  {"column": "ingested_at", "path": "$.timestamp", "datatype": "datetime"}'
+']'`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Add a KQL Update Policy for Typed Silver Rows',
+        explanation: 'Automatically parse and project incoming JSON rows into a typed Silver table.',
+        language: 'sql',
+        code: `.create table silver_telemetry (
+  device_id: string,
+  region: string,
+  cpu_pct: real,
+  event_ts: datetime
+)
+
+.create-or-alter function transform_telemetry() {
+  raw_telemetry
+  | project
+      device_id = tostring(payload.device_id),
+      region = tostring(payload.region),
+      cpu_pct = toreal(payload.cpu_pct),
+      event_ts = todatetime(payload.timestamp)
+}
+
+.alter table silver_telemetry policy update
+@'[{"IsEnabled": true, "Source": "raw_telemetry", "Query": "transform_telemetry()", "IsTransactional": true}]'`,
+        tip: 'Set retention on raw_telemetry to 0 days if you only need to keep the parsed silver_telemetry table.',
+      },
+      {
+        stepNumber: 3,
+        title: 'Run Time-Bucketed Aggregations in KQL',
+        explanation: 'Compute 5-minute rolling CPU percentiles across regions in milliseconds.',
+        language: 'sql',
+        code: `silver_telemetry
+| where event_ts > ago(1h)
+| summarize
+    avg_cpu = avg(cpu_pct),
+    p95_cpu = percentile(cpu_pct, 95),
+    events = count()
+  by region, bin(event_ts, 5m)
+| order by event_ts desc`,
+      },
+    ],
+  },
+  {
+    id: 'azure-databricks-delta-sharing',
+    platform: 'Azure',
+    category: 'Data Sharing & Governance',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Share Live Delta Tables Across Clouds With Delta Sharing on Azure',
+    summary:
+      'Use Unity Catalog Delta Sharing on Azure Databricks to securely share live Delta Lake tables with external partners or Python clients without copying data.',
+    prerequisites: ['Azure Databricks workspace with Unity Catalog enabled', 'CREATE SHARE and CREATE RECIPIENT privileges'],
+    outcome: 'Zero-copy, governed cross-cloud data sharing over open Delta Sharing REST protocol.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create a Delta Share & Add Unity Catalog Tables',
+        explanation: 'Bundle governed Gold tables into a Share with history enabled for time-travel reads.',
+        language: 'sql',
+        code: `CREATE SHARE IF NOT EXISTS partner_retail_share
+  COMMENT 'Live Gold retail metrics for external partners';
+
+ALTER SHARE partner_retail_share
+  ADD TABLE prod_catalog.gold.daily_store_sales
+  WITH HISTORY;
+
+SHOW ALL IN SHARE partner_retail_share;`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Create a Recipient & Grant Share Access',
+        explanation: 'Provision a token-based Recipient and generate the one-time credential activation link.',
+        language: 'sql',
+        code: `CREATE RECIPIENT IF NOT EXISTS acme_partner_org
+  COMMENT 'External analytics partner';
+
+GRANT SELECT ON SHARE partner_retail_share TO RECIPIENT acme_partner_org;
+
+DESCRIBE RECIPIENT acme_partner_org;`,
+        tip: 'Store the downloaded config.share credential file securely in Azure Key Vault rather than committing it to Git.',
+      },
+      {
+        stepNumber: 3,
+        title: 'Consume the Shared Table in Python',
+        explanation: 'Read the live Delta table directly from any Python environment using delta-sharing.',
+        language: 'python',
+        code: `import delta_sharing
+
+profile_file = "config.share"
+client = delta_sharing.SharingClient(profile_file)
+
+for table in client.list_all_tables():
+    print(f"Available table: {table.share}.{table.schema}.{table.name}")
+
+table_url = f"{profile_file}#partner_retail_share.gold.daily_store_sales"
+df = delta_sharing.load_as_pandas(table_url, limit=1000)
+print(df.head())`,
+      },
+    ],
+  },
+  {
+    id: 'azure-container-apps-fastapi',
+    platform: 'Azure',
+    category: 'Compute & Containers',
+    difficulty: 'Intermediate',
+    durationMinutes: 25,
+    title: 'Run Serverless Containerized ETL & FastAPI on Azure Container Apps',
+    summary:
+      'Build a FastAPI data-ingestion service in Azure Container Registry and deploy it to Azure Container Apps with HTTP-driven autoscaling down to zero replicas.',
+    prerequisites: ['Azure CLI (az) with containerapp extension', 'Azure Container Registry (ACR) in your resource group'],
+    outcome: 'A scale-to-zero containerized FastAPI ETL service with HTTPS ingress and Managed Identity.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Write a FastAPI Ingestion Service & Build in ACR',
+        explanation: 'Create a lightweight FastAPI endpoint and build the container image directly in Azure.',
+        language: 'python',
+        code: `from fastapi import FastAPI
+from pydantic import BaseModel
+
+app = FastAPI()
+
+class IngestRequest(BaseModel):
+    source_blob: str
+    target_table: str
+
+@app.post("/ingest")
+def trigger_ingest(req: IngestRequest):
+    return {"status": "accepted", "source": req.source_blob, "target": req.target_table}`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Build Image & Deploy Scale-to-Zero Container App',
+        explanation: 'Push to ACR with az acr build and deploy to an Azure Container Apps environment.',
+        language: 'bash',
+        code: `az acr build --registry acmedataacr --image fastapi-etl:v1 .
+
+az containerapp env create \\
+  --name etl-apps-env \\
+  --resource-group rg-data-platform \\
+  --location eastus
+
+az containerapp create \\
+  --name fastapi-etl-svc \\
+  --resource-group rg-data-platform \\
+  --environment etl-apps-env \\
+  --image acmedataacr.azurecr.io/fastapi-etl:v1 \\
+  --registry-server acmedataacr.azurecr.io \\
+  --ingress external --target-port 8000 \\
+  --min-replicas 0 --max-replicas 10 \\
+  --system-assigned`,
+        tip: 'Setting --min-replicas 0 eliminates compute charges when no HTTP requests or queue events are active.',
+      },
+      {
+        stepNumber: 3,
+        title: 'Invoke the Endpoint & Stream Live Logs',
+        explanation: 'Test the deployed HTTPS URL and inspect stdout logs from Azure Container Apps.',
+        language: 'bash',
+        code: `APP_URL=$(az containerapp show -n fastapi-etl-svc -g rg-data-platform --query properties.configuration.ingress.fqdn -o tsv)
+
+curl -X POST "https://$APP_URL/ingest" \\
+  -H "Content-Type: application/json" \\
+  -d '{"source_blob":"bronze/orders.parquet","target_table":"silver.orders"}'
+
+az containerapp logs show -n fastapi-etl-svc -g rg-data-platform --tail 30`,
+      },
+    ],
+  },
+  {
+    id: 'azure-defender-container-security',
+    platform: 'Azure',
+    category: 'Security & Governance',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Scan ACR Images & AKS Clusters With Microsoft Defender for Cloud',
+    summary:
+      'Enable Microsoft Defender for Containers to continuously scan Azure Container Registry images for CVEs and monitor AKS workloads for runtime threats.',
+    prerequisites: ['Azure subscription with Security Admin or Owner role', 'Existing ACR and AKS cluster'],
+    outcome: 'Automated vulnerability scanning on ACR pushes and centralized CVE reporting via Azure Resource Graph.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Enable Microsoft Defender for Containers Plan',
+        explanation: 'Activate the Defender for Containers plan on your subscription using Azure CLI.',
+        language: 'bash',
+        code: `az security pricing create \\
+  --name Containers \\
+  --tier Standard
+
+az security pricing show --name Containers --query "{Name:name,Tier:pricingTier}"`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Push an Image to ACR & Trigger Vulnerability Scan',
+        explanation: 'Any image pushed to ACR is automatically scanned agentlessly by Defender for Cloud.',
+        language: 'bash',
+        code: `az acr login --name acmedataacr
+docker tag etl-worker:v1 acmedataacr.azurecr.io/etl-worker:v1
+docker push acmedataacr.azurecr.io/etl-worker:v1`,
+        tip: 'Defender for Containers also scans images stored in ACR on a recurring schedule as new CVEs are published.',
+      },
+      {
+        stepNumber: 3,
+        title: 'Query Critical & High CVEs via Azure Resource Graph',
+        explanation: 'Pull actionable container vulnerability findings across all registries with az graph.',
+        language: 'bash',
+        code: `az graph query -q "
+securityresources
+| where type == 'microsoft.security/assessments/subassessments'
+| where id contains 'containerRegistry'
+| extend severity = tostring(properties.status.severity),
+         cve = tostring(properties.id),
+         repo = tostring(properties.additionalData.repositoryName)
+| where severity in ('Critical', 'High')
+| project repo, cve, severity
+| take 20"`,
+      },
+    ],
+  },
 ];

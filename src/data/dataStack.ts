@@ -367,6 +367,104 @@ dynamic_s3_ingest()`,
           'Use `.expand()` (Dynamic Task Mapping) to fan out parallel tasks from a runtime list.',
         ],
       },
+      {
+        id: 'ds-airflow-backfills-catchup',
+        title: 'Airflow Backfills, Catchup, `logical_date` & Idempotent Reruns',
+        subtitle: 'Why yesterday’s DAG run processes yesterday’s data—and how to replay 30 days safely',
+        readTimeMinutes: 9,
+        storyHook:
+          'You deploy a new daily Airflow DAG with `start_date=2026-01-01` in December, forget `catchup=False`, and watch Airflow launch 340 parallel runs at once—crashing your warehouse. Here is how Airflow time really works.',
+        sections: [
+          {
+            heading: '1. `logical_date` vs. Wall-Clock Time (The #1 Airflow Mental Model)',
+            body: [
+              '**Real-life analogy:** A daily newspaper dated **December 5** is printed and delivered on **December 6 at 00:05 AM** once all of December 5’s news has finished happening!',
+              '• **Data Interval (`data_interval_start` → `data_interval_end`):** In Airflow, a `@daily` DAG run for `2026-12-05` actually **triggers at `2026-12-06 00:00:00`**, after the full 24-hour window has closed.',
+              '• **Why `datetime.now()` Breaks Backfills:** If your SQL query uses `CURRENT_DATE - 1` or Python’s `datetime.today()`, re-running a failed task 3 days later will query the **wrong day**! Always inject Airflow’s templated `{{ ds }}` (`YYYY-MM-DD`) or `context["logical_date"]`.',
+            ],
+            callout: {
+              type: 'watch-out',
+              title: 'Never Use `datetime.now()` for Partition Dates',
+              text: 'Always pass `{{ ds }}` (or `data_interval_start`) into your SQL/Spark/Python jobs so re-running any historical DAG run produces the exact same output for that date.',
+            },
+          },
+          {
+            heading: '2. `catchup=False` vs. Controlled Backfills',
+            body: [
+              '• **`catchup=False` (Default for Production):** Tells the scheduler to only run the **latest** missed interval if a DAG is newly deployed or unpaused after downtime.',
+              '• **CLI Backfill (`airflow dags backfill`):** When you *intentionally* want to reprocess 30 historical days, use the CLI with `-s` (start), `-e` (end), and `--reset-dagruns` while capping `max_active_runs=2` on the DAG so you don’t overwhelm Snowflake or RDS.',
+            ],
+            codeBlocks: [
+              {
+                title: 'Idempotent Airflow Task + Safe CLI Backfill',
+                language: 'python',
+                code: `from datetime import datetime
+from airflow.decorators import dag, task
+
+@dag(
+    dag_id="daily_orders_etl",
+    schedule="@daily",
+    start_date=datetime(2026, 11, 1),
+    catchup=False,       # Prevent accidental storm on deploy
+    max_active_runs=2,   # Protect warehouse during backfills
+)
+def daily_orders_etl():
+    @task
+    def load_partition(ds: str | None = None):
+        # Idempotent pattern: DELETE + INSERT (or MERGE) for {{ ds }}
+        sql = f"""
+        DELETE FROM analytics.daily_orders WHERE order_date = '{ds}';
+        INSERT INTO analytics.daily_orders
+        SELECT * FROM raw.orders WHERE DATE(created_at) = '{ds}';
+        """
+        print(f"Running idempotent load for {ds}:\\n{sql}")
+
+    load_partition()
+
+daily_orders_etl()`,
+                explanation:
+                  'Using `ds` (`logical_date` formatted as `YYYY-MM-DD`) plus `DELETE + INSERT` (or `INSERT OVERWRITE`) ensures rerunning the task 1 time or 10 times produces identical rows.',
+              },
+              {
+                title: 'Triggering a Controlled 7-Day Backfill via CLI',
+                language: 'bash',
+                code: `airflow dags backfill \\
+  --start-date 2026-12-01 \\
+  --end-date 2026-12-07 \\
+  --reset-dagruns \\
+  daily_orders_etl`,
+                explanation:
+                  '`--reset-dagruns` clears prior run state in that date range and replays each day sequentially up to `max_active_runs`.',
+              },
+            ],
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'What does "idempotent" actually mean in an Airflow pipeline?',
+            a: 'It means running a task **once** or **five times** for the same `logical_date` leaves the target table in the exact same state—no duplicate rows! Use `INSERT OVERWRITE`, `MERGE`, or `DELETE WHERE dt = ds` + `INSERT`.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'Your daily Airflow task failed on Tuesday and you click "Clear" on Friday to rerun it. Unfortunately, the SQL inside used `WHERE event_date = CURRENT_DATE - 1`, so it overwrote Thursday’s data instead of Tuesday’s. How do you fix this?',
+          options: [
+            'Replace CURRENT_DATE - 1 with Airflow’s templated {{ ds }} (or logical_date) and DELETE/INSERT on that date',
+            'Set catchup=True and remove start_date',
+            'Use time.sleep(86400) before running the SQL',
+            'Store the entire table in an Airflow XCom',
+          ],
+          answer:
+            'Replace CURRENT_DATE - 1 with Airflow’s templated {{ ds }} (or logical_date) and DELETE/INSERT on that date',
+          explanation:
+            '`{{ ds }}` is bound to the DAG run’s `logical_date` (Tuesday), not the wall clock (Friday), making reruns deterministic and idempotent.',
+        },
+        toolbox: [
+          'Always use `{{ ds }}` / `data_interval_start`—never `datetime.now()` or `CURRENT_DATE`.',
+          'Set `catchup=False` and `max_active_runs=2` to prevent backfill storms.',
+          'Make every task **idempotent** (`MERGE`, `INSERT OVERWRITE`, or partition `DELETE + INSERT`).',
+        ],
+      },
     ],
   },
   {
@@ -532,6 +630,98 @@ dbt build --select state:modified+ --defer --state ./prod-artifacts/`,
           'Use **dbt Snapshots** (`timestamp` or `check` strategy) for automatic SCD Type 2 history.',
           'Extract repeated SQL expressions into **Jinja Macros** inside `macros/`.',
           'Speed up PR checks with **Slim CI** (`dbt build --select state:modified+ --defer --state ...`).',
+        ],
+      },
+      {
+        id: 'ds-dbt-exposures-contracts',
+        title: 'dbt Model Contracts, Unit Tests (v1.8+) & BI Exposures',
+        subtitle: 'Stop breaking downstream Tableau dashboards and test complex SQL logic before hitting prod',
+        readTimeMinutes: 9,
+        storyHook:
+          'You rename `revenue_usd` to `net_revenue_usd` in a dbt model—all your `not_null` tests pass, and 10 minutes later the CEO’s Looker dashboard explodes. Model Contracts, Unit Tests, and Exposures prevent this.',
+        sections: [
+          {
+            heading: '1. Model Contracts (Schema Enforcement at Build Time)',
+            body: [
+              '**Real-life analogy:** A **shipping manifest check** at the warehouse door—if the box doesn’t have the exact column names and data types promised to downstream teams, the truck isn’t allowed to leave!',
+              '• **Traditional dbt Tests vs. Contracts:** Normal `schema.yml` tests run *after* the table is built. A **Model Contract** (`contract: { enforced: true }`) validates column names and exact `data_type`s **before/during** `dbt run` using warehouse DDL.',
+              '• **Breaking Change Protection:** If someone drops a contracted column or changes `numeric(18,2)` to `varchar`, dbt fails the build immediately instead of silently breaking downstream consumers.',
+            ],
+          },
+          {
+            heading: '2. Native dbt Unit Tests (v1.8+) & BI Exposures',
+            body: [
+              '• **Native Unit Tests (`unit_tests:`):** Before dbt 1.8, testing complex `CASE WHEN` or window-function math required building fake seed tables in the warehouse. Now you define inline `given` mock rows and `expect` output rows in YAML—fast, deterministic, and isolated!',
+              '• **BI Exposures (`exposures:`):** Document downstream Looker, Tableau, Power BI dashboards, or ML models in YAML (`depends_on: [ref("fct_orders")]`). Now `dbt ls --select +exposure:exec_revenue_dashboard` shows the exact upstream lineage, and `dbt source freshness` / Slim CI flags when a dashboard is at risk.',
+            ],
+            codeBlocks: [
+              {
+                title: 'models/marts/schema.yml — Contract + Unit Test + Exposure',
+                language: 'text',
+                code: `models:
+  - name: fct_orders
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: order_id
+        data_type: bigint
+        constraints:
+          - type: not_null
+      - name: net_revenue_usd
+        data_type: numeric(18,2)
+
+unit_tests:
+  - name: test_discount_math
+    model: fct_orders
+    given:
+      - input: ref('stg_orders')
+        rows:
+          - {order_id: 1, gross_usd: 100.00, discount_usd: 15.00}
+    expect:
+      rows:
+        - {order_id: 1, net_revenue_usd: 85.00}
+
+exposures:
+  - name: exec_revenue_dashboard
+    type: dashboard
+    maturity: high
+    url: https://bi.company.com/dashboards/revenue
+    depends_on:
+      - ref('fct_orders')
+    owner:
+      name: Analytics Team
+      email: analytics@company.com`,
+                explanation:
+                  '`dbt test --select test_type:unit` runs mock-row logic tests, while `contract.enforced: true` guarantees column names and types never drift.',
+              },
+            ],
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'What is the difference between a dbt `data_test` (like `not_null`) and a `unit_test`?',
+            a: 'A **`data_test`** checks your **real production/dev rows** after a model runs (e.g., "are any `order_id`s null?"). A **`unit_test`** feeds **tiny mock rows** into your SQL logic to verify edge cases (discounts, leap years, nulls) before touching real data.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'You want to guarantee that a core mart table `fct_orders` never accidentally changes `net_revenue_usd` from `numeric(18,2)` to `varchar` or drops `order_id` when someone opens a PR. Which dbt feature enforces this?',
+          options: [
+            'Model Contract (config: { contract: { enforced: true } }) with explicit data_type on every column',
+            'Setting materialized="view"',
+            'Adding an Exposure without any column definitions',
+            'Running dbt docs generate',
+          ],
+          answer:
+            'Model Contract (config: { contract: { enforced: true } }) with explicit data_type on every column',
+          explanation:
+            'Enforced Model Contracts verify column names, types, and constraints at build time and fail the run on breaking schema changes.',
+        },
+        toolbox: [
+          'Use **Model Contracts** (`contract.enforced: true`) on public/core marts to block breaking schema changes.',
+          'Write **dbt Unit Tests** (`unit_tests:`) in v1.8+ to verify SQL edge cases with mock rows.',
+          'Register **BI Exposures** (`exposures:`) so everyone sees which dashboards depend on each model.',
         ],
       },
     ],

@@ -181,6 +181,95 @@ print(result)`,
           'Keep Spark/EMR for truly multi-node (>100 GB–TB) workloads; use Polars/DuckDB for 1–100 GB.',
         ],
       },
+      {
+        id: 'pyde-generators-chunking-etl',
+        title: 'Memory-Safe Python ETL: Generators, `yield` & Chunked CSV/Parquet Processing',
+        subtitle: 'Process 20 GB files on a 512 MB Lambda or container without hitting OOMKill',
+        readTimeMinutes: 9,
+        storyHook:
+          'You run `data = open("events.csv").readlines()` on a 12 GB file inside a 1 GB Docker container—and 3 seconds later Kubernetes kills your pod with `Exit Code 137 (OOMKilled)`. Generators and chunking fix this forever.',
+        sections: [
+          {
+            heading: '1. Lists vs. Generators (`yield`) — The Conveyor Belt Analogy',
+            body: [
+              '**Real-life analogy:** A **Python `list`** tries to stack all 10 million bricks on your desk before you inspect the first one. A **Generator (`yield`)** is a **conveyor belt** that hands you one brick at a time, lets you process it, and drops it before fetching the next!',
+              '• **O(1) Memory:** A generator pauses at `yield`, remembers its local variables, and produces the next item only when `next()` or a `for` loop asks for it.',
+              '• **Generator Expressions:** Use parentheses `(row["id"] for row in rows)` instead of brackets `[...]` when chaining transformations so no intermediate list is ever allocated in RAM.',
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Watch Out: Generators Are Single-Use!',
+              text: 'Once you loop over a generator, it is exhausted (empty). Never call `len(gen)` or iterate twice—if you need to count rows, increment a counter inside the single pass.',
+            },
+          },
+          {
+            heading: '2. Streaming CSVs & Chunked `pandas` / `pyarrow` Processing',
+            body: [
+              '• **Line-by-Line CSV Streaming:** `csv.DictReader(f)` is already a lazy iterator—combined with `yield`, you can filter and transform a 50 GB CSV using <20 MB of RAM.',
+              '• **Chunked DataFrames (`chunksize=50_000`):** When you need vectorized `pandas` math, pass `chunksize=50_000` to `pd.read_csv()` and write each transformed chunk to a separate Parquet part-file (or `pyarrow.parquet.ParquetWriter`) instead of appending to one giant DataFrame in RAM.',
+            ],
+            codeBlocks: [
+              {
+                title: 'Memory-Safe Generator Pipeline + Chunked Parquet Writer',
+                language: 'python',
+                code: `import csv
+from typing import Iterator
+import pandas as pd
+import pyarrow as pa
+import pyarrow.parquet as pq
+
+# 1) Pure Python generator: O(1) memory regardless of file size
+def stream_valid_orders(csv_path: str) -> Iterator[dict]:
+    with open(csv_path, newline="", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            if float(row["amount_usd"]) > 0:
+                yield {"order_id": int(row["order_id"]), "amount_usd": float(row["amount_usd"])}
+
+# 2) Chunked pandas -> single Parquet output via PyArrow ParquetWriter
+def csv_to_parquet_chunked(csv_path: str, out_parquet: str, chunksize: int = 50_000) -> None:
+    writer = None
+    try:
+        for chunk in pd.read_csv(csv_path, chunksize=chunksize):
+            clean = chunk[chunk["amount_usd"] > 0].copy()
+            table = pa.Table.from_pandas(clean, preserve_index=False)
+            if writer is None:
+                writer = pq.ParquetWriter(out_parquet, table.schema, compression="snappy")
+            writer.write_table(table)
+    finally:
+        if writer is not None:
+            writer.close()`,
+                explanation:
+                  'Each 50,000-row chunk is cleaned, written as a Parquet row group via `ParquetWriter`, and garbage-collected before the next chunk loads.',
+              },
+            ],
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'Why not just use `pd.concat(chunks)` at the end of a `chunksize` loop?',
+            a: 'Calling `pd.concat(chunks)` defeats the entire purpose of chunking—it pulls every chunk back into RAM at once! Instead, write each chunk out immediately to Parquet, S3, or a database.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'Your Python ETL job in a 1 GB RAM container crashes with OOMKilled when converting a 15 GB CSV to Parquet. Which pattern keeps memory flat under 200 MB?',
+          options: [
+            'Iterate with pd.read_csv(..., chunksize=50_000) and write each chunk incrementally via pyarrow.parquet.ParquetWriter',
+            'Load all lines with open().readlines() and convert to a list of dicts',
+            'Collect all chunks in a list and call pd.concat(chunks) before writing',
+            'Use json.loads() on the entire file string',
+          ],
+          answer:
+            'Iterate with pd.read_csv(..., chunksize=50_000) and write each chunk incrementally via pyarrow.parquet.ParquetWriter',
+          explanation:
+            'Streaming chunks directly into `ParquetWriter` writes one row group at a time without accumulating the full dataset in memory.',
+        },
+        toolbox: [
+          'Use `yield` generators and `(x for x in ...)` expressions for O(1) memory streaming.',
+          'Use `pd.read_csv(..., chunksize=50_000)` + `ParquetWriter` to convert huge CSVs to Parquet safely.',
+          'Never call `pd.concat(all_chunks)` or `.readlines()` on multi-GB files.',
+        ],
+      },
     ],
   },
   {
@@ -430,6 +519,106 @@ async def ingest_all(ids: list[int]) -> list[dict]:
           'Use `httpx.AsyncClient` + `asyncio.Semaphore(N)` for fast, bounded I/O concurrency.',
           'Handle `429` responses using `Retry-After` headers and exponential backoff.',
           'Prefer **cursor pagination** (`next_cursor`) over offset pagination to avoid skipped/duplicate rows.',
+        ],
+      },
+      {
+        id: 'pyde-fastapi-background-tasks',
+        title: 'FastAPI Background Tasks, Dependency Injection & Production Uvicorn Workers',
+        subtitle: 'Return 202 Accepted fast, share DB pools cleanly with Depends(), and scale Gunicorn + Uvicorn',
+        readTimeMinutes: 9,
+        storyHook:
+          'Your FastAPI `/ingest` endpoint triggers a 45-second S3 + dbt job synchronously, so API Gateway times out at 29 seconds and clients retry—running the job twice! Here is how to build production-grade data APIs.',
+        sections: [
+          {
+            heading: '1. `Depends()` Dependency Injection (Clean DB & Auth Plumbing)',
+            body: [
+              '**Real-life analogy:** Instead of every chef in a kitchen walking to the basement to fetch a fresh knife and wash it afterward, a **station manager (`Depends`)** hands each chef a clean knife before they cook and washes it automatically when they finish—even if they spill soup!',
+              '• **Generator Dependencies (`yield`):** Using `yield` inside a dependency lets FastAPI run setup (open DB session / acquire pool connection), pass it to your route, and **guarantee cleanup** (`finally: session.close()`) after the response is sent.',
+              '• **Easy Testing:** In `pytest`, `app.dependency_overrides[get_db] = mock_db` swaps out production Postgres/Snowflake in one line.',
+            ],
+          },
+          {
+            heading: '2. `BackgroundTasks` vs. Real Job Queues (When to Use Which)',
+            body: [
+              '• **FastAPI `BackgroundTasks`:** Great for lightweight post-response work (<30 seconds) like sending a Slack webhook, writing an audit log, or triggering an Airflow REST API call while returning `202 Accepted` immediately.',
+              '• **When NOT to Use `BackgroundTasks`:** Because it runs inside the same API worker process, if the container restarts or OOMs, the task is lost! For heavy/long-running ETL (>1 min) that needs retries and dead-letter queues, push a message to **SQS / Celery / Redis** instead.',
+            ],
+            codeBlocks: [
+              {
+                title: 'FastAPI Depends() + BackgroundTasks + Production Gunicorn/Uvicorn Command',
+                language: 'python',
+                code: `from fastapi import FastAPI, BackgroundTasks, Depends, status
+from pydantic import BaseModel
+
+app = FastAPI()
+
+def get_audit_logger():
+    # Setup / cleanup pattern using yield
+    logs = []
+    try:
+        yield logs
+    finally:
+        # Flush audit buffer after response completes
+        if logs:
+            print("Flushed audit:", logs)
+
+class IngestRequest(BaseModel):
+    s3_uri: str
+
+def trigger_pipeline(s3_uri: str) -> None:
+    print(f"Async trigger for {s3_uri}")
+
+@app.post("/ingest", status_code=status.HTTP_202_ACCEPTED)
+def start_ingest(
+    req: IngestRequest,
+    background_tasks: BackgroundTasks,
+    audit: list = Depends(get_audit_logger),
+):
+    audit.append(req.s3_uri)
+    background_tasks.add_task(trigger_pipeline, req.s3_uri)
+    return {"status": "accepted", "s3_uri": req.s3_uri}`,
+                explanation:
+                  '`start_ingest` returns `202 Accepted` in milliseconds while `trigger_pipeline` runs right after the HTTP response is sent.',
+              },
+              {
+                title: 'Production Multi-Worker Startup (Gunicorn + UvicornWorker)',
+                language: 'bash',
+                code: `# Run 4 Uvicorn async worker processes managed by Gunicorn
+gunicorn app.main:app \\
+  --workers 4 \\
+  --worker-class uvicorn.workers.UvicornWorker \\
+  --bind 0.0.0.0:8000 \\
+  --timeout 60`,
+                explanation:
+                  'A single `uvicorn` process only uses 1 CPU core. In production VMs/ECS, use `gunicorn -k uvicorn.workers.UvicornWorker -w 4` (or scale multiple 1-worker pods in Kubernetes).',
+              },
+            ],
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'Should I run `gunicorn --workers 4` inside a Kubernetes Pod?',
+            a: 'In Kubernetes, many teams prefer **1 Uvicorn worker per Pod** and let **Kubernetes HPA** scale the number of Pods across nodes—because 1-worker pods give cleaner CPU/memory limits and per-pod health checks. On a standalone EC2/VM, `gunicorn -k uvicorn.workers.UvicornWorker -w <cores>` is standard.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'Your FastAPI endpoint needs to accept a webhook, return `202 Accepted` immediately, and run a 20-minute Spark/Polars aggregation with automatic retries if the container restarts. Which architecture is right?',
+          options: [
+            'Enqueue a job message to SQS/Celery from the FastAPI route and process it in a separate worker',
+            'Run the 20-minute aggregation synchronously inside the route handler',
+            'Use FastAPI BackgroundTasks for the 20-minute job and hope the pod never restarts',
+            'Call time.sleep(1200) inside Depends()',
+          ],
+          answer:
+            'Enqueue a job message to SQS/Celery from the FastAPI route and process it in a separate worker',
+          explanation:
+            '`BackgroundTasks` is in-process and lost on container restart; durable queues (SQS/Celery) decouple long-running ETL with retries and DLQs.',
+        },
+        toolbox: [
+          'Use `Depends()` with `yield` for clean DB/client setup, guaranteed teardown, and easy `pytest` mocking.',
+          'Use `BackgroundTasks` for quick (<30s) fire-and-forget work; use **SQS/Celery** for long or critical ETL.',
+          'Scale production FastAPI with **Gunicorn + `UvicornWorker`** (or 1-worker K8s pods + HPA).',
         ],
       },
     ],

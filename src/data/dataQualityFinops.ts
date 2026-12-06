@@ -402,6 +402,97 @@ LIMIT 15;`,
           'Use **OpenCost / Kubecost** for EKS namespace allocation and **Athena + CUR** for granular AWS cost audits.',
         ],
       },
+      {
+        id: 'dqf-spot-graviton-compute',
+        title: 'Compute FinOps: AWS Graviton (ARM64), Spot Fleets & Kubernetes HPA/VPA',
+        subtitle: 'Cut Spark, EKS, and Glue compute bills by 40–70% without slowing down pipelines',
+        readTimeMinutes: 9,
+        storyHook:
+          'Your Spark and EKS compute bill is $35,000/month—almost all running 24/7 on x86 On-Demand instances at 18% CPU utilization. Three architectural levers can cut that bill in half this week.',
+        sections: [
+          {
+            heading: '1. AWS Graviton (ARM64): Instant 20–40% Better Price-Performance',
+            body: [
+              '**Real-life analogy:** Switching from a gas-guzzling V8 truck to a modern hybrid that carries the **same cargo faster** while burning 30% less fuel!',
+              '• **Why Graviton Wins:** AWS Graviton3/Graviton4 processors (`m7g`, `c7g`, `r7g`) typically cost **~20% less** than x86 equivalents (`m7i`/`m6i`) while delivering higher per-core performance.',
+              '• **Where Data Engineers Use It:** **AWS Glue G.1X/G.2X (or Graviton workers)**, **Amazon EMR**, **ECS Fargate (`arm64`)**, **Lambda (`arm64`)**, and **EKS** (just build multi-arch Docker images with `docker buildx build --platform linux/amd64,linux/arm64`).',
+            ],
+          },
+          {
+            heading: '2. Spot Instances & Safe Spark/EKS Interruption Handling',
+            body: [
+              '• **Up to 70–90% Discount:** Spot sells spare AWS capacity cheaply—with the catch that AWS can reclaim an instance with a **2-minute interruption notice**.',
+              '• **Golden Rule for Data Pipelines:** Put **stateless Spark Executors** and **fault-tolerant batch workers** on Spot (diversified across 4+ instance types like `r7g.2xlarge`, `r6g.2xlarge`, `r6a.2xlarge`), while keeping **Spark Drivers**, **Airflow Schedulers**, and **databases** on On-Demand!',
+              '• **Karpenter on EKS:** Automatically provisions right-sized Spot + Graviton nodes in ~45 seconds when pods are pending and consolidates underutilized nodes.',
+            ],
+          },
+          {
+            heading: '3. Kubernetes HPA vs. VPA (Right-Sizing Autoscaling)',
+            body: [
+              '• **HPA (Horizontal Pod Autoscaler):** Adds/removes **more Pods** when CPU, memory, or custom queue depth (e.g., Kafka lag via **KEDA**) spikes.',
+              '• **VPA (Vertical Pod Autoscaler):** Adjusts a Pod’s **CPU/memory `requests`** up or down based on actual usage—solving the #1 Kubernetes waste problem where teams request `8 vCPU` for a pod that uses `0.5 vCPU`.',
+            ],
+            callout: {
+              type: 'watch-out',
+              title: 'Don’t Run HPA and VPA on the Same CPU Metric Together!',
+              text: 'If both HPA and VPA watch CPU on the same Deployment, they fight each other. Use **VPA in `Off` (recommendation) mode** to right-size requests, or pair **HPA on custom/queue metrics (KEDA)** with VPA on CPU/RAM.',
+            },
+            codeBlocks: [
+              {
+                title: 'Karpenter NodePool (Graviton + Spot + On-Demand Fallback)',
+                language: 'text',
+                code: `apiVersion: karpenter.sh/v1
+kind: NodePool
+metadata:
+  name: data-workers-pool
+spec:
+  template:
+    spec:
+      requirements:
+        - key: kubernetes.io/arch
+          operator: In
+          values: ["arm64"]            # AWS Graviton!
+        - key: karpenter.sh/capacity-type
+          operator: In
+          values: ["spot", "on-demand"]
+        - key: karpenter.k8s.aws/instance-category
+          operator: In
+          values: ["c", "m", "r"]
+  disruption:
+    consolidationPolicy: WhenEmptyOrUnderutilized
+    consolidateAfter: 30s`,
+                explanation:
+                  'Karpenter automatically picks cheap `arm64` Spot nodes across `c/m/r` families and consolidates idle nodes within 30 seconds.',
+              },
+            ],
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'Can I run a Spark Driver on Spot instances to save even more money?',
+            a: 'Avoid it! If AWS reclaims the **Spark Driver**, the entire job fails and must restart from scratch. Put the **Driver** on On-Demand and the **Executors** on Spot.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'You run nightly 2-hour PySpark jobs on Amazon EMR and want to cut compute costs by ~60% without risking full job restarts on a 2-minute Spot interruption notice. What should you do?',
+          options: [
+            'Keep the EMR Primary/Driver node on On-Demand and run Task/Executor nodes on diversified Graviton (arm64) Spot instances',
+            'Put both the Spark Driver and all Executors on a single Spot instance type',
+            'Enable VPA and HPA together on the same CPU metric',
+            'Disable autoscaling and leave 50 x86 On-Demand nodes running 24/7',
+          ],
+          answer:
+            'Keep the EMR Primary/Driver node on On-Demand and run Task/Executor nodes on diversified Graviton (arm64) Spot instances',
+          explanation:
+            'Keeping the Driver on On-Demand preserves job state, while diversified Graviton Spot Executors capture 60–80% compute savings safely.',
+        },
+        toolbox: [
+          'Migrate Lambda, Fargate, EMR, and EKS workers to **AWS Graviton (`arm64`)** for ~20–40% better price-performance.',
+          'Run **Spark Executors / batch workers on diversified Spot**; keep **Drivers / schedulers on On-Demand**.',
+          'Use **HPA/KEDA** for replica scaling, **VPA (recommendation mode)** for right-sizing, and **Karpenter** for fast EKS node consolidation.',
+        ],
+      },
     ],
   },
   {
@@ -482,6 +573,105 @@ jobs:
           'Replace static CI/CD cloud keys with **OIDC federation** (`id-token: write`).',
           'Scan Docker images with **Trivy** in CI and fail builds on `CRITICAL` CVEs.',
           'Enable GitHub Secret Scanning + Push Protection to block accidental `.env` commits.',
+        ],
+      },
+      {
+        id: 'dqf-pii-tokenization-gdpr',
+        title: 'PII Hashing, Tokenization & GDPR Right-to-Be-Forgotten in Data Lakes',
+        subtitle: 'Join analytics across users safely and delete one user’s data from immutable Parquet files',
+        readTimeMinutes: 9,
+        storyHook:
+          'A customer emails `privacy@company.com` requesting GDPR deletion ("Right to be Forgotten")—and their email is buried inside 18,000 immutable S3 Parquet files. How do you delete them without rewriting 40 TB of history?',
+        sections: [
+          {
+            heading: '1. Masking vs. Salted Hashing vs. Tokenization',
+            body: [
+              '**Real-life analogy:** **Masking** (`j***@gmail.com`) blacks out a name with a Sharpie; **Hashing** turns it into a one-way fingerprint; **Tokenization** swaps the name for a random locker number (`tok_9f82a`) stored in a separate locked vault!',
+              '• **Never Use Unsalted SHA-256 on Emails/Phones:** Anyone with a rainbow table can hash 100 million common emails in seconds and reverse your `sha256(email)` column. Always use **HMAC-SHA256 with a secret pepper/salt** stored in AWS Secrets Manager / KMS.',
+              '• **Why Tokenization Wins for GDPR:** Analytics tables store only `user_token` (`tok_9f82a`). The mapping `user_token ↔ email/name/SSN` lives in **one** encrypted, row-mutable lookup vault (DynamoDB or an Iceberg table).',
+            ],
+            tablePreview: {
+              title: 'PII Protection Techniques Compared',
+              columns: ['Technique', 'Reversible?', 'Preserves Joins?', 'GDPR Erasure Pattern'],
+              rows: [
+                ['Masking / Redaction', 'No', 'No', 'Already scrubbed at ingest'],
+                ['HMAC-SHA256 (Peppered)', 'No', 'Yes (deterministic)', 'Drop key / delete if linkable'],
+                ['Vaulted Tokenization', 'Yes (vault only)', 'Yes (via token)', 'Crypto-shred / delete 1 vault row'],
+              ],
+            },
+          },
+          {
+            heading: '2. GDPR Right-to-Be-Forgotten in Immutable Data Lakes',
+            body: [
+              '• **Pattern A — Crypto-Shredding (Per-User Key or Vault Row Deletion):** Store PII in a single **Token Vault** (or encrypt PII columns with a per-user key). When user `u_123` requests deletion, delete their single row in the Token Vault—every `tok_9f82a` across 18,000 S3 Parquet files becomes **permanently unrecoverable gibberish** in <10 ms!',
+              '• **Pattern B — Apache Iceberg / Delta Lake `DELETE` + Compaction:** When raw PII *is* inside lakehouse tables, use ACID table formats (`DELETE FROM lake.users WHERE user_id = 123`), then run **snapshot expiration + orphan file cleanup** (`expire_snapshots`) so the old Parquet files containing the deleted row are physically purged from S3!',
+            ],
+            callout: {
+              type: 'watch-out',
+              title: 'Iceberg `DELETE` Doesn’t Purge S3 Immediately!',
+              text: 'In Iceberg/Delta, `DELETE` only writes a delete-file/new snapshot—the old Parquet file still sits in S3 for Time Travel until you run **`expire_snapshots`** (and remove orphan files)!',
+            },
+            codeBlocks: [
+              {
+                title: 'Deterministic Peppered HMAC-SHA256 + Iceberg GDPR Purge',
+                language: 'python',
+                code: `import hmac
+import hashlib
+
+# Secret pepper fetched from AWS Secrets Manager (never hardcoded in Git!)
+PEPPER = b"super-secret-kms-protected-pepper"
+
+def pseudonymize_email(email: str) -> str:
+    normalized = email.strip().lower().encode("utf-8")
+    return hmac.new(PEPPER, normalized, hashlib.sha256).hexdigest()
+
+# Same email always produces the same join key, but cannot be rainbow-tabled
+print(pseudonymize_email("Alice@Example.com"))`,
+                explanation:
+                  'Using `hmac.new(PEPPER, ...)` prevents rainbow-table reversal while keeping joins working across tables.',
+              },
+              {
+                title: 'Physically Purging Deleted PII in Apache Iceberg (Spark SQL)',
+                language: 'sql',
+                code: `-- 1) Logical ACID delete
+DELETE FROM prod.lake.customers WHERE customer_id = 'cust_9021';
+
+-- 2) Expire old snapshots so S3 Parquet files with deleted PII are actually removed
+CALL prod.system.expire_snapshots(
+  table => 'prod.lake.customers',
+  older_than => TIMESTAMP '2026-12-06 00:00:00',
+  retain_last => 1
+);`,
+                explanation:
+                  'Without `expire_snapshots`, GDPR-deleted rows remain readable in historical Iceberg Time Travel snapshots.',
+              },
+            ],
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'If I hash emails with `SHA2(email, 256)` in SQL without a secret salt, is my data anonymized?',
+            a: 'No! Under GDPR, unsalted `SHA-256` of low-entropy strings like emails or phone numbers is still considered **personal data** because attackers can easily brute-force or rainbow-table it. Use a secret **HMAC pepper** or **tokenization vault**.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'You ran `DELETE FROM prod.iceberg_users WHERE user_id = 42` for a GDPR erasure request, but an auditor points out the user’s email is still sitting in older S3 Parquet files. Why, and how do you fix it?',
+          options: [
+            'Iceberg keeps old files for Time Travel until you run expire_snapshots() (and clean up orphan files)',
+            'Iceberg DELETE only works on CSV files',
+            'You must switch from Parquet to JSON',
+            'GDPR does not apply to S3 buckets',
+          ],
+          answer:
+            'Iceberg keeps old files for Time Travel until you run expire_snapshots() (and clean up orphan files)',
+          explanation:
+            'ACID `DELETE` creates a new snapshot/delete-file; `expire_snapshots()` physically removes the superseded Parquet files from S3.',
+        },
+        toolbox: [
+          'Use **HMAC-SHA256 with a secret pepper** (never unsalted SHA-256) for pseudonymized joins.',
+          'Use **Vaulted Tokenization / Crypto-Shredding** to erase a user in O(1) without rewriting TB-scale Parquet.',
+          'In **Iceberg/Delta**, always follow `DELETE` with **`expire_snapshots`** to purge historical S3 files.',
         ],
       },
     ],

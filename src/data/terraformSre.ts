@@ -213,6 +213,99 @@ terraform state mv aws_s3_bucket.app_data module.data_lake.aws_s3_bucket.this`,
           'Package repeated security guardrails into `variables.tf` + `main.tf` + `outputs.tf` modules.',
         ],
       },
+      {
+        id: 'ts-terraform-testing-ci',
+        title: 'Terraform Policy-as-Code (OPA/Checkov), `tflint` & PR Plan Automation',
+        subtitle: 'Catching public S3 buckets, missing tags, and bad instance types automatically on every Pull Request',
+        readTimeMinutes: 8,
+        storyHook:
+          'Running `terraform apply` from your laptop with admin credentials is an outage waiting to happen. What if a teammate accidentally opens port `22` to `0.0.0.0/0` or forgets encryption on an RDS database? With `tflint`, Checkov/OPA Policy-as-Code, and PR Plan Automation, GitHub Actions blocks unsafe infrastructure before it ever touches AWS.',
+        sections: [
+          {
+            heading: '1. The 3-Layer Terraform CI Gate (`fmt` -> `tflint` -> Checkov / OPA)',
+            body: [
+              '`terraform validate` only checks HCL syntax—it does **not** know if `instance_type = "t3.mega_fake"` is invalid or if an S3 bucket is public!',
+              'Production teams stack three fast static checks on every Pull Request: **`terraform fmt -check`** (formatting), **`tflint`** (provider-aware rules like valid AWS instance types and unused variables), and **Policy-as-Code** (**Checkov** or **OPA/Conftest** against `terraform plan -out=tfplan` JSON) to block unencrypted disks or `0.0.0.0/0` security groups.',
+            ],
+            codeBlocks: [
+              {
+                title: 'Run tflint, Checkov & OPA Conftest in CI',
+                language: 'bash',
+                code: `# 1. Format & syntax checks
+terraform fmt -check -recursive
+terraform validate
+
+# 2. Provider-aware linting (catches invalid AWS regions/instance types)
+tflint --init
+tflint --recursive
+
+# 3. Security & compliance scan with Checkov
+checkov -d . --framework terraform
+
+# 4. Or evaluate the exact rendered plan JSON with OPA / Conftest
+terraform plan -out=tfplan.binary
+terraform show -json tfplan.binary > tfplan.json
+conftest test tfplan.json -p policy/`,
+                explanation:
+                  'Running OPA/Conftest against `tfplan.json` is extra powerful because variables, `for_each`, and module defaults are already resolved into final cloud values!',
+              },
+            ],
+          },
+          {
+            heading: '2. PR Plan Automation & OIDC (Zero Long-Lived AWS Keys)',
+            body: [
+              'Never store static `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` secrets in GitHub! Use **GitHub OIDC** (`aws-actions/configure-aws-credentials`) to mint short-lived 15-minute IAM role credentials per workflow run.',
+              'On every Pull Request, CI runs `terraform plan` (read-only role) and posts the diff as a PR comment (via GitHub Actions or Atlantis/Spacelift). Only after peer approval + merge to `main` does CI run `terraform apply` with an environment lock.',
+            ],
+            codeBlocks: [
+              {
+                title: 'OPA Rego Policy Example: Block Public S3 ACLs',
+                language: 'text',
+                code: `package main
+
+deny[msg] {
+  rc := input.resource_changes[_]
+  rc.type == "aws_s3_bucket_acl"
+  rc.change.after.acl == "public-read"
+  msg := sprintf("S3 bucket ACL '%s' must not be public-read", [rc.address])
+}`,
+                explanation:
+                  'If any PR tries to create a `public-read` S3 ACL, `conftest test tfplan.json` fails the CI check with a clear human-readable message.',
+              },
+            ],
+            callout: {
+              type: 'watch-out',
+              title: 'Always Run `apply` on `main`, Never on Unmerged PRs',
+              text: 'If two PRs run `apply` from feature branches, they overwrite each other’s infrastructure! Restrict `plan` to PRs and `apply` to `main` with a `concurrency:` lock.',
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'If `terraform validate` passes, why do I still need `tflint` and Checkov?',
+            a: '`terraform validate` only checks HCL grammar and type syntax. `tflint` checks cloud-provider-specific mistakes (like deprecated EC2 types), and Checkov/OPA enforce security rules (encryption, least-privilege IAM, no public buckets).',
+          },
+        ],
+        exercise: {
+          prompt:
+            'Why do mature Terraform teams run OPA/Conftest against `terraform show -json tfplan.binary` instead of scanning raw `.tf` files alone?',
+          options: [
+            'The plan JSON contains fully resolved variable values, module outputs, and exact resource changes before apply',
+            'OPA cannot read JSON files',
+            'Running terraform show -json automatically applies the infrastructure',
+            'Raw .tf files do not support AWS resources',
+          ],
+          answer:
+            'The plan JSON contains fully resolved variable values, module outputs, and exact resource changes before apply',
+          explanation:
+            'Raw `.tf` files often hide values inside variables, locals, and `for_each` loops; `tfplan.json` reveals the exact attributes Terraform is about to create or modify.',
+        },
+        toolbox: [
+          'Stack `terraform fmt -check` -> `tflint` -> `checkov` / `conftest` on every PR.',
+          'Evaluate OPA policies against `terraform show -json tfplan.binary` so variables and modules are resolved.',
+          'Authenticate CI to AWS/GCP via **OIDC** (short-lived tokens), never static IAM access keys.',
+        ],
+      },
     ],
   },
   {
@@ -428,6 +521,100 @@ kube_pod_container_status_waiting_reason{reason="CrashLoopBackOff"} > 0`,
           'Use **RED** (Rate, Errors, Duration) for services and **USE** (Utilization, Saturation, Errors) for infrastructure.',
           'Alert on **p95/p99 latency** with `histogram_quantile()`, never averages alone.',
           'Propagate `trace_id` across OpenTelemetry traces and structured JSON logs for 60-second root cause.',
+        ],
+      },
+      {
+        id: 'ts-otel-collector-sampling',
+        title: 'OpenTelemetry Collector, Tail-Based Sampling & Cost-Controlled Logs',
+        subtitle: 'Decoupling apps from observability vendors and cutting trace/log bills by 80% without losing errors',
+        readTimeMinutes: 8,
+        storyHook:
+          'Your microservice traffic just 10×’d—and so did your Datadog/Grafana Cloud bill! Tracing 100% of healthy `/health` checks costs thousands of dollars, yet simple 1% random sampling drops the exact 500 error you needed to debug. The **OpenTelemetry Collector** with **tail-based sampling** keeps 100% of errors and slow requests while dropping noisy 200 OK chatter.',
+        sections: [
+          {
+            heading: '1. Why Route Telemetry Through the OpenTelemetry Collector?',
+            body: [
+              'Instead of every Python/Go container exporting directly to a vendor API, apps send OTLP (`gRPC :4317` or `HTTP :4318`) to a central **OTel Collector** (`receivers -> processors -> exporters`).',
+              'The Collector handles **batching, retries, PII redaction, and routing**—so you can switch backends (or dual-write to Tempo + S3) by editing one YAML file without redeploying a single app.',
+            ],
+            codeBlocks: [
+              {
+                title: 'OTel Collector Config: Tail Sampling + Batching',
+                language: 'text',
+                code: `receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+processors:
+  batch:
+    timeout: 5s
+  tail_sampling:
+    decision_wait: 10s
+    policies:
+      - name: keep-all-errors
+        type: status_code
+        status_code: { status_codes: [ERROR] }
+      - name: keep-slow-traces
+        type: latency
+        latency: { threshold_ms: 1000 }
+      - name: sample-healthy-traffic
+        type: probabilistic
+        probabilistic: { sampling_percentage: 5 }
+
+exporters:
+  otlp/tempo:
+    endpoint: tempo.monitoring.svc:4317
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [tail_sampling, batch]
+      exporters: [otlp/tempo]`,
+                explanation:
+                  'Notice how `tail_sampling` waits `10s` for the full distributed trace to finish, then keeps **100% of `ERROR` traces**, **100% of traces > 1000ms**, and only **5%** of fast healthy traffic!',
+              },
+            ],
+          },
+          {
+            heading: '2. Head vs. Tail Sampling & Cost-Controlled Logs',
+            body: [
+              '**Head-based sampling** decides at request start (`traceparent` created) before knowing if the request will fail—so it blindly drops errors. **Tail-based sampling** decides at the Collector *after* all spans arrive.',
+              'For **logs**, control costs with three rules: drop `/health` and `/metrics` access logs at the Collector/FluentBit, log structured JSON at `INFO` in prod (`DEBUG` only via dynamic flag), and enforce short hot retention (7–14 days) with cheap S3/GCS archive.',
+            ],
+            callout: {
+              type: 'cloud-bridge',
+              title: 'Scaling Tail Sampling Across Multiple Collectors',
+              text: 'Because all spans of a `trace_id` must land on the *same* Collector instance to make a tail-sampling decision, place a load-balancing exporter (`routing_key: traceID`) in front of your stateful tail-sampling Collector tier!',
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'If I sample 5% of traces, do my RED error-rate and latency metrics become inaccurate?',
+            a: 'Not if you generate metrics *before* sampling! Use the Collector’s `spanmetrics` connector to compute exact 100%-accurate request rate, error rate, and p95 latency histograms before `tail_sampling` drops redundant healthy traces.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'You want to cut distributed tracing storage costs by 90% while guaranteeing that EVERY HTTP 500 error and slow (>1s) trace is still captured. Which strategy solves this?',
+          options: [
+            'Tail-based sampling in the OpenTelemetry Collector with status_code=ERROR and latency policies',
+            'Head-based 10% random sampling in the app SDK',
+            'Turning off OpenTelemetry completely on weekends',
+            'Logging full request bodies at DEBUG level',
+          ],
+          answer:
+            'Tail-based sampling in the OpenTelemetry Collector with status_code=ERROR and latency policies',
+          explanation:
+            'Tail-based sampling buffers spans briefly until the trace completes, allowing policy decisions based on final error status and total latency.',
+        },
+        toolbox: [
+          'Route app telemetry to an **OTel Collector** (`receivers -> processors -> exporters`) for vendor independence.',
+          'Use **tail-based sampling** to keep 100% of errors and slow traces while sampling healthy traffic at 1–5%.',
+          'Filter noisy `/health` logs and compute `spanmetrics` before sampling so RED dashboards stay exact.',
         ],
       },
     ],

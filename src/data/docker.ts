@@ -515,6 +515,107 @@ volumes:
           '`docker compose up -d --build`, `logs -f`, `ps`, `down` manage the whole stack.',
         ],
       },
+      {
+        id: 'docker-compose-profiles-secrets',
+        title: 'Docker Compose Profiles, Watch Mode & Production Secrets',
+        subtitle: 'Running optional tools on demand, hot-reloading code, and keeping passwords out of `.env`',
+        readTimeMinutes: 8,
+        storyHook:
+          'Your `compose.yml` has grown: it runs your API, Postgres, Redis, plus heavy tools like pgAdmin and Prometheus that only some developers need. Meanwhile, every code edit forces a slow rebuild, and someone just committed `.env` with a database password to Git. Compose Profiles, `develop.watch`, and Docker Secrets solve all three in minutes.',
+        sections: [
+          {
+            heading: '1. Compose Profiles: Start Heavy Services Only When Needed',
+            body: [
+              'By adding `profiles: ["debug"]` or `profiles: ["monitoring"]` to a service in `compose.yml`, **`docker compose up` skips it by default**—saving RAM and startup time.',
+              'Whenever you actually want pgAdmin or Prometheus running, pass `--profile debug` on the CLI.',
+            ],
+            codeBlocks: [
+              {
+                title: 'compose.yml With Profiles, Watch Mode & Secrets',
+                language: 'text',
+                code: `services:
+  api:
+    build: .
+    ports: ["8000:8000"]
+    secrets:
+      - db_password
+    environment:
+      DB_PASSWORD_FILE: /run/secrets/db_password
+    develop:
+      watch:
+        - action: sync
+          path: ./src
+          target: /app/src
+        - action: rebuild
+          path: ./requirements.txt
+
+  pgadmin:
+    image: dpage/pgadmin4
+    profiles: ["debug"]
+    ports: ["5050:80"]
+
+secrets:
+  db_password:
+    file: ./secrets/db_password.txt`,
+                explanation:
+                  'Notice `secrets:` mounts `db_password.txt` as a read-only in-memory file at `/run/secrets/db_password` inside `api`—never baked into the image or printed by `docker inspect` env vars!',
+              },
+            ],
+          },
+          {
+            heading: '2. Compose Watch Mode (`docker compose watch`) & Secrets',
+            body: [
+              '**`docker compose watch`** replaces fragile bind-mount hacks: `action: sync` copies changed Python/JS files straight into the running container, while `action: rebuild` automatically rebuilds the image only when `requirements.txt` or `package.json` changes.',
+              'For credentials, avoid putting production passwords in plain `environment:` blocks (which anyone with `docker inspect` can read). Use file-based **`secrets:`** mounted at `/run/secrets/<name>` and teach your app to read `*_FILE` paths.',
+            ],
+            codeBlocks: [
+              {
+                title: 'Everyday Commands for Profiles & Watch Mode',
+                language: 'bash',
+                code: `# Start only core services (api + db), skipping pgadmin
+docker compose up -d
+
+# Start core services PLUS the debug profile (includes pgadmin)
+docker compose --profile debug up -d
+
+# Start and auto-sync ./src changes or rebuild on dependency edits
+docker compose watch`,
+                explanation:
+                  'You can combine multiple profiles (`--profile debug --profile monitoring`) when troubleshooting locally without slowing down normal daily runs.',
+              },
+            ],
+            callout: {
+              type: 'watch-out',
+              title: 'Always Gitignore `./secrets/` and `.env`',
+              text: 'Add `secrets/` and `.env` to `.gitignore` on day one, and commit a safe `.env.example` with placeholder keys so teammates know which variables to set.',
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'Why is `/run/secrets/db_password` safer than `ENV DB_PASSWORD=...` or `environment:`?',
+            a: 'Environment variables are visible in `docker inspect`, crash dumps, and child-process listings. Docker Secrets mount as a temporary in-memory file (`tmpfs`) readable only by the container process and never saved to image layers.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'You added a `prometheus` service with `profiles: ["observability"]` in `compose.yml`. What happens when you run `docker compose up -d` without flags?',
+          options: [
+            'Prometheus is skipped; it only starts when you pass `--profile observability`',
+            'Prometheus starts anyway and crashes',
+            'Docker deletes the prometheus image',
+            'All services in compose.yml are skipped',
+          ],
+          answer: 'Prometheus is skipped; it only starts when you pass `--profile observability`',
+          explanation:
+            'Services assigned to one or more `profiles` are excluded from default `docker compose up` unless at least one matching `--profile` flag is provided.',
+        },
+        toolbox: [
+          'Use `profiles: ["debug"]` to keep optional UIs/monitoring tools out of default `docker compose up`.',
+          'Use `develop.watch` (`sync` vs `rebuild`) with `docker compose watch` for fast local iteration.',
+          'Mount sensitive credentials via `secrets:` at `/run/secrets/<name>` instead of plain env vars.',
+        ],
+      },
     ],
   },
   {
@@ -768,6 +869,97 @@ docker run --rm -it --network container:my-api nicolaka/netshoot`,
           'Check `docker inspect --format "{{.State.ExitCode}} {{.State.OOMKilled}}"` first on crashed containers.',
           'Exit `137` = `SIGKILL` (often OOM); Exit `143` = graceful `SIGTERM` (`docker stop`).',
           'Set `max-size` and `max-file` log rotation in `daemon.json` so logs never fill the host disk.',
+        ],
+      },
+      {
+        id: 'docker-rootless-distroless',
+        title: 'Distroless Images, Rootless Docker & Supply Chain Signing (Cosign)',
+        subtitle: 'Shipping shell-less minimal containers, dropping root daemon privileges, and verifying image signatures',
+        readTimeMinutes: 9,
+        storyHook:
+          'A security audit flags your production container: *"Why does your API image contain `bash`, `curl`, `apt`, and 47 OS CVEs—and how do we know the image in ECR actually came from your CI pipeline?"* Distroless images, Rootless Docker, and Cosign signatures lock down both the container and the supply chain.',
+        sections: [
+          {
+            heading: '1. Distroless Images: Zero Shell, Near-Zero Attack Surface',
+            body: [
+              'Even `-slim` images still ship `bash`, `sh`, `apt`, and GNU utilities. If an attacker exploits a bug in your app, they can spawn `/bin/sh` and download malware.',
+              '**Google Distroless** images (`gcr.io/distroless/python3-debian12` or `gcr.io/distroless/static-debian12` for Go/Rust) contain **only your language runtime and CA certificates—no shell, no package manager, no `curl`**. You build in stage 1 (`python:3.12-slim`) and copy the virtualenv/binary into Distroless in stage 2.',
+            ],
+            codeBlocks: [
+              {
+                title: 'Multi-Stage Dockerfile Into a Distroless Runtime',
+                language: 'text',
+                code: `# Stage 1: Build dependencies in a full slim image
+FROM python:3.12-slim AS builder
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+
+# Stage 2: Copy ONLY installed packages + app into Distroless (nonroot!)
+FROM gcr.io/distroless/python3-debian12:nonroot
+WORKDIR /app
+COPY --from=builder /install /usr/local
+COPY app.py .
+EXPOSE 8000
+CMD ["app.py"]`,
+                explanation:
+                  '`:nonroot` runs as UID `65532` with no shell at all. If you ever need to debug it in production, attach an ephemeral sidecar (`docker run --network container:<id> nicolaka/netshoot` or `kubectl debug`).',
+              },
+            ],
+          },
+          {
+            heading: '2. Rootless Docker & Supply Chain Signing With Cosign',
+            body: [
+              'Normally, the `dockerd` daemon runs as host `root`. **Rootless Docker** (`dockerd-rootless-setuptool.sh install`) runs both the daemon and containers inside an unprivileged user namespace—so even a container escape only lands as an unprivileged host user.',
+              'Finally, **Sigstore Cosign** cryptographically signs your pushed image digest (`@sha256:...`) in CI so Kubernetes/ECS admission controllers (like Kyverno) can block any unsigned or tampered image.',
+            ],
+            codeBlocks: [
+              {
+                title: 'Sign & Verify an Image Digest With Cosign',
+                language: 'bash',
+                code: `# 1. Sign an immutable image digest (keyless OIDC in CI or with cosign.key)
+cosign sign --key cosign.key 123456789012.dkr.ecr.us-east-1.amazonaws.com/api@sha256:9f86d0...
+
+# 2. Verify signature before deploying to production
+cosign verify --key cosign.pub 123456789012.dkr.ecr.us-east-1.amazonaws.com/api@sha256:9f86d0...
+
+# 3. Generate an SBOM (Software Bill of Materials) with Docker Scout / Syft
+docker sbom 123456789012.dkr.ecr.us-east-1.amazonaws.com/api:v1.4.2`,
+                explanation:
+                  'Always sign by **digest (`@sha256:...`)**, not by mutable tag (`:v1` or `:latest`), because tags can be overwritten in a registry.',
+              },
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: 'No Shell? No Problem!',
+              text: 'Because Distroless has no `/bin/sh`, never write `CMD "python app.py"` (shell form). Always use JSON exec form (`CMD ["app.py"]`) so Docker launches the binary directly.',
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'If Distroless has no `bash` or `sh`, how do `HEALTHCHECK` or `docker exec` work?',
+            a: '`docker exec -it my-app bash` will fail because there is no shell! For healthchecks, call a tiny compiled binary or Python one-liner via exec form, and for debugging use `docker logs`, `docker inspect`, or an attached `netshoot` sidecar container.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'Why should `cosign sign` target an image digest (`repo/app@sha256:...`) instead of a tag like `repo/app:latest`?',
+          options: [
+            'Tags are mutable pointers that can be overwritten, whereas a SHA256 digest uniquely identifies immutable image bytes',
+            'Cosign cannot sign images stored in AWS ECR',
+            'SHA256 digests automatically compress the image by 50%',
+            'Tags are only supported in Rootless Docker',
+          ],
+          answer:
+            'Tags are mutable pointers that can be overwritten, whereas a SHA256 digest uniquely identifies immutable image bytes',
+          explanation:
+            'Signing the immutable `@sha256:...` digest guarantees the exact layers verified by Cosign are the ones pulled at deploy time.',
+        },
+        toolbox: [
+          'Use Distroless (`:nonroot`) as the final stage of multi-stage builds to eliminate shells and OS CVEs.',
+          'Always use JSON exec form (`CMD ["app.py"]`) in Distroless because `/bin/sh` does not exist.',
+          'Run Rootless Docker on shared dev/CI hosts and sign immutable `@sha256:` digests with `cosign`.',
         ],
       },
     ],

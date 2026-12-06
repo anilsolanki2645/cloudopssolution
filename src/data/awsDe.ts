@@ -157,6 +157,113 @@ export const awsDeChapters: Chapter[] = [
           'AWS Transfer Family = managed SFTP/FTPS/AS2 drop-box directly on top of S3.',
         ],
       },
+      {
+        id: 'aws-firehose-dynamic-partitioning',
+        title: 'Amazon Data Firehose Dynamic Partitioning & Inline Lambda Transform',
+        subtitle: 'Route streaming JSON/Parquet straight into Hive-style S3 partitions without running Spark',
+        readTimeMinutes: 9,
+        storyHook:
+          'Imagine sorting 100,000 incoming letters per minute by city and date *before* they even hit your filing cabinet—so Athena only opens the exact drawer it needs instead of scanning every envelope.',
+        sections: [
+          {
+            heading: '1. Why Default Firehose S3 Paths Hurt Athena Performance',
+            body: [
+              '**Real-life analogy:** Dumping all your receipts into folders named `2026/12/06/15/` (by arrival time) means if someone asks for "all receipts from customer `tenant_42`," you still have to open every hourly folder across the entire year!',
+              '• **Default Delivery Prefix:** Out of the box, Amazon Data Firehose writes S3 objects using only the arrival timestamp (`YYYY/MM/DD/HH/`).',
+              '• **The Dynamic Partitioning Fix:** Firehose inspects each incoming JSON record (using `jq` expressions or an inline Lambda) and extracts keys like `tenant_id`, `event_type`, or `event_date` to write directly to `s3://lake/events/tenant_id=acme/dt=2026-12-06/`.',
+              '• **Automatic Parquet Conversion:** Firehose can also convert incoming JSON into **Apache Parquet** or **ORC** using an AWS Glue Data Catalog table schema before landing the file in S3.',
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Zero-Server Streaming ETL',
+              text: 'Dynamic Partitioning + Glue Schema Parquet conversion lets you go from raw streaming JSON to Athena-ready partitioned Parquet with **zero Glue/EMR/Spark clusters** to manage.',
+            },
+          },
+          {
+            heading: '2. Step-by-Step: Metadata Extraction (`jq`) & Inline Lambda Transform',
+            body: [
+              '• **Step 1 — Inline `jq` Extraction (No Code Needed):** For clean JSON payloads, configure Firehose metadata extraction with `jq` (e.g., `.tenant_id` and `.created_at[0:10]`) to populate S3 prefix variables `!{partitionKeyFromQuery:tenant_id}`.',
+              '• **Step 2 — Inline Lambda Transformation (When You Need Custom Logic):** If records need enrichment, PII masking, CSV-to-JSON parsing, or decompression, attach a Firehose Transformation Lambda. Remember: Lambda has a **6 MB synchronous payload limit**, so batch size and timeout (max 5 minutes, recommended 1+ min) matter!',
+              '• **Step 3 — Multi-Record Deaggregation & Error Prefix:** Every Lambda response must return each `recordId` with `result: "Ok"`, `"Dropped"`, or `"ProcessingFailed"`. Failed records automatically route to your S3 `errorOutputPrefix` for replay.',
+            ],
+            codeBlocks: [
+              {
+                title: 'Firehose Inline Lambda Transform (Python) + Dynamic Partitioning Metadata',
+                language: 'python',
+                code: `import base64
+import json
+
+def lambda_handler(event, context):
+    output = []
+    for record in event["records"]:
+        # 1) Decode base64 payload from Firehose
+        raw_bytes = base64.b64decode(record["data"])
+        payload = json.loads(raw_bytes.decode("utf-8"))
+
+        # 2) Transform / mask PII inline
+        payload.pop("credit_card", None)
+        event_date = payload["timestamp"][:10]  # YYYY-MM-DD
+
+        # 3) Re-encode with trailing newline for JSONL / Parquet
+        encoded = base64.b64encode((json.dumps(payload) + "\\n").encode("utf-8")).decode("utf-8")
+
+        output.append({
+            "recordId": record["recordId"],
+            "result": "Ok",
+            "data": encoded,
+            "metadata": {
+                "partitionKeys": {
+                    "tenant_id": payload["tenant_id"],
+                    "dt": event_date,
+                }
+            },
+        })
+
+    return {"records": output}`,
+                explanation:
+                  'Returning `metadata.partitionKeys` from Lambda lets Firehose route records to `tenant_id=!{partitionKeyFromLambda:tenant_id}/dt=!{partitionKeyFromLambda:dt}/` in S3.',
+              },
+            ],
+          },
+          {
+            heading: '3. Buffering Hints & Avoiding the Small-Files Problem',
+            body: [
+              '• **Buffer Size vs. Buffer Interval:** Firehose flushes an S3 object whenever *either* `SizeInMBs` (e.g., 64–128 MB) *or* `IntervalInSeconds` (60–900 s) is reached first.',
+              '• **High-Cardinality Warning:** With Dynamic Partitioning, Firehose maintains an in-memory buffer *per unique partition key combination*. If you partition by `user_id` (millions of keys), you will hit active partition limits and produce tiny files—always partition by low/medium-cardinality keys like `dt`, `region`, or `tenant_tier`.',
+            ],
+            callout: {
+              type: 'watch-out',
+              title: 'Watch Out for Small Files in High-Cardinality Partitions',
+              text: 'A single Firehose stream supports a finite number of active partitions per buffer window. Never partition by `user_id` or `request_id`—stick to coarse keys like `dt` + `event_type`.',
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'Can I enable Dynamic Partitioning on an existing Firehose delivery stream?',
+            a: 'No—Dynamic Partitioning can only be enabled when **creating** a new Firehose delivery stream. If you have an existing stream, provision a new stream with Dynamic Partitioning enabled and switch producers over.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'You use Amazon Data Firehose with Dynamic Partitioning to write JSON events to S3, and you want Athena queries filtered by `event_date` and `country` to be fast and cheap without running Spark. Which combination is best?',
+          options: [
+            'Enable Dynamic Partitioning (dt/country) + Glue-backed Parquet conversion with 64–128 MB buffer size',
+            'Partition by uuid (request_id) with a 1 MB buffer size and 60s interval',
+            'Write raw GZIP CSVs to a single S3 prefix without partitioning',
+            'Store every event in DynamoDB and scan it from Athena',
+          ],
+          answer:
+            'Enable Dynamic Partitioning (dt/country) + Glue-backed Parquet conversion with 64–128 MB buffer size',
+          explanation:
+            'Low-cardinality Hive partitions (`dt`, `country`) plus Parquet conversion and 64–128 MB buffers minimize Athena bytes scanned and avoid tiny-file overhead.',
+        },
+        toolbox: [
+          'Use **Dynamic Partitioning** (`jq` or Lambda `partitionKeys`) to write Hive-style S3 folders straight from Firehose.',
+          'Combine with **Glue Schema Parquet conversion** for serverless streaming-to-lakehouse ingestion.',
+          'Tune **Buffer Size (64–128 MB)** and avoid high-cardinality partition keys like `user_id`.',
+        ],
+      },
     ],
   },
   {
@@ -901,6 +1008,100 @@ COMPOUND SORTKEY (order_date, customer_id); -- Fast date-range zone-map pruning`
           'AWS IAM = Users, temporary Roles, and least-privilege JSON policies.',
           'AWS KMS = managed encryption keys (`SSE-KMS`) with key policies and CloudTrail audit logs.',
           'Amazon Macie = ML-powered PII and sensitive-data discovery across Amazon S3.',
+        ],
+      },
+      {
+        id: 'aws-kms-envelope-encryption',
+        title: 'AWS KMS Envelope Encryption, Key Policies & Automatic Rotation Explained',
+        subtitle: 'How AWS encrypts 100 GB Parquet files in milliseconds without sending data to KMS',
+        readTimeMinutes: 9,
+        storyHook:
+          'AWS KMS has a strict 4 KB payload limit—so how does S3 or Glue encrypt a 50 GB Parquet file with KMS? By locking a fast local Data Key inside a KMS master envelope!',
+        sections: [
+          {
+            heading: '1. Envelope Encryption (Why KMS Never Touches Your 50 GB File)',
+            body: [
+              '**Real-life analogy:** Instead of mailing a 500-pound safe across the country to the bank vault every time you lock it, you lock the safe with a small **brass key** at home, and only mail that tiny brass key to the bank vault to be sealed inside an envelope!',
+              '• **The 4 KB Limit:** AWS KMS `Encrypt` / `Decrypt` API calls only accept payloads up to **4 KB**.',
+              '• **Step 1 (GenerateDataKey):** Your service (S3, EBS, Glue, or your Python app) asks KMS `GenerateDataKey`. KMS returns TWO versions of a fresh 256-bit **Data Encryption Key (DEK)**: a **Plaintext DEK** (in memory) and an **Encrypted DEK** (wrapped by your KMS Key).',
+              '• **Step 2 (Encrypt Locally & Wipe Plaintext):** Your app encrypts the 50 GB file locally at full CPU/AES-GCM speed using the Plaintext DEK, immediately **deletes the Plaintext DEK from memory**, and stores the **Encrypted DEK** right next to the ciphertext.',
+              '• **Step 3 (Decrypt Later):** To read the file, your app sends just the tiny Encrypted DEK to KMS `Decrypt`—if IAM + Key Policy allow it, KMS returns the Plaintext DEK so the app can decrypt locally.',
+            ],
+            callout: {
+              type: 'anatomy',
+              title: 'S3 Bucket Keys Cut KMS API Costs by ~99%',
+              text: 'Without **S3 Bucket Keys**, S3 calls KMS once for *every single object* PUT/GET (costly at millions of small Parquet files). Enabling S3 Bucket Keys generates a short-lived bucket-level key from KMS and derives object keys locally!',
+            },
+          },
+          {
+            heading: '2. Key Policies vs. IAM Policies (The Two-Lock Rule)',
+            body: [
+              '• **Resource-Based Key Policy (Mandatory):** Unlike S3 buckets where an IAM policy alone can grant access, a KMS Customer Managed Key (CMK) **ignores IAM policies unless the Key Policy explicitly delegates trust to the account** (`"Principal": {"AWS": "arn:aws:iam::111122223333:root"}`).',
+              '• **Cross-Account Sharing:** To let Account B’s Glue job read Account A’s encrypted S3 bucket, you must grant `kms:Decrypt` in **both** Account A’s KMS Key Policy *and* Account B’s IAM Role.',
+              '• **Key Grants for Services:** Services like EMR, Auto Scaling, or Lake Formation use temporary **KMS Grants** instead of editing the Key Policy directly.',
+            ],
+            codeBlocks: [
+              {
+                title: 'KMS Envelope Encryption in Python (boto3 + cryptography)',
+                language: 'python',
+                code: `import boto3
+from cryptography.fernet import Fernet
+import base64
+
+kms = boto3.client("kms", region_name="us-east-1")
+KEY_ID = "alias/data-lake-cmk"
+
+# 1) Ask KMS for a fresh Data Key (plaintext + KMS-encrypted copy)
+resp = kms.generate_data_key(KeyId=KEY_ID, KeySpec="AES_256")
+plaintext_key = resp["Plaintext"]          # 32 bytes
+encrypted_data_key = resp["CiphertextBlob"]  # Store alongside ciphertext
+
+# 2) Encrypt large payload locally (never send bulk data to KMS!)
+fernet = Fernet(base64.urlsafe_b64encode(plaintext_key))
+ciphertext = fernet.encrypt(b"sensitive_customer_ssn=123-45-6789")
+del plaintext_key  # Wipe plaintext key from memory immediately
+
+# 3) Later, decrypt by sending ONLY encrypted_data_key back to KMS
+dec = kms.decrypt(CiphertextBlob=encrypted_data_key)
+recovered_key = base64.urlsafe_b64encode(dec["Plaintext"])
+print(Fernet(recovered_key).decrypt(ciphertext).decode())`,
+                explanation:
+                  'KMS only encrypts/decrypts the 32-byte data key; bulk data is encrypted locally with zero KMS payload-size limits.',
+              },
+            ],
+          },
+          {
+            heading: '3. Automatic Key Rotation (Zero Re-Encryption Downtime)',
+            body: [
+              '• **How Rotation Works:** When you enable **Automatic Key Rotation** (annual 365-day default, or custom 90–2,560 days on symmetric CMKs), KMS generates new backing cryptographic material while keeping the **same Key ID and ARN**.',
+              '• **Old Data Still Decrypts:** KMS retains all previous key versions internally. Old objects encrypted 3 years ago still decrypt seamlessly, while newly written objects use the newest key version.',
+            ],
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'If I enable automatic KMS key rotation, do I have to re-encrypt all my existing S3 Parquet files?',
+            a: 'No! KMS automatically keeps all historical backing key versions under the same Key ID, so existing S3 objects decrypt without any re-encryption.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'Your S3 data lake receives 10 million small Parquet files per day encrypted with SSE-KMS, and your AWS KMS API request bill spiked. Which setting reduces KMS API calls by ~99% without weakening encryption?',
+          options: [
+            'Enable S3 Bucket Keys on the S3 bucket',
+            'Switch from SSE-KMS to plaintext HTTP uploads',
+            'Disable CloudTrail logging',
+            'Call kms.encrypt() on every individual row in Python',
+          ],
+          answer: 'Enable S3 Bucket Keys on the S3 bucket',
+          explanation:
+            'S3 Bucket Keys create a time-limited bucket-level data key from KMS so S3 does not need to call KMS for every individual object PUT or GET.',
+        },
+        toolbox: [
+          '**Envelope Encryption** = KMS wraps a 256-bit Data Key; your app/service encrypts bulk data locally.',
+          'Enable **S3 Bucket Keys** on `SSE-KMS` data lakes to slash KMS request costs.',
+          'Remember the **Two-Lock Rule**: cross-account KMS access needs both the **KMS Key Policy** and the caller’s **IAM Policy**.',
+          'Turn on **Automatic Key Rotation**—old data keeps decrypting with zero downtime.',
         ],
       },
     ],

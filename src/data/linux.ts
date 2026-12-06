@@ -543,6 +543,101 @@ tmux attach -t db-migrate
           '`tmux new -s name` + `tmux attach -t name` protects long jobs from SSH disconnects.',
         ],
       },
+      {
+        id: 'linux-systemd-unit-files',
+        title: 'Writing Custom `systemd` Service Units, Timers & Restart Policies',
+        subtitle: 'Turning any Python or Go script into a self-healing Linux background service with scheduled timers',
+        readTimeMinutes: 8,
+        storyHook:
+          'Running `python worker.py &` over SSH works—until the server reboots or your worker crashes at 2 AM and never comes back. On modern Linux (Ubuntu, Debian, Amazon Linux, RHEL), **`systemd`** is the built-in supervisor that starts your app on boot, restarts it on failure, captures logs in `journald`, and replaces brittle `cron` jobs with observable `systemd` timers.',
+        sections: [
+          {
+            heading: '1. Anatomy of a Custom `.service` Unit File',
+            body: [
+              'Custom admin unit files live in **`/etc/systemd/system/<name>.service`**. Every service unit has three sections: `[Unit]` (description and boot ordering), `[Service]` (user, working directory, command, restart policy), and `[Install]` (`WantedBy=multi-user.target` so `enable` works on boot).',
+              'Always set `User=` (never run app code as `root` unless required) and `Restart=on-failure` with `RestartSec=5` so transient crashes self-heal without spinning in a tight CPU loop.',
+            ],
+            codeBlocks: [
+              {
+                title: '/etc/systemd/system/cloudops-worker.service',
+                language: 'text',
+                code: `[Unit]
+Description=CloudOps Queue Worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=appuser
+WorkingDirectory=/opt/cloudops
+EnvironmentFile=/etc/cloudops/worker.env
+ExecStart=/opt/cloudops/.venv/bin/python /opt/cloudops/worker.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target`,
+                explanation:
+                  'Notice `ExecStart` uses **absolute paths** to both the virtualenv Python binary and the script—`systemd` does not load your interactive `~/.bashrc` `PATH`!',
+              },
+            ],
+          },
+          {
+            heading: '2. Reloading, Enabling & Replacing `cron` With `systemd` Timers',
+            body: [
+              'Whenever you create or edit a unit file, run **`sudo systemctl daemon-reload`** first, then `enable --now` to start it immediately and on every future reboot.',
+              'Need a scheduled job (like a nightly backup)? Pair a `Type=oneshot` `.service` with a **`.timer`** unit (`OnCalendar=daily`, `Persistent=true`). Unlike `cron`, `systemd` timers log cleanly to `journalctl`, avoid overlapping runs, and with `Persistent=true` catch up if the VM was powered off!',
+            ],
+            codeBlocks: [
+              {
+                title: 'Activate Service & Inspect Timer Schedule',
+                language: 'bash',
+                code: `# 1. Reload systemd after editing /etc/systemd/system/*.service
+sudo systemctl daemon-reload
+
+# 2. Enable on boot AND start immediately
+sudo systemctl enable --now cloudops-worker.service
+
+# 3. Check status, recent logs, and active timers
+sudo systemctl status cloudops-worker
+sudo journalctl -u cloudops-worker -f
+systemctl list-timers --all`,
+                explanation:
+                  '`systemctl list-timers --all` shows the exact `NEXT` run time and `LAST` run result for every scheduled timer on the host.',
+              },
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Always Run `systemctl daemon-reload` After Edits',
+              text: 'If you modify `/etc/systemd/system/cloudops-worker.service` and forget `sudo systemctl daemon-reload`, `systemctl restart` will silently keep running the old cached unit definition!',
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'What is the difference between `Restart=always` and `Restart=on-failure`?',
+            a: '`Restart=on-failure` restarts the service only if it exits with a non-zero exit code, signal, or timeout—respecting intentional clean stops (`exit 0`). `Restart=always` restarts even if the process exits cleanly with `0`.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'You edited `/etc/systemd/system/api.service` to change `EnvironmentFile`, then ran `sudo systemctl restart api`, and systemd warned you that the unit file changed on disk. What command must you run before restarting?',
+          options: [
+            'sudo systemctl daemon-reload',
+            'sudo systemctl kill api',
+            'crontab -e',
+            'chmod +x /etc/systemd/system/api.service',
+          ],
+          answer: 'sudo systemctl daemon-reload',
+          explanation:
+            '`systemctl daemon-reload` tells systemd to re-read modified unit files from `/etc/systemd/system/` into memory.',
+        },
+        toolbox: [
+          'Place custom units in `/etc/systemd/system/<name>.service` with absolute paths in `ExecStart=`.',
+          'Use `User=`, `EnvironmentFile=`, `Restart=on-failure`, and `RestartSec=5` for resilient services.',
+          'Run `sudo systemctl daemon-reload` after edits and `sudo systemctl enable --now <svc>` to activate.',
+        ],
+      },
     ],
   },
   {
@@ -908,6 +1003,94 @@ sudo journalctl -k | grep -i -E "oom|killed process"`,
           '`iostat -xz 1` measures disk saturation (`%util`) and latency (`await`).',
           '`lsof -i :port` finds port owners; `lsof +L1` finds deleted files still consuming disk.',
           '`journalctl -u <svc> -p err` and `journalctl -k` catch service errors and OOM kills.',
+        ],
+      },
+      {
+        id: 'linux-jq-yq-json-cli',
+        title: 'Parsing Cloud APIs & Configs in Bash With `jq` and `yq`',
+        subtitle: 'Querying, filtering, and transforming JSON and YAML cleanly without fragile `grep` or `sed` hacks',
+        readTimeMinutes: 8,
+        storyHook:
+          'You run `aws ec2 describe-instances` or `kubectl get pods -o json` and get 4,000 lines of nested JSON. Trying to extract running instance IDs with `grep` and `awk` breaks the moment a field order changes. **`jq`** (for JSON) and **`yq`** (for YAML) let you slice, filter, and reshape structured cloud output in one reliable command.',
+        sections: [
+          {
+            heading: '1. Essential `jq` Filters: `.[]`, `select()`, `map()` & `-r`',
+            body: [
+              'Think of `jq` as `awk` for JSON. The dot `.` is the whole object, `.items[]` unpacks an array into a stream of items, and `|` pipes those items into `select(...)` or object constructors `{id: .id, state: .state}`.',
+              'Always pass **`-r` (raw output)** when storing a string in a Bash variable so `jq` strips the surrounding quotes (`"i-0abc123"` -> `i-0abc123`).',
+            ],
+            codeBlocks: [
+              {
+                title: 'Practical `jq` One-Liners for AWS, Docker & Kubernetes',
+                language: 'bash',
+                code: `# 1. List Pod name + phase for Pods NOT in Running state
+kubectl get pods -A -o json | \\
+  jq -r '.items[] | select(.status.phase != "Running") | [.metadata.namespace, .metadata.name, .status.phase] | @tsv'
+
+# 2. Extract raw EC2 instance IDs where State == "running"
+aws ec2 describe-instances | \\
+  jq -r '.Reservations[].Instances[] | select(.State.Name == "running") | .InstanceId'
+
+# 3. Build a clean summary JSON object from an API response
+curl -s https://api.github.com/repos/kubernetes/kubernetes | \\
+  jq '{stars: .stargazers_count, forks: .forks_count, default_branch: .default_branch}'`,
+                explanation:
+                  '`@tsv` formats arrays into clean tab-separated columns—perfect for piping into `column -t` or a Bash `while read` loop.',
+              },
+            ],
+          },
+          {
+            heading: '2. Editing & Querying YAML Safely With `yq`',
+            body: [
+              'Every Kubernetes manifest, GitHub Actions workflow, Helm `values.yaml`, and `compose.yml` is YAML. Using `sed` on YAML risks breaking indentation and corrupting the file.',
+              '**`yq`** uses `jq`-style syntax for YAML—letting you read values, convert YAML <-> JSON (`-o=json`), or update an image tag in-place (`-i`) inside CI scripts without touching formatting.',
+            ],
+            codeBlocks: [
+              {
+                title: 'Read & Update YAML In-Place With `yq`',
+                language: 'bash',
+                code: `# 1. Read the current image tag from values.yaml
+yq '.image.tag' values.yaml
+
+# 2. Update the image tag in-place (-i) inside a CI/CD script
+TAG="v1.9.4" yq -i '.image.tag = strenv(TAG)' values.yaml
+
+# 3. Convert a Kubernetes YAML manifest to JSON
+yq -o=json deployment.yaml | jq '.spec.replicas'`,
+                explanation:
+                  'Using `strenv(TAG)` with `yq -i` safely injects environment variables as YAML strings—even if the tag contains dots, hyphens, or colons.',
+              },
+            ],
+            callout: {
+              type: 'watch-out',
+              title: 'Remember `-r` in Bash Loops With `jq`',
+              text: 'Without `-r`, `jq` outputs quoted JSON strings (`"pod-1"`). If you pass `"pod-1"` (with literal quotes!) to `kubectl delete pod`, the command fails with `pods "\\"pod-1\\"" not found`!',
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'When should I use `jq` instead of `grep`/`awk`?',
+            a: 'Use `grep`/`awk` for plain line-oriented logs and CSVs. Whenever the input is **JSON or YAML** (AWS CLI, `kubectl -o json`, GitHub API, Terraform plan JSON), always use `jq` or `yq` so nested keys and multi-line objects never break your script.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'You run `POD=$(kubectl get pods -o json | jq \'.items[0].metadata.name\')`, and `kubectl logs $POD` fails because `$POD` contains literal double quotes (`"api-7d9f"`). Which flag fixes this?',
+          options: [
+            'jq -r (raw output)',
+            'jq -c (compact output)',
+            'jq -s (slurp)',
+            'jq --sort-keys',
+          ],
+          answer: 'jq -r (raw output)',
+          explanation:
+            '`jq -r` outputs raw unquoted strings so Bash variables receive `api-7d9f` instead of `"api-7d9f"`.',
+        },
+        toolbox: [
+          'Use `jq -r` whenever capturing string values into Bash variables to strip JSON quotes.',
+          'Filter arrays with `.items[] | select(.field == "value")` and format tables with `@tsv`.',
+          'Use `yq -i` with `strenv()` to update YAML files cleanly in CI instead of brittle `sed` edits.',
         ],
       },
     ],

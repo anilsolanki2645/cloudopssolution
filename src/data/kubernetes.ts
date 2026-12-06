@@ -456,6 +456,119 @@ spec:
           'Use `NetworkPolicy` to restrict Pod-to-Pod traffic (e.g., only `api` -> `postgres:5432`).',
         ],
       },
+      {
+        id: 'k8s-ingress-gateway-api',
+        title: 'Kubernetes Ingress, TLS Cert-Manager & Modern Gateway API',
+        subtitle: 'Routing HTTPS traffic to Services, automating Let’s Encrypt certificates, and upgrading to Gateway API',
+        readTimeMinutes: 9,
+        storyHook:
+          'Creating a `LoadBalancer` Service for every microservice costs $20/month per service and gives you HTTP without TLS. Instead, you want ONE cloud load balancer routing `api.acme.com` and `app.acme.com` over HTTPS with auto-renewing Let’s Encrypt certificates. That is the job of Ingress + `cert-manager`—and its modern successor, the Kubernetes Gateway API.',
+        sections: [
+          {
+            heading: '1. Classic Ingress + `cert-manager` for Automatic HTTPS',
+            body: [
+              'An **Ingress** is a Layer-7 (HTTP/HTTPS) routing rule (`Host` + URL `path` -> backend `Service`), implemented by an **Ingress Controller** (such as `ingress-nginx` or AWS Load Balancer Controller).',
+              'Pair it with **`cert-manager`**: just add `cert-manager.io/cluster-issuer: letsencrypt-prod` and a `tls:` block, and `cert-manager` automatically solves the ACME challenge, stores the TLS keypair in a Kubernetes `Secret`, and renews it before expiry.',
+            ],
+            codeBlocks: [
+              {
+                title: 'Ingress With Automatic TLS via cert-manager',
+                language: 'text',
+                code: `apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: cloudops-ingress
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [api.acme.com]
+      secretName: api-acme-tls
+  rules:
+    - host: api.acme.com
+      http:
+        paths:
+          - path: /v1
+            pathType: Prefix
+            backend:
+              service:
+                name: cloudops-api
+                port:
+                  number: 80`,
+                explanation:
+                  '`cert-manager` watches this annotation, provisions a real TLS certificate into Secret `api-acme-tls`, and `ingress-nginx` terminates HTTPS at the edge.',
+              },
+            ],
+          },
+          {
+            heading: '2. Why Kubernetes Created Gateway API (`Gateway` + `HTTPRoute`)',
+            body: [
+              'Classic Ingress had a big flaw: advanced features (canary traffic splitting, header matching, gRPC) required messy vendor-specific `annotations`!',
+              'The modern **Kubernetes Gateway API** splits responsibilities cleanly: platform engineers manage the shared **`Gateway`** (ports, TLS, listeners), while app teams own their **`HTTPRoute`** (paths, headers, weighted `90/10` canary splits) without touching load-balancer config.',
+            ],
+            codeBlocks: [
+              {
+                title: 'Gateway API HTTPRoute With 90/10 Canary Traffic Split',
+                language: 'text',
+                code: `apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: api-canary-route
+spec:
+  parentRefs:
+    - name: prod-gateway
+      namespace: infra
+  hostnames: ["api.acme.com"]
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /v1
+      backendRefs:
+        - name: cloudops-api-v1
+          port: 80
+          weight: 90
+        - name: cloudops-api-v2
+          port: 80
+          weight: 10`,
+                explanation:
+                  'Weighted traffic splitting, header routing, and cross-namespace `parentRefs` are built natively into `HTTPRoute`—no vendor annotations required!',
+              },
+            ],
+            callout: {
+              type: 'cloud-bridge',
+              title: 'Ingress vs. Gateway API: Which Should You Learn?',
+              text: 'You will see **Ingress** in thousands of existing clusters today, while **Gateway API** is the official Kubernetes successor (supported by Envoy Gateway, Cilium, NGINX Gateway Fabric, and GKE/EKS). Learn Ingress to read legacy manifests, and prefer Gateway API for new platforms.',
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'Does creating an `Ingress` YAML automatically give me a load balancer?',
+            a: 'No! An `Ingress` is just a rulebook. You must have an **Ingress Controller** (or Gateway controller) running in the cluster to actually watch those rules and configure the reverse proxy / cloud load balancer.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'How does the Kubernetes Gateway API improve multi-team separation compared to classic `Ingress`?',
+          options: [
+            'It separates infrastructure-owned `Gateway` listeners/TLS from app-team-owned `HTTPRoute` rules and supports native weighted traffic splitting',
+            'It removes the need for Services and Pods',
+            'It disables TLS encryption inside the cluster',
+            'It only works with NodePort Services on port 30000',
+          ],
+          answer:
+            'It separates infrastructure-owned `Gateway` listeners/TLS from app-team-owned `HTTPRoute` rules and supports native weighted traffic splitting',
+          explanation:
+            'Platform teams manage `GatewayClass` and `Gateway`, while developers attach `HTTPRoute` manifests with native weights, header matches, and redirects.',
+        },
+        toolbox: [
+          'Use one `Ingress` (or `Gateway`) instead of paying for a `LoadBalancer` Service per microservice.',
+          'Pair `cert-manager` (`ClusterIssuer` + `tls.secretName`) for zero-touch Let’s Encrypt TLS renewals.',
+          'Prefer **Gateway API (`Gateway` + `HTTPRoute`)** for new clusters needing canary splits or clean RBAC.',
+        ],
+      },
     ],
   },
   {
@@ -736,6 +849,100 @@ resource "aws_s3_bucket_public_access_block" "block_public" {
         toolbox: [
           'GitHub Actions CI/CD automates testing, Docker builds (tagged by Git SHA), and cloud deploys on every push.',
           'Terraform workflow: `init` -> `plan` (preview!) -> `apply` with remote S3 state.',
+        ],
+      },
+      {
+        id: 'k8s-helm-kustomize-compare',
+        title: 'Helm vs. Kustomize & Cluster Autoscaler vs. Karpenter',
+        subtitle: 'Choosing the right YAML templating tool and the right Kubernetes node autoscaler',
+        readTimeMinutes: 8,
+        storyHook:
+          'Two classic Kubernetes architecture debates hit every platform team: *"Should we manage our manifests with Helm or Kustomize?"* and *"Why does Cluster Autoscaler take 3 minutes to add a node when Karpenter does it in 40 seconds?"* Knowing the exact trade-offs saves months of rework.',
+        sections: [
+          {
+            heading: '1. Helm vs. Kustomize: Packaging vs. Patching',
+            body: [
+              '**Helm** is a **package manager + Go template engine**: you write templates (`{{ .Values.replicas }}`) and install charts with `helm upgrade --install`. It shines when distributing third-party apps (Prometheus, cert-manager, ArgoCD) or versioned internal platforms.',
+              '**Kustomize** (built right into `kubectl apply -k`) uses **template-free overlays**: you keep clean, valid `base/` YAML and apply small `overlays/prod/` patches (like bumping `replicas: 5`).',
+            ],
+            tablePreview: {
+              title: 'Helm vs. Kustomize at a Glance',
+              columns: ['Dimension', 'Helm', 'Kustomize'],
+              rows: [
+                ['Approach', 'Templated YAML (`values.yaml` + `{{ }}`)', 'Base YAML + environment patches (overlays)'],
+                ['Best For', 'Installing off-the-shelf 3rd-party software & versioned releases', 'Internal microservices across dev/staging/prod'],
+                ['Built Into `kubectl`?', 'No (requires `helm` CLI)', 'Yes (`kubectl apply -k overlays/prod`)'],
+                ['Release Rollbacks', 'Built-in (`helm rollback my-app 2`)', 'Handled via Git revert / ArgoCD'],
+              ],
+            },
+          },
+          {
+            heading: '2. Node Autoscaling: Cluster Autoscaler vs. Karpenter',
+            body: [
+              'When HPA adds Pods and there is no CPU/RAM left on existing nodes, Pods stay `Pending`. Something must provision new EC2/VM nodes!',
+              '**Cluster Autoscaler (CA)** scales **pre-defined AWS Auto Scaling Groups (ASGs)**—so you are stuck with fixed instance types and slower ASG spin-up. **Karpenter** skips ASGs completely: it inspects the exact `Pending` Pod requirements (CPU, RAM, GPU, Spot vs On-Demand, AZ) and calls EC2 directly to launch right-sized nodes in ~30–60 seconds.',
+            ],
+            codeBlocks: [
+              {
+                title: 'Kustomize Overlay + Karpenter NodePool Example',
+                language: 'text',
+                code: `# 1. Kustomize overlays/prod/kustomization.yaml
+resources:
+  - ../../base
+patches:
+  - path: increase-replicas.yaml
+images:
+  - name: acme/api
+    newTag: v1.8.3
+
+# 2. Karpenter NodePool (spot + on-demand, auto-consolidates idle nodes!)
+apiVersion: karpenter.sh/v1
+kind: NodePool
+metadata:
+  name: general-compute
+spec:
+  disruption:
+    consolidationPolicy: WhenEmptyOrUnderutilized
+  template:
+    spec:
+      requirements:
+        - key: karpenter.sh/capacity-type
+          operator: In
+          values: ["spot", "on-demand"]`,
+                explanation:
+                  'Many teams actually **combine** Helm + Kustomize (rendering a third-party Helm chart, then patching it with Kustomize) and use **Karpenter** on EKS for faster provisioning and automatic bin-packing consolidation.',
+              },
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Karpenter Consolidation Saves Real Cloud Money',
+              text: 'With `consolidationPolicy: WhenEmptyOrUnderutilized`, Karpenter automatically drains and replaces half-empty expensive nodes with smaller ones—something traditional Cluster Autoscaler struggles to do.',
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'Can I use Helm and Kustomize together?',
+            a: 'Yes! ArgoCD and `kustomize --enable-helm` let you inflate a third-party Helm chart (like `ingress-nginx`) and apply a clean Kustomize patch on top without forking the chart.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'Your EKS cluster has `Pending` Pods that need a mix of `c6i.large` and GPU nodes on Spot pricing, and you want fast provisioning without managing dozens of Auto Scaling Groups. Which node autoscaler fits best?',
+          options: [
+            'Karpenter',
+            'Vertical Pod Autoscaler (VPA) only',
+            'kube-proxy',
+            'CoreDNS',
+          ],
+          answer: 'Karpenter',
+          explanation:
+            'Karpenter provisions right-sized EC2 instances directly from `NodePool` constraints without pre-configured ASGs, and consolidates underutilized nodes.',
+        },
+        toolbox: [
+          'Use **Helm** for packaged 3rd-party software and **Kustomize** (`kubectl apply -k`) for clean per-env patches.',
+          'Remember: HPA scales **Pods**; Cluster Autoscaler / Karpenter scale **Nodes** when Pods are `Pending`.',
+          'Prefer **Karpenter** on AWS EKS for ASG-free instance selection, Spot diversity, and cost consolidation.',
         ],
       },
     ],

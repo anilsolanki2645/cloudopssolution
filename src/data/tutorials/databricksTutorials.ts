@@ -699,4 +699,197 @@ LIMIT 20;`,
       },
     ],
   },
+  {
+    id: 'databricks-lakehouse-federation',
+    platform: 'Databricks',
+    category: 'Data Integration',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Query Snowflake, Postgres & MySQL Live via Lakehouse Federation',
+    summary: 'Connect external operational databases to Unity Catalog and query them in-place with Spark SQL without building ETL pipelines first.',
+    prerequisites: ['Unity Catalog enabled', 'Network connectivity to target database'],
+    outcome: 'Zero-ETL federated SQL queries across PostgreSQL, MySQL, or Snowflake with Unity Catalog governance.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create a Unity Catalog Foreign Connection',
+        explanation: 'Store connection details and credentials securely inside Unity Catalog.',
+        language: 'sql',
+        code: `CREATE CONNECTION prod_postgres_conn
+TYPE POSTGRESQL
+OPTIONS (
+  host 'pg-prod.internal.acme.com',
+  port '5432',
+  user secret('db_secrets', 'pg_user'),
+  password secret('db_secrets', 'pg_password')
+);`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Register a Foreign Catalog',
+        explanation: 'Mirror the remote database schemas and tables into Unity Catalog metadata automatically.',
+        language: 'sql',
+        code: `CREATE FOREIGN CATALOG IF NOT EXISTS pg_orders_catalog
+USING CONNECTION prod_postgres_conn
+OPTIONS (database 'orders_db');`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Join Live Postgres Tables With Delta Lake Tables',
+        explanation: 'Query remote operational data alongside Lakehouse tables in a single SQL statement.',
+        language: 'sql',
+        code: `SELECT p.order_id, p.status, c.customer_segment
+FROM pg_orders_catalog.public.orders AS p
+JOIN retail.gold_customers AS c
+  ON p.customer_id = c.customer_id
+WHERE p.updated_at >= CURRENT_DATE() - INTERVAL 1 DAY;`,
+      },
+    ],
+  },
+  {
+    id: 'databricks-serverless-jobs-compute',
+    platform: 'Databricks',
+    category: 'Performance & FinOps',
+    difficulty: 'Beginner',
+    durationMinutes: 15,
+    title: 'Zero-Wait ETL Execution With Databricks Serverless Compute',
+    summary: 'Eliminate 4-minute cluster startup delays by running Databricks Workflows notebooks and Python tasks on Serverless Compute.',
+    prerequisites: ['Unity Catalog-enabled Databricks Workspace with Serverless Compute enabled'],
+    outcome: 'Sub-second compute startup and automatic vertical/horizontal scaling for ETL jobs.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Define a Serverless Job via Databricks CLI JSON',
+        explanation: 'Omit `new_cluster` and specify `environments` to run tasks on managed Serverless Compute.',
+        language: 'bash',
+        code: `databricks jobs create --json '{
+  "name": "serverless_daily_orders",
+  "tasks": [{
+    "task_key": "transform_orders",
+    "notebook_task": { "notebook_path": "/Repos/prod/etl/orders_silver" },
+    "environment_key": "default_env"
+  }],
+  "environments": [{
+    "environment_key": "default_env",
+    "spec": { "client": "1", "dependencies": ["pydantic==2.9.2"] }
+  }]
+}'`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Trigger the Serverless Job Immediately',
+        explanation: 'Observe instant task execution without waiting for cloud VM provisioning.',
+        language: 'bash',
+        code: `databricks jobs run-now --job-id 1042`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Track Serverless DBU Spend in System Tables',
+        explanation: 'Audit serverless job costs per `job_id` using `system.billing.usage`.',
+        language: 'sql',
+        code: `SELECT usage_metadata.job_id, SUM(usage_quantity) AS total_dbus
+FROM system.billing.usage
+WHERE sku_name LIKE '%SERVERLESS%'
+  AND usage_date >= CURRENT_DATE() - INTERVAL 7 DAYS
+GROUP BY usage_metadata.job_id
+ORDER BY total_dbus DESC;`,
+      },
+    ],
+  },
+  {
+    id: 'databricks-delta-sharing-open',
+    platform: 'Databricks',
+    category: 'Data Sharing',
+    difficulty: 'Intermediate',
+    durationMinutes: 25,
+    title: 'Share Live Delta Tables Without Copying via Open Delta Sharing',
+    summary: 'Publish live Unity Catalog Delta tables to external partners or Python/Pandas clients using open-protocol Delta Sharing.',
+    prerequisites: ['Unity Catalog metastore admin or `CREATE SHARE` privilege'],
+    outcome: 'Secure, zero-copy cross-organization data sharing readable by Spark, Pandas, Power BI, and Snowflake.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create a Share & Add a Delta Table',
+        explanation: 'Package specific tables or partitions into a Unity Catalog Share.',
+        language: 'sql',
+        code: `CREATE SHARE IF NOT EXISTS partner_analytics_share
+COMMENT 'Curated retail KPIs for external partner';
+
+ALTER SHARE partner_analytics_share
+ADD TABLE retail.gold_daily_sales
+WITH HISTORY;`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Create a Recipient & Grant Access',
+        explanation: 'Generate an activation link for a non-Databricks open-sharing recipient.',
+        language: 'sql',
+        code: `CREATE RECIPIENT IF NOT EXISTS acme_partner;
+GRANT SELECT ON SHARE partner_analytics_share TO RECIPIENT acme_partner;
+DESCRIBE RECIPIENT acme_partner;`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Consume the Shared Table in Python With `delta-sharing`',
+        explanation: 'Recipients read live Parquet/Delta snapshots directly using the downloaded credential profile.',
+        language: 'python',
+        code: `import delta_sharing
+
+profile_file = "config.share"
+table_url = f"{profile_file}#partner_analytics_share.retail.gold_daily_sales"
+df = delta_sharing.load_as_pandas(table_url, limit=1000)
+print(df.head())`,
+      },
+    ],
+  },
+  {
+    id: 'databricks-sql-alerts-webhooks',
+    platform: 'Databricks',
+    category: 'Observability',
+    difficulty: 'Beginner',
+    durationMinutes: 15,
+    title: 'Automated Anomaly & SLA Alerts via Databricks SQL & Slack Webhooks',
+    summary: 'Monitor pipeline row counts, freshness lag, and revenue anomalies with scheduled Databricks SQL Alerts routed to Slack.',
+    prerequisites: ['Databricks SQL Warehouse', 'Slack Incoming Webhook URL'],
+    outcome: 'Real-time Slack notifications whenever SQL SLA thresholds are breached.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Write a Guardrail SQL Query for Freshness & Null Spikes',
+        explanation: 'Return a single numeric metric (`hours_since_last_load`) that triggers when it exceeds your SLA.',
+        language: 'sql',
+        code: `SELECT
+  ROUND((UNIX_TIMESTAMP(CURRENT_TIMESTAMP()) - UNIX_TIMESTAMP(MAX(ingested_at))) / 3600.0, 2) AS hours_since_last_load,
+  COUNT(*) AS recent_row_count
+FROM retail.silver_orders
+WHERE ingested_at >= CURRENT_TIMESTAMP() - INTERVAL 24 HOURS;`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Create a Slack Notification Destination via CLI',
+        explanation: 'Register your Slack webhook once so any SQL Alert can reuse it.',
+        language: 'bash',
+        code: `databricks notification-destinations create --json '{
+  "display_name": "Data Eng Alerts Slack",
+  "config": {
+    "slack": {
+      "url": "https://hooks.slack.com/services/T000/B000/XXXX"
+    }
+  }
+}'`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Configure the Alert Threshold & Schedule',
+        explanation: 'Trigger when `hours_since_last_load > 2` on an hourly schedule and attach the Slack destination.',
+        language: 'bash',
+        code: `# In Databricks SQL -> Alerts -> Create Alert:
+# Query: Freshness SLA Check
+# Trigger when: hours_since_last_load > 2
+# Refresh: Every 1 hour
+# Notify: Data Eng Alerts Slack`,
+        tip: 'Include `{{QUERY_RESULT_VALUE}}` in a custom alert template so on-call engineers see the exact lag hours in Slack.',
+      },
+    ],
+  },
 ];
