@@ -101,9 +101,10 @@ export function Navbar({
             className="search-trigger"
             onClick={onOpenSearch}
             title="Search all chapters & topics (Ctrl+K)"
+            aria-label="Search all chapters and topics"
           >
             <Search size={15} />
-            <span>Search</span>
+            <span className="search-label">Search</span>
             <span className="kbd-hint">Ctrl K</span>
           </button>
 

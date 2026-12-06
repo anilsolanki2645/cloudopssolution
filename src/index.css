@@ -92,6 +92,7 @@ body {
   color: var(--text);
   line-height: 1.65;
   -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
 }
 
 h1,
@@ -424,7 +425,7 @@ button {
 /* 4-Pillar Grid */
 .pillars-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr));
   gap: 1.25rem;
 }
 
@@ -530,7 +531,7 @@ button {
 
 .pipeline-stages {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
   gap: 1rem;
   margin-top: 1.25rem;
 }
@@ -587,7 +588,7 @@ button {
 
 .chapters-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
   gap: 1rem;
   margin-top: 1.25rem;
 }
@@ -752,6 +753,9 @@ button {
 .lesson-main {
   padding: 2rem clamp(1.25rem, 3.5vw, 3.5rem) 5rem;
   max-width: 980px;
+  min-width: 0;
+  width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .lesson-breadcrumb {
@@ -870,6 +874,7 @@ button {
   background: var(--bg-subtle);
   border: 1px solid var(--border);
   color: var(--brand);
+  word-break: break-word;
 }
 
 /* Callout Cards */
@@ -930,7 +935,8 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  flex-wrap: wrap;
+  gap: 0.55rem 0.75rem;
   padding: 0.55rem 0.9rem;
   background: #131c31;
   border-bottom: 1px solid #1e293b;
@@ -1314,21 +1320,47 @@ button {
 .mobile-nav-strip {
   display: none;
   gap: 0.35rem;
-  padding: 0.45rem 1rem 0.6rem;
+  padding: 0.45rem 0.9rem 0.55rem;
   border-top: 1px solid var(--border);
   overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mobile-nav-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.mobile-nav-strip .nav-tab {
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: 0.4rem 0.78rem;
+  font-size: 0.82rem;
+}
+
+.sidebar-backdrop {
+  display: none;
 }
 
 @media (max-width: 960px) {
   .tutorial-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 65;
+    background: rgba(15, 23, 42, 0.5);
+    backdrop-filter: blur(2px);
   }
   .sidebar {
     position: fixed;
     left: 0;
-    top: 61px;
-    width: 300px;
-    z-index: 50;
+    top: 0;
+    height: 100dvh;
+    width: min(310px, 86vw);
+    z-index: 70;
     transform: translateX(-105%);
     transition: transform 0.2s ease;
     box-shadow: var(--shadow-lg);
@@ -1343,12 +1375,90 @@ button {
     display: flex;
   }
   .labs-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .labs-grid > * {
+    min-width: 0;
   }
   .hero {
     padding: 2rem 1.4rem;
   }
   .nav-links {
     display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .navbar-inner {
+    padding: 0.6rem 0.9rem;
+    gap: 0.5rem;
+  }
+  .brand-btn {
+    min-width: 0;
+  }
+  .brand-name {
+    font-size: 0.96rem;
+  }
+  .brand-sub {
+    display: none;
+  }
+  .kbd-hint,
+  .search-label {
+    display: none;
+  }
+  .search-trigger {
+    padding: 0.45rem 0.58rem;
+  }
+  .progress-pill {
+    padding: 0.3rem 0.58rem;
+    font-size: 0.73rem;
+  }
+  .container {
+    padding: 1.15rem 0.9rem 3rem;
+  }
+  .hero {
+    padding: 1.5rem 1.15rem;
+    border-radius: 16px;
+    margin-bottom: 1.75rem;
+  }
+  .hero h1 {
+    font-size: 1.65rem;
+  }
+  .hero-lead {
+    font-size: 0.96rem;
+  }
+  .hero-cta-row {
+    flex-direction: column;
+  }
+  .hero-cta-row .btn-primary,
+  .hero-cta-row .btn-secondary {
+    width: 100%;
+    justify-content: center;
+  }
+  .stats-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.85rem;
+  }
+  .pipeline-box,
+  .pillar-card {
+    padding: 1.15rem;
+  }
+  .lesson-main {
+    padding: 1.25rem 0.95rem 3.5rem;
+  }
+  .complete-toggle-btn {
+    margin-left: 0;
+  }
+  .story-hook {
+    padding: 0.95rem 1rem;
+  }
+  .lesson-nav-card {
+    width: 100%;
+    min-width: 0;
+    text-align: left !important;
+  }
+  .editor-textarea {
+    min-height: 185px;
+    font-size: 0.82rem;
   }
 }
