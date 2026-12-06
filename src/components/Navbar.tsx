@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Database,
-  Code2,
   Terminal,
   Search,
   Sun,
@@ -110,35 +108,11 @@ export function Navbar({
             <Home size={15} />
             Home
           </button>
-          <button
-            type="button"
-            className={`nav-tab ${activeView === 'track' && activeTrack === 'sql' ? 'active' : ''}`}
-            onClick={() => onSelectTrack('sql')}
-          >
-            <Database size={15} />
-            SQL
-          </button>
-          <button
-            type="button"
-            className={`nav-tab ${activeView === 'track' && activeTrack === 'python' ? 'active' : ''}`}
-            onClick={() => onSelectTrack('python')}
-          >
-            <Code2 size={15} />
-            Python
-          </button>
-          <button
-            type="button"
-            className={`nav-tab ${activeView === 'track' && activeTrack === 'aws-de' ? 'active' : ''}`}
-            onClick={() => onSelectTrack('aws-de')}
-          >
-            <Layers size={15} />
-            AWS DE
-          </button>
 
           <div className="tracks-dropdown-wrap" ref={dropdownRef}>
             <button
               type="button"
-              className={`nav-tab ${activeView === 'track' && !['sql', 'python', 'aws-de'].includes(activeTrack) ? 'active' : ''}`}
+              className={`nav-tab ${activeView === 'track' ? 'active' : ''}`}
               onClick={() => setTracksOpen((prev) => !prev)}
               aria-expanded={tracksOpen}
             >

@@ -40,6 +40,7 @@ export function TutorialsHub({
   completedTutorials,
 }: TutorialsHubProps) {
   const [platformFilter, setPlatformFilter] = useState<TutorialPlatform | 'All'>('All');
+  const [difficultyFilter, setDifficultyFilter] = useState<'All' | 'Beginner' | 'Intermediate' | 'Advanced'>('All');
   const [query, setQuery] = useState('');
   const [activeId, setActiveId] = useState<string | null>(initialTutorialId ?? null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -70,6 +71,7 @@ export function TutorialsHub({
     const q = query.trim().toLowerCase();
     return PLATFORM_TUTORIALS.filter((t) => {
       if (platformFilter !== 'All' && t.platform !== platformFilter) return false;
+      if (difficultyFilter !== 'All' && t.difficulty !== difficultyFilter) return false;
       if (!q) return true;
       return (
         t.title.toLowerCase().includes(q) ||
@@ -78,7 +80,7 @@ export function TutorialsHub({
         t.category.toLowerCase().includes(q)
       );
     });
-  }, [platformFilter, query]);
+  }, [platformFilter, difficultyFilter, query]);
 
   const activeTutorial: PlatformTutorial | null =
     PLATFORM_TUTORIALS.find((t) => t.id === activeId) ?? null;
@@ -316,46 +318,74 @@ export function TutorialsHub({
           marginBottom: '1.5rem',
         }}
       >
-        <div className="track-tabs" style={{ margin: 0 }}>
-          {PLATFORMS.map((p) => (
-            <button
-              key={p}
-              type="button"
-              className={`track-tab-btn ${platformFilter === p ? 'active' : ''}`}
-              onClick={() => setPlatformFilter(p)}
-            >
-              {p}
-            </button>
-          ))}
+        <div className="track-tabs" style={{ margin: 0, flexWrap: 'wrap' }}>
+          {PLATFORMS.map((p) => {
+            const cnt = p === 'All'
+              ? PLATFORM_TUTORIALS.length
+              : PLATFORM_TUTORIALS.filter((t) => t.platform === p).length;
+            return (
+              <button
+                key={p}
+                type="button"
+                className={`track-tab-btn ${platformFilter === p ? 'active' : ''}`}
+                onClick={() => setPlatformFilter(p)}
+              >
+                {p} ({cnt})
+              </button>
+            );
+          })}
         </div>
 
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            padding: '0.45rem 0.75rem',
-            borderRadius: 10,
-            border: '1px solid var(--border)',
-            background: 'var(--bg-elevated)',
-            minWidth: 250,
-          }}
-        >
-          <Search size={15} style={{ color: 'var(--text-muted)' }} />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Filter tutorials (e.g. JSON, Delta, Glue)..."
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'center' }}>
+          <select
+            value={difficultyFilter}
+            onChange={(e) =>
+              setDifficultyFilter(e.target.value as 'All' | 'Beginner' | 'Intermediate' | 'Advanced')
+            }
+            aria-label="Filter by difficulty"
             style={{
-              border: 'none',
-              outline: 'none',
-              background: 'transparent',
+              padding: '0.45rem 0.7rem',
+              borderRadius: 10,
+              border: '1px solid var(--border)',
+              background: 'var(--bg-elevated)',
               color: 'var(--text)',
-              width: '100%',
-              fontSize: '0.86rem',
+              fontSize: '0.84rem',
             }}
-          />
+          >
+            <option value="All">All Levels</option>
+            <option value="Beginner">Beginner</option>
+            <option value="Intermediate">Intermediate</option>
+            <option value="Advanced">Advanced</option>
+          </select>
+
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              padding: '0.45rem 0.75rem',
+              borderRadius: 10,
+              border: '1px solid var(--border)',
+              background: 'var(--bg-elevated)',
+              minWidth: 230,
+            }}
+          >
+            <Search size={15} style={{ color: 'var(--text-muted)' }} />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Filter tutorials (e.g. JSON, Delta, Glue)..."
+              style={{
+                border: 'none',
+                outline: 'none',
+                background: 'transparent',
+                color: 'var(--text)',
+                width: '100%',
+                fontSize: '0.86rem',
+              }}
+            />
+          </div>
         </div>
       </div>
 

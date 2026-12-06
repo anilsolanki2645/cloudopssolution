@@ -1,0 +1,592 @@
+import type { PlatformTutorial } from '../platformTutorials';
+
+export const AWS_TUTORIALS: PlatformTutorial[] = [
+  {
+    id: 'aws-glue-athena-lakehouse',
+    platform: 'AWS',
+    category: 'Data Engineering',
+    difficulty: 'Intermediate',
+    durationMinutes: 30,
+    title: 'Serverless S3 -> AWS Glue PySpark ETL -> Amazon Athena Lakehouse',
+    summary: 'Upload raw CSVs to S3, transform to partitioned Parquet in AWS Glue, and query in Athena.',
+    prerequisites: ['AWS Account with S3, Glue, and Athena IAM permissions'],
+    outcome: 'Partitioned Parquet data lake on S3 queryable in seconds via serverless SQL.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Upload Raw Bronze Data to Amazon S3',
+        explanation: 'Stage raw incoming files in a date-partitioned Bronze prefix.',
+        language: 'bash',
+        code: `aws s3 mb s3://acme-lakehouse-demo-2026
+aws s3 cp ./orders_2026_12_06.csv s3://acme-lakehouse-demo-2026/bronze/orders/dt=2026-12-06/orders.csv`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Transform Bronze CSV to Silver Partitioned Parquet (Glue PySpark)',
+        explanation: 'Clean nulls, cast types, and write Snappy Parquet partitioned by `dt`.',
+        language: 'python',
+        code: `from pyspark.sql import SparkSession
+from pyspark.sql import functions as F
+spark = SparkSession.builder.appName("glue-bronze-to-silver").getOrCreate()
+df = spark.read.option("header", True).csv("s3://acme-lakehouse-demo-2026/bronze/orders/")
+df.filter(F.col("order_id").isNotNull()).withColumn("amount", F.col("amount").cast("double")).write.mode("overwrite").partitionBy("dt").parquet("s3://acme-lakehouse-demo-2026/silver/orders/")`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Query Directly With Amazon Athena',
+        explanation: 'Register the External Table, load partitions, and run serverless SQL.',
+        language: 'sql',
+        code: `CREATE EXTERNAL TABLE IF NOT EXISTS retail_silver_orders (order_id STRING, amount DOUBLE)
+PARTITIONED BY (dt STRING) STORED AS PARQUET LOCATION 's3://acme-lakehouse-demo-2026/silver/orders/';
+MSCK REPAIR TABLE retail_silver_orders;
+SELECT dt, COUNT(*), ROUND(SUM(amount), 2) FROM retail_silver_orders WHERE dt = '2026-12-06' GROUP BY dt;`,
+      },
+    ],
+  },
+  {
+    id: 'aws-kinesis-firehose-s3',
+    platform: 'AWS',
+    category: 'Streaming & Ingestion',
+    difficulty: 'Beginner',
+    durationMinutes: 20,
+    title: 'Real-Time Streaming to S3 Parquet With Amazon Data Firehose',
+    summary: 'Stream live JSON events into S3 automatically converted to Parquet without managing Kafka or Spark clusters.',
+    prerequisites: ['AWS IAM role for Firehose + Glue Table schema'],
+    outcome: 'Zero-server streaming ingestion writing partitioned Parquet to S3.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Send Test Events to Firehose Stream via AWS CLI',
+        explanation: 'Push JSON event records directly into your Firehose delivery stream.',
+        language: 'bash',
+        code: `aws firehose put-record \\
+  --delivery-stream-name clickstream-to-s3 \\
+  --record '{"Data":"{\\"event_id\\":\\"e1\\",\\"user_id\\":\\"u9\\",\\"page\\":\\"/checkout\\"}\\n"}'`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Verify Partitioned Output in S3',
+        explanation: 'After buffer interval (60s), check S3 for Parquet files.',
+        language: 'bash',
+        code: `aws s3 ls s3://acme-lakehouse-demo-2026/bronze/clicks/ --recursive`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Query Streamed Parquet in Athena',
+        explanation: 'Query live arrivals in seconds.',
+        language: 'sql',
+        code: `SELECT page, COUNT(*) AS hits FROM bronze_clicks GROUP BY page ORDER BY hits DESC;`,
+      },
+    ],
+  },
+  {
+    id: 'aws-redshift-copy-parquet',
+    platform: 'AWS',
+    category: 'Warehousing',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Bulk Load S3 Parquet Into Amazon Redshift Serverless via COPY',
+    summary: 'Load millions of rows in parallel from S3 into Redshift using IAM Roles and columnar Parquet.',
+    prerequisites: ['Redshift Serverless workgroup + IAM role with S3 read'],
+    outcome: 'High-speed parallel warehouse loading.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create Redshift Table With SORTKEY & DISTSTYLE',
+        explanation: 'Optimize joins and time-range filters.',
+        language: 'sql',
+        code: `CREATE TABLE IF NOT EXISTS public.fct_orders (
+  order_id VARCHAR(64) NOT NULL,
+  customer_id VARCHAR(64),
+  amount DECIMAL(12,2),
+  order_dt DATE
+) DISTSTYLE AUTO SORTKEY (order_dt);`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Run Parallel COPY From S3 Parquet',
+        explanation: 'Redshift reads S3 slices in parallel across compute nodes.',
+        language: 'sql',
+        code: `COPY public.fct_orders
+FROM 's3://acme-lakehouse-demo-2026/silver/orders/'
+IAM_ROLE 'arn:aws:iam::123456789012:role/RedshiftS3Read'
+FORMAT AS PARQUET;`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Verify Row Count & Load Errors',
+        explanation: 'Inspect `STL_LOAD_ERRORS` if any rows failed.',
+        language: 'sql',
+        code: `SELECT COUNT(*) FROM public.fct_orders;
+SELECT * FROM SYS_LOAD_ERROR_DETAIL ORDER BY start_time DESC LIMIT 5;`,
+      },
+    ],
+  },
+  {
+    id: 'aws-lambda-s3-event-trigger',
+    platform: 'AWS',
+    category: 'Event-Driven ETL',
+    difficulty: 'Beginner',
+    durationMinutes: 20,
+    title: 'Event-Driven CSV Validation With AWS Lambda & S3 Triggers',
+    summary: 'Automatically validate incoming S3 uploads in Python the instant a file lands and route bad files to quarantine.',
+    prerequisites: ['Lambda execution role with S3 read/write'],
+    outcome: 'Serverless $0-idle ingestion gatekeeper.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Write Lambda Handler Reading S3 Event Payload',
+        explanation: 'Extract bucket and object key from the S3 trigger JSON.',
+        language: 'python',
+        code: `import boto3, urllib.parse
+s3 = boto3.client("s3")
+
+def lambda_handler(event, context):
+    for rec in event["Records"]:
+        bucket = rec["s3"]["bucket"]["name"]
+        key = urllib.parse.unquote_plus(rec["s3"]["object"]["key"])
+        obj = s3.get_object(Bucket=bucket, Key=key)
+        lines = obj["Body"].read().decode("utf-8").splitlines()
+        print(f"Validated {key}: {len(lines)} lines")
+    return {"status": "ok"}`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Deploy & Test With Sample Event',
+        explanation: 'Invoke Lambda locally or via AWS CLI.',
+        language: 'bash',
+        code: `aws lambda invoke --function-name s3-csv-validator --payload '{"Records":[]}' out.json && cat out.json`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Verify Execution Logs in CloudWatch',
+        explanation: 'Confirm log output in CloudWatch Logs.',
+        language: 'bash',
+        code: `aws logs tail /aws/lambda/s3-csv-validator --since 10m`,
+      },
+    ],
+  },
+  {
+    id: 'aws-step-functions-etl-orchestration',
+    platform: 'AWS',
+    category: 'Orchestration',
+    difficulty: 'Intermediate',
+    durationMinutes: 25,
+    title: 'Orchestrate Glue + Athena + SNS Alerts With AWS Step Functions',
+    summary: 'Build a serverless state machine with automatic retries, parallel branches, and failure notifications.',
+    prerequisites: ['Step Functions IAM role'],
+    outcome: 'Resilient serverless ETL orchestration without managing Airflow servers.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Define ASL State Machine With Glue `.sync` & Retry',
+        explanation: 'Use `startJobRun.sync` so Step Functions waits for Glue to finish.',
+        language: 'bash',
+        code: `{
+  "StartAt": "RunGlueETL",
+  "States": {
+    "RunGlueETL": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::glue:startJobRun.sync",
+      "Parameters": { "JobName": "bronze-to-silver-orders" },
+      "Retry": [{ "ErrorEquals": ["States.TaskFailed"], "IntervalSeconds": 30, "MaxAttempts": 2 }],
+      "End": true
+    }
+  }
+}`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Start State Machine Execution via CLI',
+        explanation: 'Trigger a pipeline run and capture its execution ARN.',
+        language: 'bash',
+        code: `aws stepfunctions start-execution --state-machine-arn arn:aws:states:us-east-1:123456789012:stateMachine:OrdersETL`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Inspect Execution Status',
+        explanation: 'Verify SUCCEEDED state.',
+        language: 'bash',
+        code: `aws stepfunctions list-executions --state-machine-arn arn:aws:states:us-east-1:123456789012:stateMachine:OrdersETL --max-results 5`,
+      },
+    ],
+  },
+  {
+    id: 'aws-emr-serverless-spark',
+    platform: 'AWS',
+    category: 'Big Data Processing',
+    difficulty: 'Intermediate',
+    durationMinutes: 25,
+    title: 'Run PySpark Jobs Without Clusters on Amazon EMR Serverless',
+    summary: 'Submit terabyte-scale PySpark scripts to EMR Serverless and pay only for exact seconds of worker vCPU/RAM.',
+    prerequisites: ['EMR Serverless application + S3 script bucket'],
+    outcome: 'Zero cluster provisioning overhead for Spark batch jobs.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create EMR Serverless Spark Application',
+        explanation: 'Provision a serverless Spark 3.5 runtime.',
+        language: 'bash',
+        code: `aws emr-serverless create-application --name de-spark-app --release-label emr-7.1.0 --type SPARK`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Upload PySpark Script & Submit Job Run',
+        explanation: 'Launch a serverless job reading/writing S3 Parquet.',
+        language: 'bash',
+        code: `aws s3 cp etl.py s3://acme-lakehouse-demo-2026/scripts/etl.py
+aws emr-serverless start-job-run --application-id 00f123abc \\
+  --execution-role-arn arn:aws:iam::123456789012:role/EMRServerlessRole \\
+  --job-driver '{"sparkSubmit":{"entryPoint":"s3://acme-lakehouse-demo-2026/scripts/etl.py"}}'`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Monitor Job State',
+        explanation: 'Check progress until SUCCESS.',
+        language: 'bash',
+        code: `aws emr-serverless list-job-runs --application-id 00f123abc`,
+      },
+    ],
+  },
+  {
+    id: 'aws-dms-postgres-to-s3-cdc',
+    platform: 'AWS',
+    category: 'CDC & Migration',
+    difficulty: 'Intermediate',
+    durationMinutes: 25,
+    title: 'Stream PostgreSQL Changes to S3 Parquet With AWS DMS (CDC)',
+    summary: 'Capture ongoing INSERT/UPDATE/DELETE rows from RDS PostgreSQL into S3 without impacting production traffic.',
+    prerequisites: ['RDS Postgres with `rds.logical_replication = 1`'],
+    outcome: 'Continuous database-to-Data-Lake replication.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Enable Logical Replication on RDS Parameter Group',
+        explanation: 'Allow Postgres WAL streaming for CDC.',
+        language: 'sql',
+        code: `SHOW wal_level; -- Must return 'logical' on RDS Postgres`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Configure S3 Target Endpoint With Parquet Format',
+        explanation: 'Set `dataFormat=parquet` and `cdcInsertsAndUpdates=true` on the DMS S3 endpoint.',
+        language: 'bash',
+        code: `aws dms create-endpoint --endpoint-identifier s3-cdc-target --endpoint-type target \\
+  --engine-name s3 --s3-settings '{"BucketName":"acme-lakehouse-demo-2026","BucketFolder":"cdc/orders","DataFormat":"parquet"}'`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Start Full-Load + CDC Replication Task',
+        explanation: 'Run initial snapshot followed by continuous CDC.',
+        language: 'bash',
+        code: `aws dms start-replication-task --replication-task-arn arn:aws:dms:us-east-1:123456789012:task:PG2S3 --start-replication-task-type start-replication`,
+      },
+    ],
+  },
+  {
+    id: 'aws-lake-formation-row-column-sec',
+    platform: 'AWS',
+    category: 'Security & Governance',
+    difficulty: 'Advanced',
+    durationMinutes: 25,
+    title: 'Column & Row-Level S3 Security With AWS Lake Formation',
+    summary: 'Restrict analysts to specific regions and hide PII columns in Athena without duplicating S3 files.',
+    prerequisites: ['Glue Data Catalog table registered in Lake Formation'],
+    outcome: 'Fine-grained SQL governance on top of raw S3 Parquet.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create a Data Cells Filter for Row/Column Access',
+        explanation: 'Allow `region = "US"` and exclude `ssn` column.',
+        language: 'bash',
+        code: `aws lakeformation create-data-cells-filter --table-data '{
+  "TableCatalogId":"123456789012","DatabaseName":"retail_db","TableName":"customers",
+  "Name":"us_only_no_pii","RowFilter":{"FilterExpression":"region = '\''US'\''"},
+  "ColumnNames":["customer_id","name","region"]
+}'`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Grant Filter Permission to Analyst Role',
+        explanation: 'Bind the Data Cells Filter to the IAM role.',
+        language: 'bash',
+        code: `aws lakeformation grant-permissions --principal '{"DataLakePrincipalIdentifier":"arn:aws:iam::123456789012:role/AnalystRole"}' \\
+  --resource '{"DataCellsFilter":{"TableCatalogId":"123456789012","DatabaseName":"retail_db","TableName":"customers","Name":"us_only_no_pii"}}' \\
+  --permissions SELECT`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Verify Filtered Results in Athena',
+        explanation: 'Analysts automatically see only US rows and approved columns.',
+        language: 'sql',
+        code: `SELECT customer_id, name, region FROM retail_db.customers LIMIT 10;`,
+      },
+    ],
+  },
+  {
+    id: 'aws-dynamodb-streams-etl',
+    platform: 'AWS',
+    category: 'Streaming & NoSQL',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Sync DynamoDB Updates to S3 Analytics via DynamoDB Streams',
+    summary: 'Capture every NoSQL item change from DynamoDB Streams + Lambda into your analytical Data Lake.',
+    prerequisites: ['DynamoDB table with Streams enabled'],
+    outcome: 'Near-real-time NoSQL-to-Lakehouse sync.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Enable DynamoDB Streams (NEW_AND_OLD_IMAGES)',
+        explanation: 'Capture both before and after item states.',
+        language: 'bash',
+        code: `aws dynamodb update-table --table-name OrdersNoSQL --stream-specification StreamEnabled=true,StreamViewType=NEW_AND_OLD_IMAGES`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Process Stream Batch in Lambda & Write JSON to S3',
+        explanation: 'Batch stream records into S3 for Athena/Glue.',
+        language: 'python',
+        code: `import json, boto3, time
+s3 = boto3.client("s3")
+def lambda_handler(event, context):
+    rows = [json.dumps(r["dynamodb"].get("NewImage", {})) for r in event["Records"]]
+    s3.put_object(Bucket="acme-lakehouse-demo-2026", Key=f"bronze/ddb/{int(time.time())}.json", Body="\\n".join(rows))`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Verify Event Source Mapping',
+        explanation: 'Confirm Lambda is polling the stream cleanly.',
+        language: 'bash',
+        code: `aws lambda list-event-source-mappings --function-name ddb-to-s3-sync`,
+      },
+    ],
+  },
+  {
+    id: 'aws-msk-kafka-python-producer',
+    platform: 'AWS',
+    category: 'Streaming & Ingestion',
+    difficulty: 'Intermediate',
+    durationMinutes: 25,
+    title: 'Produce & Consume Events on Amazon MSK (Managed Kafka)',
+    summary: 'Connect Python producers and consumers to an Amazon MSK cluster inside your VPC.',
+    prerequisites: ['MSK cluster + VPC security group allowing port 9092/9098'],
+    outcome: 'Production Kafka event streaming on AWS.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create Kafka Topic With Partitions',
+        explanation: 'Set partitions >= number of parallel consumers.',
+        language: 'bash',
+        code: `kafka-topics.sh --bootstrap-server $MSK_BROKERS --create --topic orders-events --partitions 6 --replication-factor 2`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Produce Keyed JSON Events in Python',
+        explanation: 'Key by `order_id` so related events stay ordered in the same partition.',
+        language: 'python',
+        code: `from kafka import KafkaProducer
+import json
+p = KafkaProducer(bootstrap_servers=["b-1.msk:9092"], value_serializer=lambda v: json.dumps(v).encode())
+p.send("orders-events", key=b"ord-101", value={"order_id": "ord-101", "status": "PAID"})
+p.flush()`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Consume With Consumer Group',
+        explanation: 'Verify consumer group lag and offset commits.',
+        language: 'bash',
+        code: `kafka-consumer-groups.sh --bootstrap-server $MSK_BROKERS --describe --group orders-etl-group`,
+      },
+    ],
+  },
+  {
+    id: 'aws-mwaa-airflow-dag',
+    platform: 'AWS',
+    category: 'Orchestration',
+    difficulty: 'Intermediate',
+    durationMinutes: 25,
+    title: 'Deploy & Schedule Python DAGs on Amazon MWAA (Managed Airflow)',
+    summary: 'Upload Airflow DAGs to S3 and orchestrate Glue jobs + Athena checks with TaskFlow API.',
+    prerequisites: ['MWAA Environment + S3 DAGs bucket'],
+    outcome: 'Managed Apache Airflow orchestration on AWS.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Write Idempotent Airflow DAG (`daily_lakehouse.py`)',
+        explanation: 'Use AWS Glue & Athena operators cleanly.',
+        language: 'python',
+        code: `from airflow import DAG
+from airflow.providers.amazon.aws.operators.glue import GlueJobOperator
+from datetime import datetime
+
+with DAG("daily_lakehouse", start_date=datetime(2026, 1, 1), schedule="@daily", catchup=False) as dag:
+    run_glue = GlueJobOperator(task_id="bronze_to_silver", job_name="bronze-to-silver-orders")`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Sync DAGs Folder to MWAA S3 Bucket',
+        explanation: 'MWAA automatically picks up new DAGs from S3 within 60 seconds.',
+        language: 'bash',
+        code: `aws s3 cp daily_lakehouse.py s3://acme-mwaa-dags-bucket/dags/daily_lakehouse.py`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Verify DAG Execution in Airflow UI / CLI',
+        explanation: 'Trigger a manual test run.',
+        language: 'bash',
+        code: `aws mwaa create-cli-token --name acme-mwaa-prod`,
+      },
+    ],
+  },
+  {
+    id: 'aws-s3-finops-lifecycle-tiers',
+    platform: 'AWS',
+    category: 'Performance & FinOps',
+    difficulty: 'Beginner',
+    durationMinutes: 15,
+    title: 'Cut S3 Storage Bills by 70% With Lifecycle Rules & Intelligent-Tiering',
+    summary: 'Automatically transition cold Bronze logs to Glacier Instant Retrieval and expire incomplete multipart uploads.',
+    prerequisites: ['S3 Bucket'],
+    outcome: 'Automated S3 storage cost optimization.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create Lifecycle Policy JSON',
+        explanation: 'Move objects > 90 days to Glacier Instant Retrieval and clean up failed uploads after 7 days.',
+        language: 'bash',
+        code: `cat > lifecycle.json << 'EOF'
+{"Rules":[{"ID":"BronzeArchival","Status":"Enabled","Filter":{"Prefix":"bronze/"},
+  "Transitions":[{"Days":90,"StorageClass":"GLACIER_IR"}],
+  "AbortIncompleteMultipartUpload":{"DaysAfterInitiation":7}}]}
+EOF`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Apply Policy to S3 Bucket',
+        explanation: 'Attach the lifecycle configuration via AWS CLI.',
+        language: 'bash',
+        code: `aws s3api put-bucket-lifecycle-configuration --bucket acme-lakehouse-demo-2026 --lifecycle-configuration file://lifecycle.json`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Verify Active Lifecycle Rules',
+        explanation: 'Confirm rules are active.',
+        language: 'bash',
+        code: `aws s3api get-bucket-lifecycle-configuration --bucket acme-lakehouse-demo-2026`,
+      },
+    ],
+  },
+  {
+    id: 'aws-secrets-manager-boto3',
+    platform: 'AWS',
+    category: 'Security & Governance',
+    difficulty: 'Beginner',
+    durationMinutes: 15,
+    title: 'Fetch Database Credentials Securely With AWS Secrets Manager & boto3',
+    summary: 'Eliminate hardcoded passwords in Python ETL scripts using Secrets Manager and automatic rotation.',
+    prerequisites: ['Secret stored in AWS Secrets Manager'],
+    outcome: 'Zero plaintext passwords in Git or environment files.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create a Secret via AWS CLI',
+        explanation: 'Store JSON credentials encrypted with KMS.',
+        language: 'bash',
+        code: `aws secretsmanager create-secret --name prod/dw/creds --secret-string '{"user":"etl_svc","password":"StrongPassword!"}'`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Fetch Secret at Runtime in Python (`boto3`)',
+        explanation: 'Parse the JSON secret cleanly inside your ETL script.',
+        language: 'python',
+        code: `import boto3, json
+sm = boto3.client("secretsmanager", region_name="us-east-1")
+creds = json.loads(sm.get_secret_value(SecretId="prod/dw/creds")["SecretString"])
+print("Connected as:", creds["user"])`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Verify Least-Privilege IAM Permission',
+        explanation: 'Grant only `secretsmanager:GetSecretValue` on that specific ARN.',
+        language: 'bash',
+        code: `aws secretsmanager describe-secret --secret-id prod/dw/creds`,
+      },
+    ],
+  },
+  {
+    id: 'aws-glue-databrew-profiling',
+    platform: 'AWS',
+    category: 'Data Quality',
+    difficulty: 'Beginner',
+    durationMinutes: 15,
+    title: 'Automated Data Profiling & Quality Rules With AWS Glue Data Quality',
+    summary: 'Run declarative DQDL rules (`IsComplete`, `IsUnique`, `ColumnValues > 0`) on S3 tables before loading Gold.',
+    prerequisites: ['Glue Catalog table'],
+    outcome: 'Built-in data quality gates in AWS Glue.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Write DQDL Ruleset',
+        explanation: 'Define completeness and numeric range assertions.',
+        language: 'bash',
+        code: `Rules = [
+  IsComplete "order_id",
+  IsUnique "order_id",
+  ColumnValues "amount" > 0
+]`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Create Glue Data Quality Ruleset via CLI',
+        explanation: 'Register the ruleset against your Glue table.',
+        language: 'bash',
+        code: `aws glue create-data-quality-ruleset --name orders_silver_dq --ruleset 'Rules=[IsComplete "order_id",IsUnique "order_id"]' --target-table '{"DatabaseName":"retail_db","TableName":"orders"}'`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Evaluate & Inspect Results',
+        explanation: 'Trigger evaluation and verify pass score.',
+        language: 'bash',
+        code: `aws glue start-data-quality-ruleset-evaluation-run --data-source '{"GlueTable":{"DatabaseName":"retail_db","TableName":"orders"}}' --role arn:aws:iam::123456789012:role/GlueRole --ruleset-names orders_silver_dq`,
+      },
+    ],
+  },
+  {
+    id: 'aws-ecr-ecs-fargate-pipeline',
+    platform: 'AWS',
+    category: 'CloudOps & Containers',
+    difficulty: 'Intermediate',
+    durationMinutes: 25,
+    title: 'Containerize & Run Serverless Python ETL on AWS ECR + ECS Fargate',
+    summary: 'Package heavy Python/Polars ETL dependencies into Docker, push to ECR, and run serverless on ECS Fargate.',
+    prerequisites: ['Docker + AWS CLI'],
+    outcome: 'Serverless containerized batch/API workloads without EC2 patching.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Authenticate Docker & Push Image to Amazon ECR',
+        explanation: 'Log in via `aws ecr get-login-password` and push tagged image.',
+        language: 'bash',
+        code: `aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin 123456789012.dkr.ecr.us-east-1.amazonaws.com
+docker build -t etl-worker:v1 .
+docker tag etl-worker:v1 123456789012.dkr.ecr.us-east-1.amazonaws.com/etl-worker:v1
+docker push 123456789012.dkr.ecr.us-east-1.amazonaws.com/etl-worker:v1`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Run One-Off Fargate Task',
+        explanation: 'Execute container in private subnets without provisioning EC2 instances.',
+        language: 'bash',
+        code: `aws ecs run-task --cluster prod-etl --launch-type FARGATE --task-definition etl-worker:1 \\
+  --network-configuration "awsvpcConfiguration={subnets=[subnet-abc],securityGroups=[sg-xyz],assignPublicIp=DISABLED}"`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Check Task Logs in CloudWatch',
+        explanation: 'Inspect stdout/stderr from your containerized ETL job.',
+        language: 'bash',
+        code: `aws logs tail /ecs/etl-worker --since 15m`,
+      },
+    ],
+  },
+];

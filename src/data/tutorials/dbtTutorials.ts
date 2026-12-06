@@ -1,0 +1,590 @@
+import type { PlatformTutorial } from '../platformTutorials';
+
+export const DBT_TUTORIALS: PlatformTutorial[] = [
+  {
+    id: 'dbt-incremental-testing-project',
+    platform: 'dbt',
+    category: 'Analytics Engineering',
+    difficulty: 'Beginner',
+    durationMinutes: 25,
+    title: 'Build & Test an Incremental dbt Fact Model From Scratch',
+    summary: 'Set up `sources.yml`, a staging view, an incremental `fct_orders` model, automated tests, and lineage docs.',
+    prerequisites: ['dbt-core or dbt Cloud'],
+    outcome: 'Version-controlled, tested, self-documenting SQL transformations.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Initialize dbt Project & Test Connection',
+        explanation: 'Scaffold the dbt project and verify warehouse credentials.',
+        language: 'bash',
+        code: `dbt init retail_analytics && cd retail_analytics && dbt debug`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Create Staging View (`models/staging/stg_orders.sql`)',
+        explanation: 'Standardize column names and cast types.',
+        language: 'sql',
+        code: `{{ config(materialized='view') }}
+SELECT id AS order_id, customer_id, CAST(amount_cents / 100.0 AS NUMERIC(10,2)) AS amount_usd, updated_at
+FROM {{ source('raw_retail', 'orders') }} WHERE id IS NOT NULL`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Create Incremental Mart & Run `dbt build`',
+        explanation: 'Process only new rows on incremental runs.',
+        language: 'sql',
+        code: `{{ config(materialized='incremental', unique_key='order_id') }}
+SELECT order_id, customer_id, amount_usd, updated_at FROM {{ ref('stg_orders') }}
+{% if is_incremental() %} WHERE updated_at > (SELECT MAX(updated_at) FROM {{ this }}) {% endif %}`,
+        tip: 'Run `dbt build` to execute models + tests together!',
+      },
+    ],
+  },
+  {
+    id: 'dbt-sources-freshness-checks',
+    platform: 'dbt',
+    category: 'Data Quality',
+    difficulty: 'Beginner',
+    durationMinutes: 15,
+    title: 'Detect Stale Upstream Data With `dbt source freshness`',
+    summary: 'Alert immediately if Fivetran, Airbyte, or S3 ingestion stops delivering fresh rows on time.',
+    prerequisites: ['dbt `sources.yml` configured'],
+    outcome: 'Automated SLA freshness monitoring.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Add `freshness` Block in `sources.yml`',
+        explanation: 'Warn after 12 hours, error after 24 hours.',
+        language: 'bash',
+        code: `sources:
+  - name: raw_retail
+    loaded_at_field: ingested_at
+    freshness:
+      warn_after: { count: 12, period: hour }
+      error_after: { count: 24, period: hour }
+    tables:
+      - name: orders`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Run Freshness Check via CLI',
+        explanation: 'Queries `MAX(ingested_at)` automatically.',
+        language: 'bash',
+        code: `dbt source freshness`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Select Only Fresh Models Downstream',
+        explanation: 'Skip building marts if source failed freshness.',
+        language: 'bash',
+        code: `dbt build --select source_status:fresher+`,
+      },
+    ],
+  },
+  {
+    id: 'dbt-snapshots-scd-type2',
+    platform: 'dbt',
+    category: 'Data Modeling',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Track Historical Attribute Changes With dbt Snapshots (SCD Type 2)',
+    summary: 'Capture full `dbt_valid_from` and `dbt_valid_to` history whenever customer tiers or product prices change.',
+    prerequisites: ['Source table with `id` and `updated_at`'],
+    outcome: 'Accurate point-in-time historical reporting.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create Snapshot File (`snapshots/snap_customers.sql`)',
+        explanation: 'Use `timestamp` strategy on `updated_at`.',
+        language: 'sql',
+        code: `{% snapshot snap_customers %}
+{{ config(target_schema='snapshots', unique_key='customer_id', strategy='timestamp', updated_at='updated_at') }}
+SELECT customer_id, email, loyalty_tier, updated_at FROM {{ source('raw_retail', 'customers') }}
+{% endsnapshot %}`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Execute Snapshot Run',
+        explanation: 'dbt automatically closes old rows and inserts new versions.',
+        language: 'bash',
+        code: `dbt snapshot`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Query Current Active Records (`dbt_valid_to IS NULL`)',
+        explanation: 'Filter for active rows or join by historical date.',
+        language: 'sql',
+        code: `SELECT customer_id, loyalty_tier, dbt_valid_from, dbt_valid_to FROM snapshots.snap_customers WHERE dbt_valid_to IS NULL;`,
+      },
+    ],
+  },
+  {
+    id: 'dbt-custom-generic-tests',
+    platform: 'dbt',
+    category: 'Data Quality',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Write Reusable Custom Generic Tests & Singular Tests in dbt',
+    summary: 'Build custom tests like `test_positive_amount` reusable across 50+ models in `schema.yml`.',
+    prerequisites: ['dbt project'],
+    outcome: 'DRY, reusable data quality testing across your warehouse.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create Generic Test (`tests/generic/is_positive.sql`)',
+        explanation: 'A dbt test passes when the SELECT returns **0 failing rows**.',
+        language: 'sql',
+        code: `{% test is_positive(model, column_name) %}
+SELECT * FROM {{ model }} WHERE {{ column_name }} <= 0
+{% endtest %}`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Attach Test in `schema.yml`',
+        explanation: 'Apply `is_positive` to any numeric column.',
+        language: 'bash',
+        code: `models:
+  - name: fct_orders
+    columns:
+      - name: amount_usd
+        tests:
+          - not_null
+          - is_positive`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Run Tests Only',
+        explanation: 'Execute tests and inspect failures if any.',
+        language: 'bash',
+        code: `dbt test --select fct_orders`,
+      },
+    ],
+  },
+  {
+    id: 'dbt-jinja-macros-dry-sql',
+    platform: 'dbt',
+    category: 'Analytics Engineering',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Eliminate Copy-Pasted SQL With dbt Jinja Loops & Macros',
+    summary: 'Write reusable Jinja macros (`cents_to_dollars`) and dynamic `PIVOT` loops cleanly inside dbt SQL.',
+    prerequisites: ['dbt project'],
+    outcome: 'Clean, maintainable SQL templates.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create Macro (`macros/cents_to_dollars.sql`)',
+        explanation: 'Standardize currency rounding in one place.',
+        language: 'sql',
+        code: `{% macro cents_to_dollars(column_name, scale=2) %}
+  ROUND(CAST({{ column_name }} AS NUMERIC) / 100.0, {{ scale }})
+{% endmacro %}`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Use Jinja Loop for Dynamic Payment Method Columns',
+        explanation: 'Generate `SUM(CASE WHEN ...)` columns without repetition.',
+        language: 'sql',
+        code: `{% set methods = ['card', 'upi', 'wallet'] %}
+SELECT order_id,
+{% for m in methods %}
+  SUM(CASE WHEN pay_method = '{{ m }}' THEN {{ cents_to_dollars('amount_cents') }} ELSE 0 END) AS {{ m }}_usd{% if not loop.last %},{% endif %}
+{% endfor %}
+FROM {{ ref('stg_payments') }} GROUP BY 1`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Compile & Preview Generated SQL',
+        explanation: 'Inspect exact SQL rendered by Jinja.',
+        language: 'bash',
+        code: `dbt compile && cat target/compiled/*/models/marts/fct_payments.sql`,
+      },
+    ],
+  },
+  {
+    id: 'dbt-packages-dbt-utils',
+    platform: 'dbt',
+    category: 'Analytics Engineering',
+    difficulty: 'Beginner',
+    durationMinutes: 15,
+    title: 'Supercharge Models With `dbt_utils` & `dbt_expectations` Packages',
+    summary: 'Generate surrogate keys (`generate_surrogate_key`), date spines, and Great-Expectations-style tests out of the box.',
+    prerequisites: ['dbt project'],
+    outcome: 'Battle-tested community macros in 2 minutes.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Add Packages to `packages.yml`',
+        explanation: 'Declare `dbt-labs/dbt_utils`.',
+        language: 'bash',
+        code: `packages:
+  - package: dbt-labs/dbt_utils
+    version: 1.3.0`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Install Packages With `dbt deps`',
+        explanation: 'Download community macros into `dbt_packages/`.',
+        language: 'bash',
+        code: `dbt deps`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Use `generate_surrogate_key` in a Model',
+        explanation: 'Create deterministic composite hash keys.',
+        language: 'sql',
+        code: `SELECT {{ dbt_utils.generate_surrogate_key(['order_id', 'sku']) }} AS order_item_sk, *
+FROM {{ ref('stg_order_items') }}`,
+      },
+    ],
+  },
+  {
+    id: 'dbt-slim-ci-state-modified',
+    platform: 'dbt',
+    category: 'DevOps & CI/CD',
+    difficulty: 'Advanced',
+    durationMinutes: 25,
+    title: 'Slash CI Time by 80% With dbt Slim CI (`state:modified+`)',
+    summary: 'Run and test ONLY models changed in a Pull Request plus their downstream dependents.',
+    prerequisites: ['GitHub Actions + `manifest.json` from main branch'],
+    outcome: 'Fast, low-cost PR validation in CI/CD.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Save Production `manifest.json` Artifact',
+        explanation: 'Upload `target/manifest.json` after every `main` merge.',
+        language: 'bash',
+        code: `dbt compile --target prod && cp target/manifest.json ./prod_artifacts/`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Run Only Modified Models & Children on PRs',
+        explanation: 'Use `state:modified+` against the prod manifest.',
+        language: 'bash',
+        code: `dbt build --select state:modified+ --defer --state ./prod_artifacts/`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Clean Up Ephemeral PR Schema After Merge',
+        explanation: 'Keep your warehouse tidy after PR closes.',
+        language: 'sql',
+        code: `DROP SCHEMA IF EXISTS pr_142_ci CASCADE;`,
+      },
+    ],
+  },
+  {
+    id: 'dbt-unit-testing-mock-inputs',
+    platform: 'dbt',
+    category: 'Data Quality',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Test Complex SQL Logic Offline With dbt Unit Tests (v1.8+)',
+    summary: 'Mock input rows in YAML and assert exact expected output rows before touching real production data.',
+    prerequisites: ['dbt-core >= 1.8'],
+    outcome: 'Software-grade unit testing for SQL edge cases.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Define Unit Test in `models/marts/unit_tests.yml`',
+        explanation: 'Provide mock input rows and expected output rows.',
+        language: 'bash',
+        code: `unit_tests:
+  - name: test_discount_rounding
+    model: fct_orders
+    given:
+      - input: ref('stg_orders')
+        rows:
+          - { order_id: 'o1', amount_usd: 100.00, discount_pct: 15 }
+    expect:
+      rows:
+        - { order_id: 'o1', net_usd: 85.00 }`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Run Unit Tests',
+        explanation: 'Execute unit tests via `dbt test --select test_type:unit`.',
+        language: 'bash',
+        code: `dbt test --select test_type:unit`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Include Unit Tests in `dbt build`',
+        explanation: '`dbt build` runs unit tests BEFORE materializing tables!',
+        language: 'bash',
+        code: `dbt build --select fct_orders`,
+      },
+    ],
+  },
+  {
+    id: 'dbt-model-contracts-versions',
+    platform: 'dbt',
+    category: 'Data Quality',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Enforce Column Types With dbt Model Contracts & Versions',
+    summary: 'Guarantee Gold table schemas never silently break downstream BI dashboards or ML pipelines.',
+    prerequisites: ['dbt-core >= 1.5'],
+    outcome: 'Strict schema enforcement at build time.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Enable `contract: { enforced: true }` in YAML',
+        explanation: 'Declare exact column names and data types.',
+        language: 'bash',
+        code: `models:
+  - name: fct_orders
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: order_id
+        data_type: string
+        constraints: [{ type: not_null }]
+      - name: amount_usd
+        data_type: numeric`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Run `dbt build` to Verify Schema Match',
+        explanation: 'If SQL returns a different type or missing column, dbt fails fast!',
+        language: 'bash',
+        code: `dbt build --select fct_orders`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Deprecate Safely With Model Versions (`v1` / `v2`)',
+        explanation: 'Run `fct_orders_v1.sql` and `fct_orders_v2.sql` in parallel during migrations.',
+        language: 'bash',
+        code: `dbt run --select fct_orders --version 2`,
+      },
+    ],
+  },
+  {
+    id: 'dbt-python-models-snowpark-databricks',
+    platform: 'dbt',
+    category: 'Python & Snowpark',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Write dbt Python Models (`.py`) for ML Scoring & Complex Parsing',
+    summary: 'Mix SQL models and Python DataFrame models seamlessly inside the same dbt lineage graph (`dbt.ref()`).',
+    prerequisites: ['Snowflake Snowpark, Databricks, or BigQuery Dataproc'],
+    outcome: 'Unified SQL + Python DAG in one dbt project.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create Python Model (`models/marts/customer_segments.py`)',
+        explanation: 'Define `def model(dbt, session):` returning a DataFrame.',
+        language: 'python',
+        code: `def model(dbt, session):
+    dbt.config(materialized="table")
+    orders = dbt.ref("fct_orders").to_pandas()
+    orders["tier"] = orders["amount_usd"].apply(lambda x: "VIP" if x >= 500 else "STD")
+    return orders`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Run Python Model & Downstream SQL',
+        explanation: 'dbt executes `.py` in Snowpark/Spark and passes output to downstream SQL.',
+        language: 'bash',
+        code: `dbt run --select customer_segments+`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Test Python Model Output With `schema.yml`',
+        explanation: 'Same `unique` and `not_null` tests apply to Python models!',
+        language: 'bash',
+        code: `dbt test --select customer_segments`,
+      },
+    ],
+  },
+  {
+    id: 'dbt-seeds-lookup-tables',
+    platform: 'dbt',
+    category: 'Analytics Engineering',
+    difficulty: 'Beginner',
+    durationMinutes: 10,
+    title: 'Version-Control Small Mapping CSVs With `dbt seed`',
+    summary: 'Load country codes, tax rates, or store mappings from Git CSVs cleanly into your warehouse.',
+    prerequisites: ['dbt project'],
+    outcome: 'Git-tracked static reference tables.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Place CSV in `seeds/country_codes.csv`',
+        explanation: 'Keep seed files small (< 1 MB) for static lookup data.',
+        language: 'bash',
+        code: `code,country_name,region
+US,United States,NA
+IN,India,APAC
+UK,United Kingdom,EMEA`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Load Seed Into Warehouse',
+        explanation: 'Run `dbt seed` to create/refresh the table.',
+        language: 'bash',
+        code: `dbt seed`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Join Seed Using `ref("country_codes")`',
+        explanation: 'Reference it in SQL models like any other model.',
+        language: 'sql',
+        code: `SELECT o.*, c.region FROM {{ ref('stg_orders') }} o LEFT JOIN {{ ref('country_codes') }} c ON o.country = c.code`,
+      },
+    ],
+  },
+  {
+    id: 'dbt-exposures-bi-lineage',
+    platform: 'dbt',
+    category: 'BI & Governance',
+    difficulty: 'Beginner',
+    durationMinutes: 15,
+    title: 'Connect Dashboards to Lineage With dbt Exposures',
+    summary: 'Document downstream Looker/Tableau/QuickSight dashboards in YAML so engineers know who breaks if a model changes.',
+    prerequisites: ['dbt project'],
+    outcome: 'End-to-end lineage from raw source to executive dashboard.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Declare Exposure in `models/marts/exposures.yml`',
+        explanation: 'Link the dashboard owner, URL, and `depends_on` models.',
+        language: 'bash',
+        code: `exposures:
+  - name: executive_revenue_dashboard
+    type: dashboard
+    owner: { name: Finance Analytics, email: analytics@acme.com }
+    depends_on:
+      - ref('fct_orders')`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Run All Upstream Models Feeding a Dashboard',
+        explanation: 'Use `+exposure:executive_revenue_dashboard` selector!',
+        language: 'bash',
+        code: `dbt build --select +exposure:executive_revenue_dashboard`,
+      },
+      {
+        stepNumber: 3,
+        title: 'View Dashboard Node in `dbt docs`',
+        explanation: 'Regenerate docs to see the orange Exposure node.',
+        language: 'bash',
+        code: `dbt docs generate && dbt docs serve`,
+      },
+    ],
+  },
+  {
+    id: 'dbt-on-run-end-grants-hooks',
+    platform: 'dbt',
+    category: 'Security & Governance',
+    difficulty: 'Intermediate',
+    durationMinutes: 15,
+    title: 'Automate Warehouse Permissions With `post-hook` & `on-run-end`',
+    summary: 'Automatically grant `SELECT` to BI roles whenever dbt recreates a table.',
+    prerequisites: ['dbt project'],
+    outcome: 'Zero broken BI dashboard permissions after model rebuilds.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Configure `grants` in `dbt_project.yml`',
+        explanation: 'Apply `select` grants automatically across marts.',
+        language: 'bash',
+        code: `models:
+  retail_analytics:
+    marts:
+      +grants:
+        select: ['ANALYST_ROLE', 'BI_READER']`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Add `on-run-end` Audit Log Hook',
+        explanation: 'Run cleanup or audit SQL after every `dbt run`.',
+        language: 'bash',
+        code: `on-run-end:
+  - "INSERT INTO metadata.dbt_runs (run_id, finished_at) VALUES ('{{ invocation_id }}', CURRENT_TIMESTAMP);"`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Execute & Verify Grants',
+        explanation: 'Run marts and check warehouse privileges.',
+        language: 'bash',
+        code: `dbt run --select marts`,
+      },
+    ],
+  },
+  {
+    id: 'dbt-duckdb-local-analytics',
+    platform: 'dbt',
+    category: 'Local Development',
+    difficulty: 'Beginner',
+    durationMinutes: 15,
+    title: 'Develop & Test dbt Pipelines Free on Your Laptop With DuckDB',
+    summary: 'Query local Parquet/S3 files at blazing speed using `dbt-duckdb` without paying cloud warehouse credits.',
+    prerequisites: ['`pip install dbt-duckdb`'],
+    outcome: 'Zero-cost local dbt development loop.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Configure `profiles.yml` for DuckDB',
+        explanation: 'Point to a local `.duckdb` file.',
+        language: 'bash',
+        code: `retail_local:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: './local_lakehouse.duckdb'`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Query Local Parquet Directly Inside a dbt Model',
+        explanation: 'DuckDB reads Parquet files directly via SQL.',
+        language: 'sql',
+        code: `SELECT * FROM read_parquet('./data/orders_*.parquet') WHERE amount > 0`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Run Full Build Locally in <2 Seconds',
+        explanation: 'Execute models and tests offline.',
+        language: 'bash',
+        code: `dbt build`,
+      },
+    ],
+  },
+  {
+    id: 'dbt-sqlfluff-linting-ci',
+    platform: 'dbt',
+    category: 'DevOps & CI/CD',
+    difficulty: 'Beginner',
+    durationMinutes: 15,
+    title: 'Enforce Clean SQL Style in dbt Pull Requests With SQLFluff',
+    summary: 'Auto-format SQL keywords, indentation, and trailing commas across your entire dbt repo.',
+    prerequisites: ['`pip install sqlfluff sqlfluff-templater-dbt`'],
+    outcome: 'Consistent, readable SQL across your entire team.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Configure `.sqlfluff` for dbt Templater',
+        explanation: 'Set dialect (snowflake/bigquery/postgres) and dbt templater.',
+        language: 'bash',
+        code: `[sqlfluff]
+dialect = snowflake
+templater = dbt`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Lint All dbt Models',
+        explanation: 'Catch anti-patterns and style issues before code review.',
+        language: 'bash',
+        code: `sqlfluff lint models/`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Auto-Fix Formatting Issues',
+        explanation: 'Automatically format SQL cleanly.',
+        language: 'bash',
+        code: `sqlfluff fix models/`,
+      },
+    ],
+  },
+];

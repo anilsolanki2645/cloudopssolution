@@ -1,0 +1,616 @@
+import type { PlatformTutorial } from '../platformTutorials';
+
+export const SNOWFLAKE_TUTORIALS: PlatformTutorial[] = [
+  {
+    id: 'snowflake-s3-json-pipeline',
+    platform: 'Snowflake',
+    category: 'Data Engineering',
+    difficulty: 'Intermediate',
+    durationMinutes: 25,
+    title: 'Load & Flatten S3 Parquet/JSON Data in Snowflake',
+    summary:
+      'Create a Warehouse, External S3 Stage, bulk load with COPY INTO, flatten nested JSON with LATERAL FLATTEN, and automate refreshes with Dynamic Tables.',
+    prerequisites: ['Snowflake trial or Snowsight account', 'AWS S3 bucket with sample JSON/Parquet files'],
+    outcome: 'A production-ready Bronze -> Silver Snowflake pipeline with zero manual CSV imports.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create Database, Schema & Virtual Warehouse',
+        explanation: 'Separate compute from storage and enable auto-suspend after 60 seconds.',
+        language: 'sql',
+        code: `CREATE OR REPLACE WAREHOUSE de_wh
+  WAREHOUSE_SIZE = 'XSMALL' AUTO_SUSPEND = 60 AUTO_RESUME = TRUE;
+CREATE OR REPLACE DATABASE retail_db;
+CREATE OR REPLACE SCHEMA retail_db.bronze;
+CREATE OR REPLACE SCHEMA retail_db.silver;`,
+        tip: 'AUTO_SUSPEND = 60 pauses billing when no queries run.',
+      },
+      {
+        stepNumber: 2,
+        title: 'Create File Format & External S3 Stage',
+        explanation: 'Point an External Stage at your S3 prefix using a Storage Integration.',
+        language: 'sql',
+        code: `CREATE OR REPLACE FILE FORMAT retail_db.bronze.json_fmt TYPE = 'JSON' STRIP_OUTER_ARRAY = TRUE;
+CREATE OR REPLACE STAGE retail_db.bronze.s3_orders_stage
+  URL = 's3://acme-data-lake/bronze/orders/'
+  STORAGE_INTEGRATION = aws_s3_int
+  FILE_FORMAT = retail_db.bronze.json_fmt;`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Bulk Load & Flatten Into a Dynamic Table',
+        explanation: 'Load raw JSON into VARIANT and flatten arrays declaratively.',
+        language: 'sql',
+        code: `COPY INTO retail_db.bronze.raw_orders (payload) FROM @retail_db.bronze.s3_orders_stage;
+
+CREATE OR REPLACE DYNAMIC TABLE retail_db.silver.order_items
+  TARGET_LAG = '5 minutes' WAREHOUSE = de_wh AS
+SELECT payload:order_id::STRING AS order_id, item.value:sku::STRING AS sku, item.value:qty::INT AS qty
+FROM retail_db.bronze.raw_orders, LATERAL FLATTEN(input => payload:items) item;`,
+      },
+    ],
+  },
+  {
+    id: 'snowflake-snowpipe-auto-ingest',
+    platform: 'Snowflake',
+    category: 'Streaming & Ingestion',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Continuous Ingestion With Snowpipe & S3 Event Notifications',
+    summary: 'Automatically load new S3 files within seconds of landing using Snowpipe AUTO_INGEST = TRUE.',
+    prerequisites: ['Snowflake Storage Integration', 'S3 bucket SQS notification permission'],
+    outcome: 'Serverless micro-batch ingestion without cron jobs or Airflow polling.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create Target Bronze Table & Stage',
+        explanation: 'Define the raw table and point a stage at the landing S3 folder.',
+        language: 'sql',
+        code: `CREATE OR REPLACE TABLE retail_db.bronze.click_events (raw VARIANT);
+CREATE OR REPLACE STAGE retail_db.bronze.clicks_stage
+  URL = 's3://acme-lake/clicks/' STORAGE_INTEGRATION = aws_s3_int FILE_FORMAT = (TYPE = JSON);`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Create Snowpipe With AUTO_INGEST',
+        explanation: 'Create the pipe and retrieve the notification SQS ARN via SHOW PIPES.',
+        language: 'sql',
+        code: `CREATE OR REPLACE PIPE retail_db.bronze.clicks_pipe AUTO_INGEST = TRUE AS
+COPY INTO retail_db.bronze.click_events FROM @retail_db.bronze.clicks_stage;
+
+SHOW PIPES LIKE 'clicks_pipe'; -- Copy notification_channel SQS ARN to S3 Events`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Verify Pipe Status & Load History',
+        explanation: 'Monitor pipe health and check loaded file counts.',
+        language: 'sql',
+        code: `SELECT SYSTEM$PIPE_STATUS('retail_db.bronze.clicks_pipe');
+SELECT * FROM TABLE(INFORMATION_SCHEMA.COPY_HISTORY(TABLE_NAME=>'CLICK_EVENTS', START_TIME=>DATEADD('hour',-24,CURRENT_TIMESTAMP())));`,
+      },
+    ],
+  },
+  {
+    id: 'snowflake-streams-tasks-cdc',
+    platform: 'Snowflake',
+    category: 'CDC & Orchestration',
+    difficulty: 'Intermediate',
+    durationMinutes: 25,
+    title: 'Incremental CDC Pipeline With Snowflake Streams & Tasks',
+    summary: 'Track row-level inserts/updates/deletes with Streams and schedule MERGE Tasks only when new data arrives.',
+    prerequisites: ['Source staging table in Snowflake'],
+    outcome: 'Zero-waste incremental MERGE pipeline triggered only when Stream has data.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create a Stream on the Staging Table',
+        explanation: 'Streams record CDC offsets without copying table data.',
+        language: 'sql',
+        code: `CREATE OR REPLACE STREAM retail_db.bronze.orders_stream
+  ON TABLE retail_db.bronze.orders_stg;`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Create a Task Using SYSTEM$STREAM_HAS_DATA',
+        explanation: 'Skip warehouse wake-up unless the stream actually has new rows.',
+        language: 'sql',
+        code: `CREATE OR REPLACE TASK retail_db.silver.merge_orders_task
+  WAREHOUSE = de_wh
+  SCHEDULE = '5 MINUTE'
+  WHEN SYSTEM$STREAM_HAS_DATA('retail_db.bronze.orders_stream')
+AS
+MERGE INTO retail_db.silver.orders t
+USING retail_db.bronze.orders_stream s ON t.order_id = s.order_id
+WHEN MATCHED AND s.METADATA$ACTION = 'DELETE' THEN DELETE
+WHEN MATCHED THEN UPDATE SET t.amount = s.amount
+WHEN NOT MATCHED THEN INSERT (order_id, amount) VALUES (s.order_id, s.amount);`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Resume Task & Verify Execution History',
+        explanation: 'Tasks are created suspended by default—resume and monitor.',
+        language: 'sql',
+        code: `ALTER TASK retail_db.silver.merge_orders_task RESUME;
+SELECT * FROM TABLE(INFORMATION_SCHEMA.TASK_HISTORY()) ORDER BY SCHEDULED_TIME DESC LIMIT 10;`,
+      },
+    ],
+  },
+  {
+    id: 'snowflake-time-travel-cloning',
+    platform: 'Snowflake',
+    category: 'Governance & Recovery',
+    difficulty: 'Beginner',
+    durationMinutes: 15,
+    title: 'Time Travel Recovery & Zero-Copy Cloning for Dev/Test',
+    summary: 'Recover accidentally dropped tables in seconds and clone terabyte prod databases for zero extra storage cost.',
+    prerequisites: ['Existing Snowflake database/table'],
+    outcome: 'Instant disaster recovery and isolated Dev/QA environments.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Query Historical Table State Before a Bad Update',
+        explanation: 'Use AT(OFFSET => -300) to inspect rows 5 minutes ago.',
+        language: 'sql',
+        code: `SELECT COUNT(*) FROM retail_db.silver.orders AT(OFFSET => -300);`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Restore Dropped Table With UNDROP',
+        explanation: 'Undo accidental DROP TABLE or CREATE OR REPLACE mistakes.',
+        language: 'sql',
+        code: `DROP TABLE retail_db.silver.orders;
+UNDROP TABLE retail_db.silver.orders;`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Create a Zero-Copy Clone for QA Testing',
+        explanation: 'Clones share underlying micro-partitions until modified.',
+        language: 'sql',
+        code: `CREATE OR REPLACE DATABASE retail_db_qa CLONE retail_db;`,
+      },
+    ],
+  },
+  {
+    id: 'snowflake-snowpark-python-etl',
+    platform: 'Snowflake',
+    category: 'Python & Snowpark',
+    difficulty: 'Intermediate',
+    durationMinutes: 25,
+    title: 'Snowpark Python DataFrames: Pushdown ETL Inside Snowflake',
+    summary: 'Write Python transformations that compile to optimized SQL and run directly inside Snowflake warehouses without moving data.',
+    prerequisites: ['snowflake-snowpark-python package or Snowflake Notebooks'],
+    outcome: 'Scalable Python ETL with zero egress fees.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create Snowpark Session',
+        explanation: 'Connect to Snowflake using environment credentials.',
+        language: 'python',
+        code: `from snowflake.snowpark import Session
+from snowflake.snowpark import functions as F
+
+session = Session.builder.configs({
+    "account": "xy12345.us-east-1", "user": "de_user", "password": "***",
+    "warehouse": "de_wh", "database": "retail_db", "schema": "silver"
+}).create()`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Filter, Aggregate & Write Back Lazily',
+        explanation: 'Snowpark builds a SQL query plan and executes only on `.save_as_table()`.',
+        language: 'python',
+        code: `df = session.table("retail_db.silver.order_items")
+summary = (
+    df.filter(F.col("qty") > 0)
+      .group_by("sku")
+      .agg(F.sum("qty").alias("total_units"))
+)
+summary.write.mode("overwrite").save_as_table("retail_db.silver.sku_totals")`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Verify Output From Python',
+        explanation: 'Preview the top 5 rows directly.',
+        language: 'python',
+        code: `session.table("retail_db.silver.sku_totals").sort(F.col("total_units").desc()).show(5)`,
+      },
+    ],
+  },
+  {
+    id: 'snowflake-iceberg-tables',
+    platform: 'Snowflake',
+    category: 'Lakehouse',
+    difficulty: 'Advanced',
+    durationMinutes: 25,
+    title: 'Apache Iceberg Tables on S3 Managed by Snowflake',
+    summary: 'Store open-format Parquet + Iceberg metadata in your own S3 bucket while querying with Snowflake speed.',
+    prerequisites: ['External Volume configured for S3'],
+    outcome: 'Open Lakehouse interoperability with Spark, Trino, and Snowflake.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create External Volume Pointing to S3',
+        explanation: 'Grant Snowflake read/write access to your Iceberg S3 bucket.',
+        language: 'sql',
+        code: `CREATE OR REPLACE EXTERNAL VOLUME iceberg_s3_vol
+  STORAGE_LOCATIONS = ((
+    NAME = 's3-iceberg'
+    STORAGE_PROVIDER = 'S3'
+    STORAGE_BASE_URL = 's3://acme-iceberg-lake/tables/'
+    STORAGE_AWS_ROLE_ARN = 'arn:aws:iam::123456789012:role/snowflake-iceberg'
+  ));`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Create Snowflake-Managed Iceberg Table',
+        explanation: 'Create an open Apache Iceberg table backed by your External Volume.',
+        language: 'sql',
+        code: `CREATE OR REPLACE ICEBERG TABLE retail_db.silver.iceberg_orders (
+  order_id STRING, customer_id STRING, amount DOUBLE, order_dt DATE
+)
+CATALOG = 'SNOWFLAKE'
+EXTERNAL_VOLUME = 'iceberg_s3_vol'
+BASE_LOCATION = 'orders/';`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Insert & Query Open Iceberg Table',
+        explanation: 'Write records as standard Parquet + Iceberg snapshots in S3.',
+        language: 'sql',
+        code: `INSERT INTO retail_db.silver.iceberg_orders VALUES ('o-101', 'c-9', 149.50, '2026-12-06');
+SELECT * FROM retail_db.silver.iceberg_orders;`,
+      },
+    ],
+  },
+  {
+    id: 'snowflake-rbac-least-privilege',
+    platform: 'Snowflake',
+    category: 'Security & Governance',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Role-Based Access Control (RBAC) Hierarchy Best Practices',
+    summary: 'Design functional and access roles (SYSADMIN, DE_ADMIN, ANALYST_READ) instead of granting privileges to users directly.',
+    prerequisites: ['SECURITYADMIN or ACCOUNTADMIN role'],
+    outcome: 'Clean, auditable least-privilege access across Data Engineers and Analysts.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create Access & Functional Roles',
+        explanation: 'Separate read/write access roles from job-title functional roles.',
+        language: 'sql',
+        code: `USE ROLE SECURITYADMIN;
+CREATE ROLE IF NOT EXISTS retail_ro;
+CREATE ROLE IF NOT EXISTS analyst_role;
+GRANT ROLE retail_ro TO ROLE analyst_role;
+GRANT ROLE analyst_role TO ROLE SYSADMIN;`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Grant Database, Schema & Future Table Privileges',
+        explanation: 'Use ON FUTURE TABLES so newly created tables inherit read access automatically.',
+        language: 'sql',
+        code: `GRANT USAGE ON WAREHOUSE de_wh TO ROLE retail_ro;
+GRANT USAGE ON DATABASE retail_db TO ROLE retail_ro;
+GRANT USAGE ON SCHEMA retail_db.silver TO ROLE retail_ro;
+GRANT SELECT ON ALL TABLES IN SCHEMA retail_db.silver TO ROLE retail_ro;
+GRANT SELECT ON FUTURE TABLES IN SCHEMA retail_db.silver TO ROLE retail_ro;`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Assign Functional Role to a User',
+        explanation: 'Grant the functional role and verify privileges.',
+        language: 'sql',
+        code: `GRANT ROLE analyst_role TO USER jane_analyst;
+SHOW GRANTS TO ROLE analyst_role;`,
+      },
+    ],
+  },
+  {
+    id: 'snowflake-dynamic-data-masking',
+    platform: 'Snowflake',
+    category: 'Security & Governance',
+    difficulty: 'Intermediate',
+    durationMinutes: 15,
+    title: 'Protect PII With Dynamic Data Masking & Row Access Policies',
+    summary: 'Mask customer emails for analysts while letting compliance roles view unmasked values.',
+    prerequisites: ['Enterprise Edition or Trial account'],
+    outcome: 'Zero duplicate PII tables—one table serves masked and unmasked roles dynamically.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create a Masking Policy',
+        explanation: 'Return clear text for COMPLIANCE_ROLE and masked strings for everyone else.',
+        language: 'sql',
+        code: `CREATE OR REPLACE MASKING POLICY retail_db.silver.email_mask AS (val STRING) RETURNS STRING ->
+  CASE WHEN CURRENT_ROLE() IN ('COMPLIANCE_ROLE', 'ACCOUNTADMIN') THEN val
+       ELSE REGEXP_REPLACE(val, '.+@', '***@')
+  END;`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Attach Policy to Table Column',
+        explanation: 'Apply the masking policy directly on the `email` column.',
+        language: 'sql',
+        code: `ALTER TABLE retail_db.silver.customers MODIFY COLUMN email
+  SET MASKING POLICY retail_db.silver.email_mask;`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Test Masked vs. Unmasked Query Output',
+        explanation: 'Switch roles to verify dynamic masking in real time.',
+        language: 'sql',
+        code: `USE ROLE analyst_role;
+SELECT email FROM retail_db.silver.customers LIMIT 5;`,
+      },
+    ],
+  },
+  {
+    id: 'snowflake-clustering-micro-partitions',
+    platform: 'Snowflake',
+    category: 'Performance & FinOps',
+    difficulty: 'Advanced',
+    durationMinutes: 20,
+    title: 'Micro-Partition Pruning & Clustering Keys for 10x Faster Queries',
+    summary: 'Inspect Query Profile pruning stats and add Clustering Keys on multi-terabyte tables.',
+    prerequisites: ['Large fact table (100M+ rows)'],
+    outcome: 'Sub-second selective queries by pruning 99% of micro-partitions.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Check Current Clustering Depth',
+        explanation: 'Measure how well micro-partitions align with your filter columns.',
+        language: 'sql',
+        code: `SELECT SYSTEM$CLUSTERING_INFORMATION('retail_db.silver.orders', '(order_date, region)');`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Define a Clustering Key',
+        explanation: 'Cluster by low-cardinality date first, then high-filter dimension.',
+        language: 'sql',
+        code: `ALTER TABLE retail_db.silver.orders CLUSTER BY (order_date, region);`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Monitor Automatic Reclustering Credit Usage',
+        explanation: 'Verify clustering cost stays within budget.',
+        language: 'sql',
+        code: `SELECT * FROM TABLE(INFORMATION_SCHEMA.AUTOMATIC_CLUSTERING_HISTORY(DATE_RANGE_START=>DATEADD('day',-7,CURRENT_DATE())));`,
+      },
+    ],
+  },
+  {
+    id: 'snowflake-resource-monitors-finops',
+    platform: 'Snowflake',
+    category: 'Performance & FinOps',
+    difficulty: 'Beginner',
+    durationMinutes: 15,
+    title: 'Control Snowflake Costs With Resource Monitors & Credit Alerts',
+    summary: 'Prevent runaway warehouse bills by setting monthly credit quotas and auto-suspend thresholds.',
+    prerequisites: ['ACCOUNTADMIN role'],
+    outcome: 'Hard guardrails protecting your monthly Snowflake budget.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create a Resource Monitor',
+        explanation: 'Notify at 75% and suspend warehouses at 100% of monthly credits.',
+        language: 'sql',
+        code: `USE ROLE ACCOUNTADMIN;
+CREATE OR REPLACE RESOURCE MONITOR monthly_de_cap WITH CREDIT_QUOTA = 100
+  FREQUENCY = MONTHLY START_TIMESTAMP = IMMEDIATELY
+  TRIGGERS ON 75 PERCENT DO NOTIFY
+           ON 100 PERCENT DO SUSPEND;`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Attach Monitor to Virtual Warehouses',
+        explanation: 'Link the monitor to your ETL/analytics warehouse.',
+        language: 'sql',
+        code: `ALTER WAREHOUSE de_wh SET RESOURCE_MONITOR = monthly_de_cap;`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Query Warehouse Credit Consumption',
+        explanation: 'Track daily credits spent per warehouse.',
+        language: 'sql',
+        code: `SELECT WAREHOUSE_NAME, SUM(CREDITS_USED) AS credits
+FROM SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY
+WHERE START_TIME >= DATEADD('day', -7, CURRENT_TIMESTAMP())
+GROUP BY 1 ORDER BY 2 DESC;`,
+      },
+    ],
+  },
+  {
+    id: 'snowflake-internal-stage-put-copy',
+    platform: 'Snowflake',
+    category: 'Data Engineering',
+    difficulty: 'Beginner',
+    durationMinutes: 15,
+    title: 'Bulk Load Local CSV Files via Internal Stages (`PUT` & `COPY INTO`)',
+    summary: 'Upload compressed local CSV files to a Snowflake internal stage with SnowSQL/CLI and load them cleanly.',
+    prerequisites: ['SnowSQL or Snowflake CLI (`snow`) installed locally'],
+    outcome: 'Fast compressed local-to-Snowflake bulk ingestion.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create Target Table & Named Internal Stage',
+        explanation: 'Create a reusable CSV file format and internal stage.',
+        language: 'sql',
+        code: `CREATE OR REPLACE FILE FORMAT csv_fmt TYPE = 'CSV' FIELD_OPTIONALLY_ENCLOSED_BY = '"' SKIP_HEADER = 1;
+CREATE OR REPLACE STAGE retail_db.bronze.local_csv_stage FILE_FORMAT = csv_fmt;
+CREATE OR REPLACE TABLE retail_db.bronze.products (sku STRING, name STRING, price NUMBER(10,2));`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Upload Local File With PUT (Gzip-Compressed Automatically)',
+        explanation: 'Run PUT from SnowSQL or Snowflake CLI.',
+        language: 'bash',
+        code: `snowsql -q "PUT file://./products.csv @retail_db.bronze.local_csv_stage AUTO_COMPRESS=TRUE;"`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Load & Clean Up Staged Files',
+        explanation: 'COPY INTO table and purge staged files after load.',
+        language: 'sql',
+        code: `COPY INTO retail_db.bronze.products FROM @retail_db.bronze.local_csv_stage PURGE = TRUE;
+SELECT * FROM retail_db.bronze.products LIMIT 10;`,
+      },
+    ],
+  },
+  {
+    id: 'snowflake-udfs-and-stored-procs',
+    platform: 'Snowflake',
+    category: 'Python & Snowpark',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Python User-Defined Functions (UDFs) & Stored Procedures',
+    summary: 'Run custom Python business logic (regex parsing, risk scoring) inside SQL queries via Python UDFs.',
+    prerequisites: ['Snowflake Warehouse'],
+    outcome: 'Reusable Python functions callable directly inside any SQL SELECT.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create a Python Scalar UDF',
+        explanation: 'Define a clean email-domain extractor in Python.',
+        language: 'sql',
+        code: `CREATE OR REPLACE FUNCTION retail_db.silver.extract_domain(email STRING)
+RETURNS STRING LANGUAGE PYTHON RUNTIME_VERSION = '3.11' HANDLER = 'get_domain' AS $$
+def get_domain(email):
+    if not email or "@" not in email:
+        return "unknown"
+    return email.split("@")[-1].lower()
+$$;`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Call the Python UDF in SQL',
+        explanation: 'Use it just like a built-in SQL function.',
+        language: 'sql',
+        code: `SELECT retail_db.silver.extract_domain('Alice@Example.COM') AS domain;`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Create a Stored Procedure for Pipeline Cleanup',
+        explanation: 'Automate multi-step SQL administration.',
+        language: 'sql',
+        code: `CREATE OR REPLACE PROCEDURE retail_db.silver.archive_old_staging()
+RETURNS STRING LANGUAGE SQL AS $$
+BEGIN
+  DELETE FROM retail_db.bronze.raw_orders WHERE ingested_at < DATEADD('day', -30, CURRENT_TIMESTAMP());
+  RETURN 'Archived staging rows older than 30 days';
+END;
+$$;
+CALL retail_db.silver.archive_old_staging();`,
+      },
+    ],
+  },
+  {
+    id: 'snowflake-materialized-views-search',
+    platform: 'Snowflake',
+    category: 'Performance & FinOps',
+    difficulty: 'Intermediate',
+    durationMinutes: 15,
+    title: 'Accelerate BI Dashboards With Materialized Views & Query Result Cache',
+    summary: 'Pre-compute expensive daily aggregations and leverage Snowflake’s 24-hour Result Cache for 0-credit repeat queries.',
+    prerequisites: ['Enterprise Edition for Materialized Views'],
+    outcome: 'Instant sub-second BI dashboard refreshes.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create a Materialized View',
+        explanation: 'Pre-aggregate daily revenue by region.',
+        language: 'sql',
+        code: `CREATE OR REPLACE MATERIALIZED VIEW retail_db.silver.mv_daily_region_sales AS
+SELECT order_date, region, SUM(amount) AS revenue, COUNT(*) AS order_cnt
+FROM retail_db.silver.orders GROUP BY 1, 2;`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Query With Automatic Result Cache Reuse',
+        explanation: 'Identical queries within 24 hours hit the Result Cache with zero compute.',
+        language: 'sql',
+        code: `SELECT * FROM retail_db.silver.mv_daily_region_sales WHERE order_date >= DATEADD('day', -7, CURRENT_DATE());`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Verify Cache Hit in Query History',
+        explanation: 'Confirm PERCENTAGE_SCANNED_FROM_CACHE = 1.0.',
+        language: 'sql',
+        code: `SELECT QUERY_TEXT, EXECUTION_TIME, PERCENTAGE_SCANNED_FROM_CACHE
+FROM TABLE(INFORMATION_SCHEMA.QUERY_HISTORY()) ORDER BY START_TIME DESC LIMIT 5;`,
+      },
+    ],
+  },
+  {
+    id: 'snowflake-data-sharing-marketplace',
+    platform: 'Snowflake',
+    category: 'Governance & Sharing',
+    difficulty: 'Beginner',
+    durationMinutes: 15,
+    title: 'Zero-Copy Secure Data Sharing Across Snowflake Accounts',
+    summary: 'Share live Gold tables with partners or clients without exporting CSVs or running SFTP servers.',
+    prerequisites: ['ACCOUNTADMIN or CREATE SHARE privilege'],
+    outcome: 'Live, governed, zero-ETL data sharing.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create a Share & Grant Database/Table Access',
+        explanation: 'Add objects to a Secure Share.',
+        language: 'sql',
+        code: `CREATE OR REPLACE SHARE partner_sales_share;
+GRANT USAGE ON DATABASE retail_db TO SHARE partner_sales_share;
+GRANT USAGE ON SCHEMA retail_db.silver TO SHARE partner_sales_share;
+GRANT SELECT ON TABLE retail_db.silver.mv_daily_region_sales TO SHARE partner_sales_share;`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Add Consumer Account to the Share',
+        explanation: 'Authorize the partner organization/account.',
+        language: 'sql',
+        code: `ALTER SHARE partner_sales_share ADD ACCOUNTS = partner_org.acct2;`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Consumer Side: Mount Shared Database',
+        explanation: 'Consumer queries the shared data live with their own warehouse.',
+        language: 'sql',
+        code: `CREATE DATABASE partner_shared_sales FROM SHARE my_org.my_acct.partner_sales_share;
+SELECT * FROM partner_shared_sales.silver.mv_daily_region_sales LIMIT 10;`,
+      },
+    ],
+  },
+  {
+    id: 'snowflake-git-cicd-schemachange',
+    platform: 'Snowflake',
+    category: 'DevOps & CI/CD',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Automate Snowflake Schema Migrations in GitHub Actions',
+    summary: 'Manage Snowflake DDLs in Git using versioned SQL migration scripts (`V1.0.0__init.sql`).',
+    prerequisites: ['GitHub repository + Snowflake CLI / schemachange'],
+    outcome: 'Repeatable, peer-reviewed Snowflake deployments.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Organize Versioned SQL Scripts',
+        explanation: 'Use Flyway-style `V<version>__<desc>.sql` naming.',
+        language: 'sql',
+        code: `-- migrations/V1.0.1__add_loyalty_tier.sql
+ALTER TABLE retail_db.silver.customers ADD COLUMN IF NOT EXISTS loyalty_tier STRING DEFAULT 'BRONZE';`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Run Dry-Run & Deploy via CLI',
+        explanation: 'Execute migrations idempotently in CI.',
+        language: 'bash',
+        code: `schemachange -f ./migrations -a $SNOWFLAKE_ACCOUNT -u $SNOWFLAKE_USER -r SYSADMIN -w de_wh -d retail_db --create-change-history-table`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Verify Applied Migration History',
+        explanation: 'Check the `CHANGE_HISTORY` table inside Snowflake.',
+        language: 'sql',
+        code: `SELECT VERSION, DESCRIPTION, STATUS, INSTALLED_ON FROM retail_db.METADATA.CHANGE_HISTORY ORDER BY INSTALLED_ON DESC;`,
+      },
+    ],
+  },
+];
