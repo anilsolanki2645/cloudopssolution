@@ -237,7 +237,9 @@ export function TutorialReader({
         ? 'Python 3 Mastery Track'
         : track === 'linux'
           ? 'Linux, Bash & Automation Scripting'
-          : 'Cloud & Data Engineering';
+          : track === 'aws-de'
+            ? 'AWS Data Engineering Track'
+            : 'Cloud & Data Engineering';
 
   const toggleChapter = (id: string) => {
     setExpandedChapters((prev) => {

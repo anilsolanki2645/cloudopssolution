@@ -77,7 +77,9 @@ export function SearchModal({ onClose, chapters, onSelectTopic }: SearchModalPro
         ? 'Python Mastery'
         : t === 'linux'
           ? 'Linux & Bash'
-          : 'Cloud & Data Eng';
+          : t === 'aws-de'
+            ? 'AWS Data Eng'
+            : 'Cloud & Data Eng';
 
   return (
     <div className="modal-backdrop" onClick={onClose}>

@@ -52,6 +52,10 @@ export function Footer({ onNavigateHome, onSelectTrack, onOpenLabs, onOpenLegal 
             <Layers size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
             Cloud &amp; Data Eng
           </button>
+          <button type="button" className="preset-chip" onClick={() => onSelectTrack('aws-de')}>
+            <Database size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+            AWS Data Eng
+          </button>
           <button type="button" className="preset-chip" onClick={() => onSelectTrack('sql')}>
             <Database size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
             SQL Track

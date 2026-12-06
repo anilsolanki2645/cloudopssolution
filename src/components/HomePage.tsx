@@ -35,6 +35,7 @@ export function HomePage({
   const sqlChapters = chapters.filter((c) => c.track === 'sql');
   const pythonChapters = chapters.filter((c) => c.track === 'python');
   const cloudChapters = chapters.filter((c) => c.track === 'cloud-de');
+  const awsDeChapters = chapters.filter((c) => c.track === 'aws-de');
   const linuxChapters = chapters.filter((c) => c.track === 'linux');
 
   const totalTopics = chapters.reduce((acc, c) => acc + c.topics.length, 0);
@@ -47,7 +48,9 @@ export function HomePage({
         ? pythonChapters
         : directoryTrack === 'linux'
           ? linuxChapters
-          : cloudChapters;
+          : directoryTrack === 'aws-de'
+            ? awsDeChapters
+            : cloudChapters;
 
   return (
     <main className="container">
@@ -373,6 +376,54 @@ export function HomePage({
             </button>
           </div>
         </article>
+
+        {/* Pillar 6: AWS Data Engineering */}
+        <article className="pillar-card">
+          <div className="pillar-top">
+            <span
+              className="pillar-icon"
+              style={{ background: 'var(--accent-de-soft)', color: 'var(--accent-de)' }}
+            >
+              <Workflow size={22} />
+            </span>
+            <span
+              className="pillar-tag"
+              style={{ background: 'var(--accent-de-soft)', color: 'var(--accent-de)' }}
+            >
+              AWS Data Engineer
+            </span>
+          </div>
+          <h3>AWS Data Engineering Stack</h3>
+          <p>
+            Point-wise, plain-language guide to all 30 core AWS Data Engineering services across Streaming, Storage,
+            ETL, Analytics, Orchestration, Governance, and Monitoring.
+          </p>
+          <ul className="pillar-list">
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--accent-de)' }} />
+              <span>
+                <strong>Ingest &amp; Store:</strong> Kinesis, Firehose, MSK, DMS, DataSync, S3, Redshift, RDS, DynamoDB
+              </span>
+            </li>
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--accent-de)' }} />
+              <span>
+                <strong>ETL &amp; Query:</strong> Glue, EMR Serverless, Lambda, Flink, Athena, Spectrum, QuickSight
+              </span>
+            </li>
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--accent-de)' }} />
+              <span>
+                <strong>Ops &amp; Governance:</strong> Step Functions, MWAA, EventBridge, Lake Formation, IAM, KMS, Macie, CloudWatch, CloudTrail
+              </span>
+            </li>
+          </ul>
+          <div className="pillar-footer">
+            <button type="button" className="link-btn" onClick={() => onOpenTrack('aws-de')}>
+              Open AWS Data Eng ({awsDeChapters.length} Modules) <ArrowRight size={15} />
+            </button>
+          </div>
+        </article>
       </section>
 
       {/* End-to-End Architecture Flow */}
@@ -452,6 +503,13 @@ export function HomePage({
             onClick={() => setDirectoryTrack('cloud-de')}
           >
             Cloud &amp; Data Eng ({cloudChapters.length} Modules)
+          </button>
+          <button
+            type="button"
+            className={`track-tab-btn ${directoryTrack === 'aws-de' ? 'active' : ''}`}
+            onClick={() => setDirectoryTrack('aws-de')}
+          >
+            AWS Data Eng ({awsDeChapters.length} Modules)
           </button>
           <button
             type="button"

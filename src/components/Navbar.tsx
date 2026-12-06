@@ -70,6 +70,14 @@ export function Navbar({
           </button>
           <button
             type="button"
+            className={`nav-tab ${activeView === 'track' && activeTrack === 'aws-de' ? 'active' : ''}`}
+            onClick={() => onSelectTrack('aws-de')}
+          >
+            <Database size={15} />
+            AWS Data Eng
+          </button>
+          <button
+            type="button"
             className={`nav-tab ${activeView === 'track' && activeTrack === 'sql' ? 'active' : ''}`}
             onClick={() => onSelectTrack('sql')}
           >
@@ -147,6 +155,13 @@ export function Navbar({
           onClick={() => onSelectTrack('cloud-de')}
         >
           Cloud &amp; DE
+        </button>
+        <button
+          type="button"
+          className={`nav-tab ${activeView === 'track' && activeTrack === 'aws-de' ? 'active' : ''}`}
+          onClick={() => onSelectTrack('aws-de')}
+        >
+          AWS DE
         </button>
         <button
           type="button"

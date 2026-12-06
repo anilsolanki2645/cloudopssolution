@@ -92,7 +92,13 @@ export function App() {
       }
       if (parts[0] === 'track' && parts[1]) {
         const track = parts[1] as TrackId;
-        if (track === 'cloud-de' || track === 'sql' || track === 'python' || track === 'linux') {
+        if (
+          track === 'cloud-de' ||
+          track === 'aws-de' ||
+          track === 'sql' ||
+          track === 'python' ||
+          track === 'linux'
+        ) {
           const trackChapters = allChapters.filter((c) => c.track === track);
           const ch = trackChapters.find((c) => c.id === parts[2]) ?? trackChapters[0];
           if (ch) {
