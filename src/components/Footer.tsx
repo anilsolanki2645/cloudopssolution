@@ -7,9 +7,16 @@ interface FooterProps {
   onSelectTrack: (track: TrackId) => void;
   onOpenLabs: (tab: 'sql' | 'python') => void;
   onOpenLegal: (page: LegalPageId) => void;
+  onOpenCheatSheets?: () => void;
 }
 
-export function Footer({ onNavigateHome, onSelectTrack, onOpenLabs, onOpenLegal }: FooterProps) {
+export function Footer({
+  onNavigateHome,
+  onSelectTrack,
+  onOpenLabs,
+  onOpenLegal,
+  onOpenCheatSheets,
+}: FooterProps) {
   const year = new Date().getFullYear();
 
   return (
@@ -132,6 +139,11 @@ export function Footer({ onNavigateHome, onSelectTrack, onOpenLabs, onOpenLegal 
               <Code2 size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
               Live Python Lab
             </button>
+            {onOpenCheatSheets && (
+              <button type="button" className="preset-chip" onClick={onOpenCheatSheets}>
+                Cheat Sheets
+              </button>
+            )}
             <button type="button" className="preset-chip" onClick={() => onOpenLegal('about')}>
               About
             </button>

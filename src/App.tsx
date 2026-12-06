@@ -6,6 +6,7 @@ import { LiveLabs } from './components/LiveLabs';
 import { SearchModal } from './components/SearchModal';
 import { FlashcardsModal } from './components/FlashcardsModal';
 import { CertificateModal } from './components/CertificateModal';
+import { CheatSheetsModal } from './components/CheatSheetsModal';
 import { Footer } from './components/Footer';
 import { LegalPages, type LegalPageId } from './components/LegalPages';
 import { allChapters } from './data/curriculum';
@@ -48,6 +49,7 @@ export function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [flashcardsOpen, setFlashcardsOpen] = useState(false);
   const [certificateOpen, setCertificateOpen] = useState(false);
+  const [cheatSheetsOpen, setCheatSheetsOpen] = useState(false);
   const [gamification, setGamification] = useState<GamificationState>(() => loadGamificationState());
 
   const [labTab, setLabTab] = useState<'sql' | 'python'>('sql');
@@ -265,6 +267,7 @@ export function App() {
             onSelectCareerPath={handleSelectCareerPath}
             onOpenFlashcards={() => setFlashcardsOpen(true)}
             onOpenCertificate={() => setCertificateOpen(true)}
+            onOpenCheatSheets={() => setCheatSheetsOpen(true)}
             onOpenTopic={openTopic}
             onOpenTrack={openTrack}
             onOpenLabs={openLabs}
@@ -308,6 +311,7 @@ export function App() {
         onSelectTrack={openTrack}
         onOpenLabs={openLabs}
         onOpenLegal={openLegal}
+        onOpenCheatSheets={() => setCheatSheetsOpen(true)}
       />
 
       {searchOpen && (
@@ -334,6 +338,10 @@ export function App() {
           completedTopics={completedTopics}
           totalXp={totalXp}
         />
+      )}
+
+      {cheatSheetsOpen && (
+        <CheatSheetsModal onClose={() => setCheatSheetsOpen(false)} />
       )}
     </div>
   );

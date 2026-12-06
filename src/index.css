@@ -1555,3 +1555,21 @@ button {
     font-size: 0.82rem;
   }
 }
+
+@media print {
+  .navbar,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+  .modal-backdrop {
+    position: static;
+    background: none;
+    padding: 0;
+  }
+  .cheat-sheet-printable {
+    box-shadow: none !important;
+    border: none !important;
+    max-width: 100% !important;
+  }
+}

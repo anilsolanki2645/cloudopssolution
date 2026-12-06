@@ -53,6 +53,7 @@ interface HomePageProps {
   onSelectCareerPath: (id: CareerPathId) => void;
   onOpenFlashcards: () => void;
   onOpenCertificate: () => void;
+  onOpenCheatSheets: () => void;
   onOpenTopic: (track: TrackId, chapterId: string, topicId: string) => void;
   onOpenTrack: (track: TrackId) => void;
   onOpenLabs: (tab: 'sql' | 'python') => void;
@@ -66,6 +67,7 @@ export function HomePage({
   onSelectCareerPath,
   onOpenFlashcards,
   onOpenCertificate,
+  onOpenCheatSheets,
   onOpenTopic,
   onOpenTrack,
   onOpenLabs,
@@ -336,6 +338,10 @@ export function HomePage({
             <button type="button" className="btn-secondary" onClick={onOpenCertificate}>
               <Award size={15} />
               Get Certificate
+            </button>
+            <button type="button" className="btn-secondary" onClick={onOpenCheatSheets}>
+              <BookOpen size={15} />
+              Cheat Sheets
             </button>
           </div>
         </div>
