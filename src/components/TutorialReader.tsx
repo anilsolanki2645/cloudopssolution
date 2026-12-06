@@ -19,6 +19,7 @@ import {
   Menu,
   X,
   Bookmark,
+  Share2,
   Table as TableIcon,
 } from 'lucide-react';
 import type { Chapter, CodeBlock, PencilQuiz, TrackId } from '../types/curriculum';
@@ -230,6 +231,17 @@ export function TutorialReader({
   const topicKey = `${activeChapter.id}:${activeTopic.id}`;
   const isDone = Boolean(completedTopics[topicKey]);
   const isSaved = Boolean(bookmarks[topicKey]);
+  const [linkCopied, setLinkCopied] = useState(false);
+
+  const handleShareLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 1600);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
   const trackCompletedCount = flatList.filter(
     (item) => completedTopics[`${item.chapterId}:${item.topic.id}`]
   ).length;
@@ -425,6 +437,19 @@ export function TutorialReader({
                 {isSaved ? 'Saved' : 'Save for Review'}
               </button>
             )}
+            <button type="button" className="preset-chip" onClick={handleShareLink}>
+              {linkCopied ? (
+                <>
+                  <Check size={14} style={{ verticalAlign: 'middle', marginRight: 4, color: 'var(--success)' }} />
+                  Link Copied!
+                </>
+              ) : (
+                <>
+                  <Share2 size={14} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+                  Share
+                </>
+              )}
+            </button>
           </div>
         </header>
 

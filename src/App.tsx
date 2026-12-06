@@ -465,6 +465,7 @@ export function App() {
           onClose={() => setSearchOpen(false)}
           chapters={allChapters}
           onSelectTopic={openTopic}
+          onSelectTutorial={(id) => openTutorials(id)}
         />
       )}
 

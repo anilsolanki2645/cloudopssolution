@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, X, ArrowRight } from 'lucide-react';
+import { PLATFORM_TUTORIALS } from '../data/platformTutorials';
 import type { Chapter, TrackId } from '../types/curriculum';
 
 interface SearchModalProps {
   onClose: () => void;
   chapters: Chapter[];
   onSelectTopic: (track: TrackId, chapterId: string, topicId: string) => void;
+  onSelectTutorial?: (tutorialId: string) => void;
 }
 
-export function SearchModal({ onClose, chapters, onSelectTopic }: SearchModalProps) {
+export function SearchModal({ onClose, chapters, onSelectTopic, onSelectTutorial }: SearchModalProps) {
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -30,12 +32,14 @@ export function SearchModal({ onClose, chapters, onSelectTopic }: SearchModalPro
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
     const results: {
-      track: TrackId;
-      chapterId: string;
-      chapterTitle: string;
-      numberLabel: string;
+      kind: 'topic' | 'tutorial';
+      track?: TrackId;
+      chapterId?: string;
+      chapterTitle?: string;
+      numberLabel?: string;
       topicId: string;
       topicTitle: string;
+      platformLabel?: string;
       snippet: string;
     }[] = [];
 
@@ -55,6 +59,7 @@ export function SearchModal({ onClose, chapters, onSelectTopic }: SearchModalPro
 
         if (!q || searchable.includes(q)) {
           results.push({
+            kind: 'topic',
             track: ch.track,
             chapterId: ch.id,
             chapterTitle: ch.title,
@@ -64,9 +69,33 @@ export function SearchModal({ onClose, chapters, onSelectTopic }: SearchModalPro
             snippet: topic.subtitle || topic.storyHook.slice(0, 110) + '...',
           });
         }
-        if (results.length >= 25) return results;
+        if (results.length >= 20) break;
       }
+      if (results.length >= 20) break;
     }
+
+    for (const tut of PLATFORM_TUTORIALS) {
+      const searchable = [
+        tut.platform,
+        tut.category,
+        tut.title,
+        tut.summary,
+        ...tut.steps.map((s) => `${s.title} ${s.explanation}`),
+      ]
+        .join(' ')
+        .toLowerCase();
+      if (q && searchable.includes(q)) {
+        results.push({
+          kind: 'tutorial',
+          topicId: tut.id,
+          topicTitle: tut.title,
+          platformLabel: `${tut.platform} Tutorial · ${tut.durationMinutes} min`,
+          snippet: tut.summary.slice(0, 115) + '...',
+        });
+      }
+      if (results.length >= 35) break;
+    }
+
     return results;
   }, [chapters, query]);
 
@@ -125,17 +154,23 @@ export function SearchModal({ onClose, chapters, onSelectTopic }: SearchModalPro
           ) : (
             matches.map((m) => (
               <button
-                key={`${m.chapterId}-${m.topicId}`}
+                key={`${m.kind}-${m.chapterId ?? 'tut'}-${m.topicId}`}
                 type="button"
                 className="search-result-btn"
                 onClick={() => {
-                  onSelectTopic(m.track, m.chapterId, m.topicId);
+                  if (m.kind === 'tutorial' && onSelectTutorial) {
+                    onSelectTutorial(m.topicId);
+                  } else if (m.track && m.chapterId) {
+                    onSelectTopic(m.track, m.chapterId, m.topicId);
+                  }
                   onClose();
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                  <span style={{ fontSize: '0.73rem', fontWeight: 700, color: 'var(--brand)' }}>
-                    {trackLabel(m.track)} · {m.numberLabel}: {m.chapterTitle}
+                  <span style={{ fontSize: '0.73rem', fontWeight: 700, color: m.kind === 'tutorial' ? 'var(--accent-sql)' : 'var(--brand)' }}>
+                    {m.kind === 'tutorial'
+                      ? m.platformLabel
+                      : `${trackLabel(m.track!)} · ${m.numberLabel}: ${m.chapterTitle}`}
                   </span>
                   <ArrowRight size={14} color="var(--text-muted)" />
                 </div>
