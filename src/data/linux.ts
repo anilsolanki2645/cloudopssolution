@@ -451,4 +451,287 @@ ssh-copy-id ubuntu@your-server-ip`,
       },
     ],
   },
+  {
+    id: 'linux-mod4',
+    track: 'linux',
+    numberLabel: 'Module 4',
+    title: 'Packages, Disk Space, Memory & Archives',
+    tagline: 'Keeping cloud servers clean, updated, and never out of disk space',
+    summary:
+      'Install software safely with apt/dnf, diagnose "No space left on device" with df and du, check RAM with free -h, compress backups with tar, and create shortcuts with ln -s.',
+    topics: [
+      {
+        id: 'linux-packages-apt-dnf',
+        title: 'Package Managers (`apt`, `dnf`) & Downloading Tools (`curl`, `wget`)',
+        subtitle: 'Like an App Store for your Linux server—no sketchy browser downloads needed',
+        readTimeMinutes: 6,
+        storyHook:
+          'On your laptop you open a browser to download an installer. On a cloud server, there is no browser—instead, Linux gives you a built-in **package manager** (`apt` on Ubuntu/Debian, `dnf` on RHEL/Amazon Linux) that downloads verified software and all its dependencies in one line.',
+        sections: [
+          {
+            heading: 'Refreshing the Catalog & Installing Software (`apt`)',
+            body: [
+              'Think of `sudo apt update` like refreshing your phone’s App Store so it knows the latest versions available—it does **not** install anything yet. Then `sudo apt install nginx` actually downloads and sets up the software.',
+              'Want to download a script or archive directly from a URL? Use `curl -LO <url>` or `wget <url>`.',
+            ],
+            codeBlocks: [
+              {
+                title: 'Everyday Package Management Commands',
+                language: 'bash',
+                code: `# 1. Refresh the package list, then install Nginx & Python venv
+sudo apt update
+sudo apt install -y nginx python3-venv htop
+
+# 2. Apply security updates safely
+sudo apt upgrade -y
+
+# 3. Remove an unused package and clean cached installers
+sudo apt remove -y apache2
+sudo apt autoremove -y
+
+# 4. On Amazon Linux / RHEL / Fedora, use dnf instead of apt:
+sudo dnf install -y nginx git`,
+                explanation:
+                  'Passing `-y` answers "Yes" automatically—essential inside automated provisioning scripts and Dockerfiles!',
+              },
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Always Run `apt update` Before `apt install`',
+              text: 'In fresh containers or cloud VMs, the local package index is often empty or outdated. Running `apt update && apt install -y <pkg>` ensures you never hit "Unable to locate package".',
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'What is the difference between `apt update` and `apt upgrade`?',
+            a: '`apt update` only refreshes the price/version catalog from Ubuntu servers. `apt upgrade` actually downloads and installs newer versions of your installed packages.',
+          },
+        ],
+        exercise: {
+          prompt: 'Which command refreshes Ubuntu’s package catalog and installs `git` without prompting for confirmation?',
+          options: [
+            'sudo apt upgrade git',
+            'sudo apt update && sudo apt install -y git',
+            'sudo apt download git',
+            'sudo chmod +x git',
+          ],
+          answer: 'sudo apt update && sudo apt install -y git',
+          explanation:
+            '`apt update` refreshes available package metadata, and `apt install -y git` installs `git` non-interactively.',
+        },
+        toolbox: [
+          '`sudo apt update` refreshes the catalog; `sudo apt install -y <pkg>` installs.',
+          'Use `apt` on Ubuntu/Debian and `dnf` on Amazon Linux/RHEL/Fedora.',
+          'Use `apt autoremove -y` to clean up leftover dependencies.',
+        ],
+      },
+      {
+        id: 'linux-disk-memory-tar-links',
+        title: 'Disk Space (`df`, `du`), Memory (`free`), `tar` & Symbolic Links (`ln -s`)',
+        subtitle: 'Solving "No space left on device" in 30 seconds',
+        readTimeMinutes: 7,
+        storyHook:
+          'Suddenly your database stops accepting writes with `ERROR: No space left on device`. How do you find out which room in the house is full (`df -h`), and which giant box is hogging all the floor space (`du -sh`)?',
+        sections: [
+          {
+            heading: 'Checking Disks, Folders & RAM',
+            body: [
+              '**`df -h`** (Disk Free, human-readable) shows how full each mounted drive/partition is (`99%` = danger!).',
+              '**`du -sh *`** (Disk Usage, summary) checks which folder inside your current directory is eating all that space—usually `/var/log`, old Docker images, or forgotten `.tar.gz` backups!',
+              '**`free -h`** shows how much RAM and swap memory are currently available.',
+            ],
+            codeBlocks: [
+              {
+                title: 'Disk, Memory, Archives & Symlinks',
+                language: 'bash',
+                code: `# Check overall disk usage per filesystem (-h = GB/MB instead of bytes)
+df -h
+
+# Find the largest folders inside /var
+sudo du -sh /var/* | sort -h
+
+# Check RAM and swap usage
+free -h
+
+# Compress a folder into a .tar.gz archive, and extract it later
+tar -czf site_backup.tar.gz /var/www/cloudopssolution
+tar -xzf site_backup.tar.gz -C /tmp/restore
+
+# Create a symbolic link (like a desktop shortcut)
+ln -s /var/www/releases/v2 /var/www/current`,
+                explanation:
+                  'Zero-downtime deployments often point a symlink `/var/www/current` to `releases/v1`, upload `releases/v2`, and flip the symlink atomically with `ln -sfn`!',
+              },
+            ],
+            callout: {
+              type: 'anatomy',
+              title: 'Remember `tar` Flags Without Guessing',
+              text: '`c` = **C**reate, `x` = e**X**tract, `z` = g**Z**ip compress, `f` = **F**ile name! So `-czf` creates a `.tar.gz` and `-xzf` extracts one.',
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'If I delete a symbolic link with `rm /var/www/current`, does it delete the real folder?',
+            a: 'No! Removing a symlink only removes the shortcut—your original files in `/var/www/releases/v2` stay completely untouched.',
+          },
+        ],
+        exercise: {
+          prompt: 'Which command checks which subdirectories inside `/var/log` are consuming the most disk space, sorted from smallest to largest?',
+          options: [
+            'free -h /var/log',
+            'sudo du -sh /var/log/* | sort -h',
+            'df -h /var/log/*',
+            'tar -xzf /var/log',
+          ],
+          answer: 'sudo du -sh /var/log/* | sort -h',
+          explanation:
+            '`du -sh` summarizes each item in human-readable units, and `sort -h` sorts human sizes (`K`, `M`, `G`) in order.',
+        },
+        toolbox: [
+          '`df -h` checks drive capacity; `du -sh * | sort -h` finds giant folders; `free -h` checks RAM.',
+          '`tar -czf out.tar.gz folder/` compresses; `tar -xzf out.tar.gz` extracts.',
+          '`ln -s target link_name` creates a lightweight shortcut (symlink).',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'linux-mod5',
+    track: 'linux',
+    numberLabel: 'Module 5',
+    title: 'Networking, Firewalls & Log Text Processing',
+    tagline: 'Debugging DNS/ports and slicing server logs with awk, sed & rsync',
+    summary:
+      'Troubleshoot connectivity with ping, dig, and curl, lock down server ports with ufw, sync files fast with rsync, and analyze logs in one line with cut, sort, uniq, awk, and sed.',
+    topics: [
+      {
+        id: 'linux-networking-ufw-rsync',
+        title: 'Networking, Firewalls (`ufw`) & Fast Transfers (`scp`, `rsync`)',
+        subtitle: 'Checking DNS, opening only safe ports, and syncing deployments fast',
+        readTimeMinutes: 7,
+        storyHook:
+          'You launched your web app on port `8000`, it works inside the server (`curl localhost:8000`), but nobody from the internet can reach it. Think of a firewall like a nightclub bouncer—if port `80` and `443` aren’t on the guest list, everyone gets blocked at the door!',
+        sections: [
+          {
+            heading: 'DNS, Reachability & Firewalls (`dig`, `ping`, `ufw`)',
+            body: [
+              '**`dig cloudopssolution.site`** checks which IP address a domain name points to (like looking up a contact in your phonebook). **`curl -I https://...`** tests the real HTTP response headers.',
+              '**`ufw`** (Uncomplicated Firewall) lets you deny all incoming traffic by default and allow **only** SSH (`22`), HTTP (`80`), and HTTPS (`443`).',
+            ],
+            codeBlocks: [
+              {
+                title: 'Networking, Firewall & File Sync Commands',
+                language: 'bash',
+                code: `# Check DNS A record and HTTP headers
+dig +short cloudopssolution.site
+curl -I https://www.cloudopssolution.site
+
+# Configure a clean server firewall with ufw
+sudo ufw default deny incoming
+sudo ufw allow OpenSSH
+sudo ufw allow 'Nginx Full'   # Ports 80 and 443
+sudo ufw enable
+sudo ufw status
+
+# Sync only changed files to a remote server over SSH (much faster than scp!)
+rsync -avz --progress ./dist/ ubuntu@your-server:/var/www/cloudopssolution/`,
+                explanation:
+                  '`scp` copies every file from scratch every time; **`rsync -avz`** compares timestamps/checksums and transfers *only* the files that changed, compressed (`-z`) over SSH.',
+              },
+            ],
+            callout: {
+              type: 'watch-out',
+              title: 'Always Allow SSH BEFORE Running `ufw enable`!',
+              text: 'If you set `ufw default deny incoming` and run `ufw enable` without running `sudo ufw allow OpenSSH` first, you will immediately lock yourself out of your own cloud server!',
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'Why does `ping` sometimes time out even when a website loads fine in my browser?',
+            a: 'Many cloud firewalls and load balancers block ICMP (`ping`) packets for security while still allowing HTTPS on port `443`. Always test websites with `curl -I` rather than relying solely on `ping`.',
+          },
+        ],
+        exercise: {
+          prompt: 'Which tool transfers a build folder to a remote server while skipping unchanged files to save time and bandwidth?',
+          options: ['ping -c 4', 'rsync -avz', 'ufw status', 'dig +short'],
+          answer: 'rsync -avz',
+          explanation:
+            '`rsync` performs delta transfers—skipping identical files and copying only new or modified bytes.',
+        },
+        toolbox: [
+          '`dig +short domain` checks DNS; `curl -I url` checks real HTTP status.',
+          '`ufw` locks down all ports except SSH (`22`) and web (`80`/`443`).',
+          '`rsync -avz` syncs folders over SSH much faster than `scp`.',
+        ],
+      },
+      {
+        id: 'linux-awk-sed-pipelines',
+        title: 'Log Analytics in One Line: `cut`, `sort`, `uniq`, `awk` & `sed`',
+        subtitle: 'Turning raw 100,000-line server logs into instant answers',
+        readTimeMinutes: 7,
+        storyHook:
+          'Imagine your site suddenly gets 50,000 requests in five minutes. Is it real traffic or one abusive bot hammering your server? You don’t need a Python script—five classic Linux filters piped together give you the Top 10 IPs in one second.',
+        sections: [
+          {
+            heading: 'Picking Columns (`awk`, `cut`), Counting (`sort | uniq -c`) & Replacing Text (`sed`)',
+            body: [
+              '**`awk \'{print $1}\'`** splits each line by spaces and grabs column 1 (in Nginx/Apache logs, column `$1` is the visitor IP address!).',
+              'Note a classic Unix quirk: **`uniq`** only collapses *adjacent* identical lines—so you ALWAYS run **`sort | uniq -c | sort -nr`** (sort first, count duplicates, then sort numerically in reverse!).',
+              '**`sed`** (Stream Editor) finds and replaces text on the fly—handy for updating config values or masking passwords in logs.',
+            ],
+            codeBlocks: [
+              {
+                title: 'Real-World Log & Config Pipelines',
+                language: 'bash',
+                code: `# Find the Top 5 IP addresses hitting your Nginx access log
+awk '{print $1}' /var/log/nginx/access.log | sort | uniq -c | sort -nr | head -n 5
+
+# Extract the 2nd comma-separated column from a CSV file
+cut -d',' -f2 buzzers.csv | sort -u
+
+# Preview replacing "http://" with "https://" in a config file (remove -i to preview first!)
+sed 's|http://|https://|g' nginx.conf
+
+# Edit in-place safely with a .bak backup copy
+sed -i.bak 's/DEBUG=True/DEBUG=False/' .env`,
+                explanation:
+                  'Using `|` as the delimiter in `sed \'s|old|new|g\'` avoids ugly backslash escaping when your text contains URLs with `/`!',
+              },
+            ],
+            callout: {
+              type: 'cloud-bridge',
+              title: 'CloudOps & Data Engineering Bridge',
+              text: 'Before loading a 2 GB raw CSV or server log into Python or a cloud warehouse, `head`, `cut`, `awk`, and `sort -u` let you inspect column delimiters, bad rows, and cardinality in seconds right from the terminal!',
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'Why did `uniq -c` show the same IP multiple times when I didn’t put `sort` before it?',
+            a: '`uniq` only compares each line to the line directly above it for speed. Always pipe through `sort` first (`sort | uniq -c`) so identical lines sit next to each other!',
+          },
+        ],
+        exercise: {
+          prompt: 'Which pipeline prints the top 10 most frequent IP addresses (column 1) from `access.log`?',
+          options: [
+            "awk '{print $1}' access.log | uniq -c | head -n 10",
+            "awk '{print $1}' access.log | sort | uniq -c | sort -nr | head -n 10",
+            "sed 's/$1//' access.log | head -n 10",
+            'cut -f1 access.log | wc -l',
+          ],
+          answer: "awk '{print $1}' access.log | sort | uniq -c | sort -nr | head -n 10",
+          explanation:
+            '`awk` extracts column 1, `sort` groups identical IPs together, `uniq -c` counts them, `sort -nr` ranks highest-to-lowest numerically, and `head -n 10` shows the top 10.',
+        },
+        toolbox: [
+          '`awk \'{print $1}\'` grabs whitespace columns; `cut -d\',\' -f2` grabs CSV columns.',
+          'Always use `sort | uniq -c | sort -nr` to rank top occurrences.',
+          '`sed -i.bak \'s|old|new|g\' file` edits text safely with an automatic backup.',
+        ],
+      },
+    ],
+  },
 ];
