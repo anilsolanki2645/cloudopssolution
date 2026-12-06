@@ -16,7 +16,6 @@ import {
   Flame,
   Trophy,
   Compass,
-  Award,
 } from 'lucide-react';
 import {
   CAREER_PATHS,
@@ -52,7 +51,6 @@ interface HomePageProps {
   totalXp: number;
   onSelectCareerPath: (id: CareerPathId) => void;
   onOpenFlashcards: () => void;
-  onOpenCertificate: () => void;
   onOpenCheatSheets: () => void;
   onOpenTutorials: () => void;
   onOpenTopic: (track: TrackId, chapterId: string, topicId: string) => void;
@@ -67,7 +65,6 @@ export function HomePage({
   totalXp,
   onSelectCareerPath,
   onOpenFlashcards,
-  onOpenCertificate,
   onOpenCheatSheets,
   onOpenTutorials,
   onOpenTopic,
@@ -340,10 +337,6 @@ export function HomePage({
             <button type="button" className="btn-secondary" onClick={onOpenFlashcards}>
               <Sparkles size={15} />
               2-Min Flashcards
-            </button>
-            <button type="button" className="btn-secondary" onClick={onOpenCertificate}>
-              <Award size={15} />
-              Get Certificate
             </button>
             <button type="button" className="btn-secondary" onClick={onOpenCheatSheets}>
               <BookOpen size={15} />

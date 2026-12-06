@@ -6,7 +6,6 @@ import { LiveLabs } from './components/LiveLabs';
 import { TutorialsHub } from './components/TutorialsHub';
 import { SearchModal } from './components/SearchModal';
 import { FlashcardsModal } from './components/FlashcardsModal';
-import { CertificateModal } from './components/CertificateModal';
 import { CheatSheetsModal } from './components/CheatSheetsModal';
 import { Footer } from './components/Footer';
 import { LegalPages, type LegalPageId } from './components/LegalPages';
@@ -49,7 +48,6 @@ export function App() {
   const [activeTopicId, setActiveTopicId] = useState<string>('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [flashcardsOpen, setFlashcardsOpen] = useState(false);
-  const [certificateOpen, setCertificateOpen] = useState(false);
   const [cheatSheetsOpen, setCheatSheetsOpen] = useState(false);
   const [tutorialId, setTutorialId] = useState<string | undefined>(undefined);
   const [completedTutorials, setCompletedTutorials] = useState<Record<string, boolean>>(() => {
@@ -304,7 +302,6 @@ export function App() {
             totalXp={totalXp}
             onSelectCareerPath={handleSelectCareerPath}
             onOpenFlashcards={() => setFlashcardsOpen(true)}
-            onOpenCertificate={() => setCertificateOpen(true)}
             onOpenCheatSheets={() => setCheatSheetsOpen(true)}
             onOpenTutorials={() => openTutorials()}
             onOpenTopic={openTopic}
@@ -376,15 +373,6 @@ export function App() {
           chapters={allChapters}
           completedTopics={completedTopics}
           onCardMastered={handleFlashcardMastered}
-        />
-      )}
-
-      {certificateOpen && (
-        <CertificateModal
-          onClose={() => setCertificateOpen(false)}
-          chapters={allChapters}
-          completedTopics={completedTopics}
-          totalXp={totalXp}
         />
       )}
 
