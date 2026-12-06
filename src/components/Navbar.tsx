@@ -33,7 +33,7 @@ const ALL_TRACK_ITEMS: { id: TrackId; label: string; group: string }[] = [
   { id: 'projects-multicloud', label: 'Projects & Azure/GCP', group: 'Careers & Capstones' },
 ];
 
-export type ActiveView = 'home' | 'track' | 'labs' | 'legal';
+export type ActiveView = 'home' | 'track' | 'labs' | 'tutorials' | 'legal';
 
 interface NavbarProps {
   activeView: ActiveView;
@@ -41,6 +41,7 @@ interface NavbarProps {
   onNavigateHome: () => void;
   onSelectTrack: (track: TrackId) => void;
   onOpenLabs: (tab?: 'sql' | 'python') => void;
+  onOpenTutorials: () => void;
   onOpenSearch: () => void;
   onOpenFlashcards: () => void;
   theme: 'light' | 'dark';
@@ -57,6 +58,7 @@ export function Navbar({
   onNavigateHome,
   onSelectTrack,
   onOpenLabs,
+  onOpenTutorials,
   onOpenSearch,
   onOpenFlashcards,
   theme,
@@ -170,6 +172,14 @@ export function Navbar({
             )}
           </div>
 
+          <button
+            type="button"
+            className={`nav-tab ${activeView === 'tutorials' ? 'active' : ''}`}
+            onClick={onOpenTutorials}
+          >
+            <Layers size={15} />
+            Tutorials
+          </button>
           <button
             type="button"
             className={`nav-tab ${activeView === 'labs' ? 'active' : ''}`}
@@ -343,6 +353,13 @@ export function Navbar({
           onClick={() => onSelectTrack('data-quality-finops')}
         >
           Data Quality &amp; FinOps
+        </button>
+        <button
+          type="button"
+          className={`nav-tab ${activeView === 'tutorials' ? 'active' : ''}`}
+          onClick={onOpenTutorials}
+        >
+          Tutorials
         </button>
         <button
           type="button"

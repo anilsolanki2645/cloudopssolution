@@ -8,6 +8,7 @@ interface FooterProps {
   onOpenLabs: (tab: 'sql' | 'python') => void;
   onOpenLegal: (page: LegalPageId) => void;
   onOpenCheatSheets?: () => void;
+  onOpenTutorials?: () => void;
 }
 
 export function Footer({
@@ -16,6 +17,7 @@ export function Footer({
   onOpenLabs,
   onOpenLegal,
   onOpenCheatSheets,
+  onOpenTutorials,
 }: FooterProps) {
   const year = new Date().getFullYear();
 
@@ -139,6 +141,11 @@ export function Footer({
               <Code2 size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
               Live Python Lab
             </button>
+            {onOpenTutorials && (
+              <button type="button" className="preset-chip" onClick={onOpenTutorials}>
+                Platform Tutorials
+              </button>
+            )}
             {onOpenCheatSheets && (
               <button type="button" className="preset-chip" onClick={onOpenCheatSheets}>
                 Cheat Sheets

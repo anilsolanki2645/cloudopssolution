@@ -3,6 +3,7 @@ import { Navbar, type ActiveView } from './components/Navbar';
 import { HomePage } from './components/HomePage';
 import { TutorialReader } from './components/TutorialReader';
 import { LiveLabs } from './components/LiveLabs';
+import { TutorialsHub } from './components/TutorialsHub';
 import { SearchModal } from './components/SearchModal';
 import { FlashcardsModal } from './components/FlashcardsModal';
 import { CertificateModal } from './components/CertificateModal';
@@ -50,6 +51,15 @@ export function App() {
   const [flashcardsOpen, setFlashcardsOpen] = useState(false);
   const [certificateOpen, setCertificateOpen] = useState(false);
   const [cheatSheetsOpen, setCheatSheetsOpen] = useState(false);
+  const [tutorialId, setTutorialId] = useState<string | undefined>(undefined);
+  const [completedTutorials, setCompletedTutorials] = useState<Record<string, boolean>>(() => {
+    try {
+      const raw = localStorage.getItem('cloudopssolution_tutorials_v1');
+      return raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
+    } catch {
+      return {};
+    }
+  });
   const [gamification, setGamification] = useState<GamificationState>(() => loadGamificationState());
 
   const [labTab, setLabTab] = useState<'sql' | 'python'>('sql');
@@ -101,6 +111,12 @@ export function App() {
       if (hash === 'about' || hash === 'privacy-policy' || hash === 'terms' || hash === 'contact') {
         setLegalPage(hash);
         setActiveView('legal');
+        return;
+      }
+      if (hash === 'tutorials' || hash.startsWith('tutorials/')) {
+        const parts = hash.split('/');
+        setTutorialId(parts[1] || undefined);
+        setActiveView('tutorials');
         return;
       }
       const parts = hash.split('/');
@@ -198,6 +214,27 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const openTutorials = (id?: string) => {
+    window.location.hash = id ? `tutorials/${id}` : 'tutorials';
+    setTutorialId(id);
+    setActiveView('tutorials');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleTutorialComplete = (id: string) => {
+    setCompletedTutorials((prev) => {
+      if (prev[id]) return prev;
+      const next = { ...prev, [id]: true };
+      try {
+        localStorage.setItem('cloudopssolution_tutorials_v1', JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      setGamification((g) => recordLearningActivity(g, 30));
+      return next;
+    });
+  };
+
   const openLegal = (page: LegalPageId) => {
     window.location.hash = page;
     setLegalPage(page);
@@ -247,6 +284,7 @@ export function App() {
         onNavigateHome={navigateHome}
         onSelectTrack={openTrack}
         onOpenLabs={openLabs}
+        onOpenTutorials={() => openTutorials()}
         onOpenSearch={() => setSearchOpen(true)}
         onOpenFlashcards={() => setFlashcardsOpen(true)}
         theme={theme}
@@ -268,6 +306,7 @@ export function App() {
             onOpenFlashcards={() => setFlashcardsOpen(true)}
             onOpenCertificate={() => setCertificateOpen(true)}
             onOpenCheatSheets={() => setCheatSheetsOpen(true)}
+            onOpenTutorials={() => openTutorials()}
             onOpenTopic={openTopic}
             onOpenTrack={openTrack}
             onOpenLabs={openLabs}
@@ -297,6 +336,14 @@ export function App() {
           />
         )}
 
+        {activeView === 'tutorials' && (
+          <TutorialsHub
+            initialTutorialId={tutorialId}
+            completedTutorials={completedTutorials}
+            onTutorialComplete={handleTutorialComplete}
+          />
+        )}
+
         {activeView === 'legal' && (
           <LegalPages
             page={legalPage}
@@ -312,6 +359,7 @@ export function App() {
         onOpenLabs={openLabs}
         onOpenLegal={openLegal}
         onOpenCheatSheets={() => setCheatSheetsOpen(true)}
+        onOpenTutorials={() => openTutorials()}
       />
 
       {searchOpen && (

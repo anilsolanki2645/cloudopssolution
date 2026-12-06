@@ -54,6 +54,7 @@ interface HomePageProps {
   onOpenFlashcards: () => void;
   onOpenCertificate: () => void;
   onOpenCheatSheets: () => void;
+  onOpenTutorials: () => void;
   onOpenTopic: (track: TrackId, chapterId: string, topicId: string) => void;
   onOpenTrack: (track: TrackId) => void;
   onOpenLabs: (tab: 'sql' | 'python') => void;
@@ -68,6 +69,7 @@ export function HomePage({
   onOpenFlashcards,
   onOpenCertificate,
   onOpenCheatSheets,
+  onOpenTutorials,
   onOpenTopic,
   onOpenTrack,
   onOpenLabs,
@@ -187,6 +189,10 @@ export function HomePage({
           <button type="button" className="btn-secondary" onClick={() => onOpenTrack('cloud-de')}>
             <Cloud size={17} />
             Explore Cloud &amp; Data Eng
+          </button>
+          <button type="button" className="btn-secondary" onClick={onOpenTutorials}>
+            <Layers size={17} />
+            Platform Tutorials (Snowflake, AWS, Azure, GCP, Databricks, dbt)
           </button>
           <button type="button" className="btn-secondary" onClick={() => onOpenLabs('sql')}>
             <Terminal size={17} />
