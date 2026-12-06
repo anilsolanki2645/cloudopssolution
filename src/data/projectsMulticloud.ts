@@ -219,4 +219,115 @@ export const projectsMulticloudChapters: Chapter[] = [
       },
     ],
   },
+  {
+    id: 'pm-mod5-gcp-azure-capstones',
+    track: 'projects-multicloud',
+    numberLabel: 'Module 5 (Projects 4–5)',
+    title: 'Multi-Cloud Capstones: GCP & Azure Production Blueprints',
+    tagline: 'Build full end-to-end data platforms on Google Cloud and Microsoft Azure',
+    summary:
+      'Step-by-step portfolio blueprints for Google Cloud (Pub/Sub -> Dataflow -> BigQuery) and Microsoft Azure (ADLS Gen2 -> Fabric/Synapse -> Key Vault).',
+    topics: [
+      {
+        id: 'pm-capstone-gcp-streaming',
+        title: 'Capstone 4 (GCP): Pub/Sub -> Dataflow -> Partitioned BigQuery -> Looker',
+        subtitle: 'Serverless Google Cloud streaming analytics with zero cluster administration',
+        readTimeMinutes: 8,
+        storyHook:
+          'Imagine building a live analytics platform for a mobile game with 2 million daily players—without provisioning a single server. **Google Cloud Pub/Sub + Dataflow + BigQuery** scales automatically from 10 events/sec at 4 AM to 50,000 events/sec at 8 PM!',
+        sections: [
+          {
+            heading: 'End-to-End GCP Architecture & Cost Guardrails',
+            body: [
+              '• **Step 1 — Ingestion (Cloud Pub/Sub):** Mobile clients send JSON events to an HTTPS ingestion API (Cloud Run), which publishes to a global Pub/Sub topic.',
+              '• **Step 2 — Transform & DLQ (Cloud Dataflow):** Serverless Apache Beam parses timestamps, enriches country codes, and routes malformed JSON to a dead-letter GCS bucket.',
+              '• **Step 3 — Warehouse (BigQuery):** Stream into a table `PARTITION BY DATE(event_ts) CLUSTER BY country` with `require_partition_filter = TRUE` so BI analysts never accidentally scan 5 years of history.',
+              '• **Step 4 — Serving (Looker Studio + Authorized Views):** Expose pre-aggregated daily KPIs through an Authorized View.',
+            ],
+            codeBlocks: [
+              {
+                title: 'BigQuery Partitioned & Clustered Capstone DDL',
+                language: 'sql',
+                code: `CREATE TABLE IF NOT EXISTS analytics.game_events (
+  event_id STRING NOT NULL,
+  player_id STRING NOT NULL,
+  country STRING,
+  event_name STRING,
+  event_ts TIMESTAMP NOT NULL
+)
+PARTITION BY DATE(event_ts)
+CLUSTER BY country, event_name
+OPTIONS (require_partition_filter = TRUE);`,
+              },
+            ],
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'When do I need Cloud Dataflow instead of a direct Pub/Sub BigQuery Subscription?',
+            a: 'Use a direct **Pub/Sub BigQuery Subscription** when payloads already match your BigQuery schema. Add **Cloud Dataflow** when you need complex transformations, enrichment, deduplication, or dead-letter routing before writing.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'Which BigQuery table option prevents analysts from accidentally running an expensive full-table scan without a date `WHERE` clause?',
+          options: [
+            'require_partition_filter = TRUE',
+            'AUTO_SUSPEND = 60',
+            'DISTSTYLE ALL',
+            'chmod 600',
+          ],
+          answer: 'require_partition_filter = TRUE',
+          explanation:
+            '`require_partition_filter = TRUE` rejects any query that does not filter on the partition column.',
+        },
+        toolbox: [
+          'Use `PARTITION BY DATE(event_ts)` + `CLUSTER BY` + `require_partition_filter = TRUE` on BigQuery.',
+          'Route malformed streaming JSON to a GCS dead-letter prefix in Dataflow.',
+        ],
+      },
+      {
+        id: 'pm-capstone-azure-lakehouse',
+        title: 'Capstone 5 (Azure): ADLS Gen2 -> Synapse/Fabric -> Key Vault -> Power BI',
+        subtitle: 'Enterprise Microsoft Azure Lakehouse with Managed Identity security',
+        readTimeMinutes: 8,
+        storyHook:
+          'Large enterprises running Microsoft 365 and Power BI almost always build on **Azure**. Here is the exact blueprint connecting **ADLS Gen2**, **Azure Data Factory**, **Fabric/Synapse Delta Lake**, and **Managed Identity** with zero passwords!',
+        sections: [
+          {
+            heading: 'End-to-End Azure Enterprise Flow',
+            body: [
+              '• **Step 1 — Secure Auth (Managed Identity + Key Vault):** Store external API tokens in **Azure Key Vault**; grant ADF and Synapse **Managed Identities** RBAC access (`Storage Blob Data Contributor`, `Key Vault Secrets User`).',
+              '• **Step 2 — Metadata-Driven Ingestion (ADF):** One parameterized Copy pipeline reads a SQL control table and lands raw Bronze files into **ADLS Gen2** (`isHnsEnabled = true`).',
+              '• **Step 3 — Medallion Delta Lake (Fabric / Synapse Spark):** Clean, deduplicate, and `MERGE INTO` Silver & Gold Delta tables.',
+              '• **Step 4 — BI Serving (Power BI Direct Lake):** Power BI reads Gold Delta Parquet files directly from OneLake/ADLS with sub-second visuals.',
+            ],
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'Why enable Hierarchical Namespace (`isHnsEnabled = true`) on ADLS Gen2?',
+            a: 'Without Hierarchical Namespace, Blob Storage simulates folders using flat object keys—meaning renaming a directory with 10,000 Parquet files requires copying 10,000 objects. ADLS Gen2 makes directory renames and Spark/Delta commits atomic and instant!',
+          },
+        ],
+        exercise: {
+          prompt:
+            'How should Azure Data Factory and Synapse authenticate to ADLS Gen2 and Key Vault in production without storing connection strings?',
+          options: [
+            'Microsoft Entra Managed Identity with RBAC roles',
+            'Hardcoded SAS tokens committed to Git',
+            'Public anonymous blob containers',
+            'Shared personal Hotmail accounts',
+          ],
+          answer: 'Microsoft Entra Managed Identity with RBAC roles',
+          explanation:
+            'Managed Identities issue automatic short-lived Entra ID tokens with zero secrets to rotate.',
+        },
+        toolbox: [
+          'Always enable **Hierarchical Namespace (`isHnsEnabled = true`)** for ADLS Gen2 Data Lakes.',
+          'Use **Managed Identity + Key Vault** instead of SAS tokens or storage account keys.',
+        ],
+      },
+    ],
+  },
 ];

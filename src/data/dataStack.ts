@@ -88,6 +88,103 @@ ranked.write.mode("overwrite").partitionBy("country_code").parquet("s3://cloudop
           'Use `F.broadcast(small_df)` for big-to-small joins and `Window` functions for per-group rankings.',
         ],
       },
+      {
+        id: 'ds-spark-partitions-skew',
+        title: 'Spark Memory, Repartition vs. Coalesce & Fixing Data Skew (Salting & AQE)',
+        subtitle: 'Why 199 Spark tasks finish in 10 seconds while 1 straggler task hangs for 45 minutes',
+        readTimeMinutes: 10,
+        storyHook:
+          'You launch a PySpark job on 20 executors. In the Spark UI, 199 out of 200 tasks finish in 12 seconds—and then task #200 sits at **99% complete** for 40 minutes before crashing with `OutOfMemoryError`! Welcome to **Data Skew** and partition sizing, the #1 real-world Spark bottleneck.',
+        sections: [
+          {
+            heading: '1. Executor Memory & Partitions: The Goldilocks Rule',
+            body: [
+              '• **Executor Memory Split:** Each Spark executor divides its JVM heap into **Execution Memory** (shuffles, joins, sorts), **Storage Memory** (cached DataFrames), and **User/Reserved Memory**. If a single partition is larger than Execution Memory, Spark spills to disk (slow) or crashes with `OOM`.',
+              '• **Target Partition Size (~128 MB):** Too many tiny files (e.g., 50,000 × 10 KB files) create massive scheduler overhead; too few giant partitions (e.g., 4 × 10 GB) leave 16 CPU cores sitting idle.',
+              '• **`repartition(n)` vs. `coalesce(n)`:** `repartition(n)` does a **full network shuffle** to evenly redistribute data (use when **increasing** partitions or balancing skewed data). `coalesce(n)` **avoids a full shuffle** by merging adjacent partitions on the same executor (use only when **decreasing** partitions right before writing to S3!).',
+            ],
+            tablePreview: {
+              title: 'repartition() vs. coalesce() at a Glance',
+              columns: ['Method', 'Triggers Full Shuffle?', 'Can Increase Partitions?', 'Best Use Case'],
+              rows: [
+                ['repartition(200)', 'Yes (expensive)', 'Yes', 'Re-balancing uneven data or increasing parallelism'],
+                ['coalesce(10)', 'No (merges locally)', 'No (only reduces)', 'Reducing tiny output files before .write.parquet()'],
+              ],
+            },
+          },
+          {
+            heading: '2. Fixing Data Skew: AQE & Key Salting',
+            body: [
+              '• **What is Data Skew?** Suppose 80% of your `orders` have `customer_id = "GUEST_USER"`. During a `groupBy` or `join` on `customer_id`, Spark hashes `"GUEST_USER"` to **one single partition**, overloading one executor while the rest do nothing!',
+              '• **Fix 1 — Adaptive Query Execution (AQE, on by default in Spark 3.2+):** Spark inspects shuffle statistics at runtime, automatically **splits skewed partitions** into smaller sub-partitions, and dynamically coalesces tiny shuffle partitions.',
+              '• **Fix 2 — Key Salting (When AQE isn’t enough):** Append a random salt (`0..N-1`) to the hot key on the big table, and explode the small lookup table `N` times with all salt values so the hot key spreads evenly across `N` executors!',
+            ],
+            codeBlocks: [
+              {
+                title: 'Enabling AQE + Manual Key Salting in PySpark',
+                language: 'python',
+                code: `from pyspark.sql import SparkSession
+from pyspark.sql import functions as F
+
+spark = (
+    SparkSession.builder.appName("SkewFix")
+    # 1) Adaptive Query Execution (AQE) handles most skew automatically
+    .config("spark.sql.adaptive.enabled", "true")
+    .config("spark.sql.adaptive.skewJoin.enabled", "true")
+    .config("spark.sql.adaptive.coalescePartitions.enabled", "true")
+    .getOrCreate()
+)
+
+# 2) Manual Key Salting for extreme groupBy/join skew (spread across 10 buckets)
+SALT_BUCKETS = 10
+salted_orders = orders.withColumn(
+    "salted_key",
+    F.concat(F.col("customer_id"), F.lit("_"), (F.rand() * SALT_BUCKETS).cast("int")),
+)
+
+# Two-stage aggregation: aggregate by salted_key first, then roll up by customer_id
+partial = salted_orders.groupBy("salted_key", "customer_id").agg(F.sum("amount").alias("partial_sum"))
+final_totals = partial.groupBy("customer_id").agg(F.sum("partial_sum").alias("total_amount"))
+
+# Clean output: coalesce down to avoid 200 tiny S3 files
+final_totals.coalesce(8).write.mode("overwrite").parquet("s3://cloudopssolution-gold/customer_totals/")`,
+                explanation:
+                  'Two-stage salting breaks the `"GUEST_USER"` bottleneck across 10 executors in stage 1, then sums the 10 tiny partial totals in stage 2.',
+              },
+            ],
+            callout: {
+              type: 'watch-out',
+              title: 'Never Call `.coalesce(1)` on a 100 GB Dataset!',
+              text: '`.coalesce(1)` forces all 100 GB through a **single executor** to write one file—usually causing an `OutOfMemoryError`. Aim for ~128 MB–256 MB per output file instead.',
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'If `coalesce()` avoids a shuffle, why wouldn’t I use `coalesce(200)` to go from 10 partitions up to 200?',
+            a: '`coalesce()` can only **reduce** the number of partitions by merging existing ones. Calling `coalesce(200)` on a 10-partition DataFrame silently leaves it at 10 partitions! Use `repartition(200)` to increase partitions.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'Your PySpark `join` on `user_id` has 199 tasks finishing in 5 seconds, while 1 task handles 90% of the rows and crashes with OOM. Which combination directly solves this?',
+          options: [
+            'Enable Spark AQE skewJoin or apply Key Salting to spread the hot key across multiple partitions',
+            'Call .coalesce(1) before the join',
+            'Disable Adaptive Query Execution and set shuffle partitions to 1',
+            'Convert the DataFrame to a Python dictionary with .collect()',
+          ],
+          answer:
+            'Enable Spark AQE skewJoin or apply Key Salting to spread the hot key across multiple partitions',
+          explanation:
+            'One straggler task crashing with OOM is classic **data skew**. AQE `skewJoin` splits skewed partitions automatically, and Key Salting spreads hot keys across multiple executors.',
+        },
+        toolbox: [
+          'Aim for ~128 MB partitions; use `repartition(n)` to balance/increase and `coalesce(n)` to shrink before writing.',
+          'Enable **AQE** (`spark.sql.adaptive.enabled`) so Spark auto-splits skewed joins and merges tiny shuffle partitions.',
+          'Use **two-stage Key Salting** when a single hot key causes a straggler task.',
+        ],
+      },
     ],
   },
   {
@@ -174,6 +271,102 @@ daily_orders_etl()`,
           'Design every task to be **idempotent** so retries and backfills never duplicate rows.',
         ],
       },
+      {
+        id: 'ds-airflow-sensors-xcoms',
+        title: 'Airflow Sensors, Deferrable Operators, XComs & Dynamic Task Mapping',
+        subtitle: 'Waiting for S3 files without wasting worker slots—and fanning out tasks dynamically',
+        readTimeMinutes: 9,
+        storyHook:
+          'Suppose an upstream vendor drops 12 regional CSV files into S3 at an unpredictable time between 1:00 AM and 4:00 AM. If you use a classic `poke` Sensor, your Airflow worker sits frozen for 3 hours doing nothing! And what if tomorrow there are 25 files instead of 12? **Deferrable Operators** and **Dynamic Task Mapping** solve both.',
+        sections: [
+          {
+            heading: '1. Sensors: `poke` vs. `reschedule` vs. Deferrable (`deferrable=True`)',
+            body: [
+              '• **Classic `mode="poke"`:** Holds an Airflow worker slot hostage the entire time it sleeps between checks—fine for a 30-second wait, terrible for a 2-hour wait!',
+              '• **`mode="reschedule"`:** Releases the worker slot between checks and wakes up every `poke_interval` seconds.',
+              '• **Deferrable Operators (`deferrable=True`, Airflow 2.2+):** Hands the wait off to Airflow’s lightweight async **Triggerer** process! One Triggerer can watch **thousands** of S3 keys or Glue jobs simultaneously using almost zero CPU/RAM.',
+            ],
+            tablePreview: {
+              title: 'Choosing the Right Airflow Wait Mode',
+              columns: ['Mode', 'Holds Worker Slot?', 'Best For'],
+              rows: [
+                ['mode="poke"', 'Yes (the entire wait)', 'Short waits (< 2 minutes) with frequent checks'],
+                ['mode="reschedule"', 'Only during each check', 'Medium/long waits when Triggerer is not used'],
+                ['deferrable=True', 'No (runs on async Triggerer)', 'Production cloud waits (S3, BigQuery, Databricks, Glue)'],
+              ],
+            },
+          },
+          {
+            heading: '2. XComs & Dynamic Task Mapping (`.expand()`)',
+            body: [
+              '• **XComs Under the Hood:** When a `@task` returns a value (like `["us.csv", "eu.csv"]`), Airflow serializes it into the metadata DB (`xcom` table). Keep XComs small (strings, counts, S3 URIs)—never DataFrames!',
+              '• **Dynamic Task Mapping (`.expand()`):** Instead of hardcoding 3 parallel tasks, let an upstream task return a list of files at runtime and call `process_file.expand(s3_key=files)`—Airflow spawns one mapped task instance per file automatically!',
+            ],
+            codeBlocks: [
+              {
+                title: 'Deferrable S3 Sensor + Dynamic Task Mapping (`.expand()`)',
+                language: 'python',
+                code: `from datetime import datetime
+from airflow.decorators import dag, task
+from airflow.providers.amazon.aws.sensors.s3 import S3KeySensor
+
+@dag(dag_id="dynamic_s3_ingest", start_date=datetime(2026, 1, 1), schedule="@daily", catchup=False)
+def dynamic_s3_ingest():
+    wait_for_manifest = S3KeySensor(
+        task_id="wait_for_manifest",
+        bucket_name="cloudopssolution-bronze",
+        bucket_key="incoming/{{ ds }}/_SUCCESS",
+        poke_interval=60,
+        timeout=60 * 60 * 4,
+        deferrable=True,  # Frees worker slot while waiting on Triggerer!
+    )
+
+    @task
+    def list_regions(ds: str | None = None) -> list[str]:
+        # Returned list is stored in XCom and drives dynamic fan-out
+        return [f"incoming/{ds}/us.parquet", f"incoming/{ds}/eu.parquet", f"incoming/{ds}/apac.parquet"]
+
+    @task
+    def process_region(s3_key: str) -> str:
+        print(f"Processing {s3_key}")
+        return s3_key
+
+    files = list_regions()
+    wait_for_manifest >> files
+    process_region.expand(s3_key=files)  # Spawns 1 parallel task per file!
+
+dynamic_s3_ingest()`,
+                explanation:
+                  'If `list_regions` returns 3 keys today and 15 keys tomorrow, `.expand()` automatically scales the mapped tasks without changing any DAG code.',
+              },
+            ],
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'What happens if I pass `deferrable=True` but forgot to run the `airflow triggerer` service?',
+            a: 'Tasks will stay stuck in the **`deferred`** state forever! Make sure the `triggerer` container/process is running in your Airflow deployment (MWAA, Astronomer, and Docker Compose include it).',
+          },
+        ],
+        exercise: {
+          prompt:
+            'Your DAG needs to wait up to 3 hours for an upstream S3 file and then process a variable list of 5–50 files returned at runtime. Which Airflow features should you combine?',
+          options: [
+            'A Deferrable S3KeySensor (deferrable=True) + Dynamic Task Mapping (.expand())',
+            'A poke-mode Sensor + time.sleep(10800) inside a PythonOperator',
+            'Storing all 50 Parquet files inside an XCom list',
+            'Setting catchup=True with max_active_runs=1',
+          ],
+          answer: 'A Deferrable S3KeySensor (deferrable=True) + Dynamic Task Mapping (.expand())',
+          explanation:
+            '`deferrable=True` frees worker slots during the 3-hour wait, and `.expand()` dynamically creates one parallel task per runtime S3 key.',
+        },
+        toolbox: [
+          'Use `deferrable=True` (or `mode="reschedule"`) on Sensors so long waits don’t starve Airflow workers.',
+          'Keep XComs lightweight (URIs, small lists, metadata) and never serialize full datasets.',
+          'Use `.expand()` (Dynamic Task Mapping) to fan out parallel tasks from a runtime list.',
+        ],
+      },
     ],
   },
   {
@@ -249,6 +442,98 @@ GROUP BY 1`,
           'Use `{{ ref(...) }}` for lineage and `schema.yml` (`unique`, `not_null`, `accepted_values`) for automated data tests.',
         ],
       },
+      {
+        id: 'ds-dbt-snapshots-macros',
+        title: 'dbt Snapshots (SCD Type 2), Jinja Macros & Slim CI (`state:modified+`)',
+        subtitle: 'Tracking historical row changes, eliminating repetitive SQL, and running fast PR checks',
+        readTimeMinutes: 9,
+        storyHook:
+          'A customer changes their subscription tier from `free` to `pro` on Tuesday. If your `dim_customers` table simply overwrites the row, Finance asks: *"Wait—how many `pro` users did we have last month?"* and you have no idea! **dbt Snapshots** automatically track full row history (SCD Type 2), while **Macros** and **Slim CI** keep large dbt projects DRY and fast.',
+        sections: [
+          {
+            heading: '1. dbt Snapshots: Effortless SCD Type 2 History',
+            body: [
+              '• **What a Snapshot Does:** Each time `dbt snapshot` runs, dbt compares the source table to the snapshot table and adds `dbt_valid_from`, `dbt_valid_to` (`NULL` for the current row), and `dbt_scd_id` columns automatically.',
+              '• **`strategy="timestamp"` (preferred):** Tracks changes using a reliable `updated_at` column.',
+              '• **`strategy="check"`:** Compares a list of `check_cols` (or `all`) when the source table lacks an `updated_at` timestamp.',
+            ],
+            codeBlocks: [
+              {
+                title: 'snapshots/snap_customers.sql (SCD Type 2)',
+                language: 'sql',
+                code: `{% snapshot snap_customers %}
+
+{{
+    config(
+        target_schema='snapshots',
+        unique_key='customer_id',
+        strategy='timestamp',
+        updated_at='updated_at',
+        invalidate_hard_deletes=True
+    )
+}}
+
+SELECT
+    customer_id,
+    email,
+    plan_tier,
+    updated_at
+FROM {{ source('app_db', 'customers') }}
+
+{% endsnapshot %}`,
+                explanation:
+                  'When `customer_id=42` upgrades from `free` to `pro`, dbt closes the old row (`dbt_valid_to = now`) and inserts a new active row (`dbt_valid_to = NULL`).',
+              },
+            ],
+          },
+          {
+            heading: '2. Jinja Macros & Slim CI (`state:modified+`)',
+            body: [
+              '• **Jinja Macros (`macros/*.sql`):** Reusable SQL functions—e.g., `{{ cents_to_dollars("amount_cents") }}`—so you never copy-paste `ROUND(col / 100.0, 2)` across 30 models.',
+              '• **Slim CI (`--select state:modified+ --defer`):** In a 500-model dbt repo, running `dbt build` on every Pull Request takes 40 minutes and costs a fortune. Slim CI compares your PR against production’s `manifest.json` and **only runs models you changed plus their downstream children** (`+`), deferring unchanged upstream tables to `prod`!',
+            ],
+            codeBlocks: [
+              {
+                title: 'Reusable Macro + Slim CI GitHub Actions Command',
+                language: 'bash',
+                code: `# 1) Inside macros/currency.sql:
+# {% macro cents_to_dollars(column_name, precision=2) %}
+#     ROUND({{ column_name }} / 100.0, {{ precision }})
+# {% endmacro %}
+
+# 2) In CI on a Pull Request (only build/test modified models + downstream):
+dbt build --select state:modified+ --defer --state ./prod-artifacts/`,
+                explanation:
+                  '`--defer --state ./prod-artifacts/` tells dbt to read unchanged upstream models straight from production instead of rebuilding all 500 models in your PR schema.',
+              },
+            ],
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'Can I query a snapshot like a normal table in downstream dbt models?',
+            a: 'Yes! Use `{{ ref("snap_customers") }}`. Filter `WHERE dbt_valid_to IS NULL` for the current state, or `WHERE order_date BETWEEN dbt_valid_from AND COALESCE(dbt_valid_to, \'9999-12-31\')` for point-in-time joins!',
+          },
+        ],
+        exercise: {
+          prompt:
+            'Your dbt project has 600 models, and running `dbt build` on every Pull Request takes 45 minutes. Which dbt feature runs only the changed models and their downstream dependents?',
+          options: [
+            'Slim CI with --select state:modified+ --defer --state <prod_manifest_dir>',
+            'Setting materialized="ephemeral" on every model',
+            'Deleting schema.yml tests before opening a PR',
+            'Running dbt snapshot on every SELECT query',
+          ],
+          answer: 'Slim CI with --select state:modified+ --defer --state <prod_manifest_dir>',
+          explanation:
+            '`state:modified+` selects only modified nodes and their downstream dependents (`+`), while `--defer` points upstream references to existing production tables.',
+        },
+        toolbox: [
+          'Use **dbt Snapshots** (`timestamp` or `check` strategy) for automatic SCD Type 2 history.',
+          'Extract repeated SQL expressions into **Jinja Macros** inside `macros/`.',
+          'Speed up PR checks with **Slim CI** (`dbt build --select state:modified+ --defer --state ...`).',
+        ],
+      },
     ],
   },
   {
@@ -308,6 +593,96 @@ GROUP BY 1`,
         toolbox: [
           'Snowflake separates Storage from Virtual Warehouses + supports Time Travel and Zero-Copy Clones.',
           'Apache Iceberg / Delta Lake bring ACID transactions, `MERGE`/`DELETE`, and Time Travel onto open S3 Parquet files.',
+        ],
+      },
+      {
+        id: 'ds-iceberg-compaction-branching',
+        title: 'Apache Iceberg Compaction, Partition Evolution & Zero-Copy WAP Branching',
+        subtitle: 'Keeping Iceberg tables fast in production—and testing data safely before publishing',
+        readTimeMinutes: 9,
+        storyHook:
+          'Streaming Kafka events into Apache Iceberg every 60 seconds feels magical—until 3 months later when your table has **2 million tiny 50 KB Parquet files** and Athena queries crawl! Worse, what if a buggy ETL write publishes bad rows directly to `main`? Iceberg’s **Compaction**, **Partition Evolution**, and **Write-Audit-Publish (WAP) Branching** solve both.',
+        sections: [
+          {
+            heading: '1. Compaction & Snapshot Expiration (Table Maintenance)',
+            body: [
+              '• **The Small Files Problem:** Frequent micro-batch writes create thousands of tiny Parquet files and delete-files (position/equality deletes), slowing down query planning and S3 `GET` calls.',
+              '• **Compaction (`rewrite_data_files`):** Periodically merges tiny files into optimal **128 MB–512 MB** Parquet files in the background without blocking readers!',
+              '• **Expire Snapshots (`expire_snapshots`):** Old snapshots enable Time Travel, but keeping 10,000 snapshots bloats metadata and blocks S3 garbage collection. Expire snapshots older than e.g. 7 days, then run `remove_orphan_files`.',
+            ],
+            codeBlocks: [
+              {
+                title: 'Iceberg Maintenance Procedures in Spark SQL',
+                language: 'sql',
+                code: `-- 1) Compact small files into ~256 MB Parquet files
+CALL glue_catalog.system.rewrite_data_files(
+    table => 'prod.events',
+    options => map('target-file-size-bytes', '268435456')
+);
+
+-- 2) Expire snapshots older than 7 days to free old S3 files
+CALL glue_catalog.system.expire_snapshots(
+    table => 'prod.events',
+    older_than => TIMESTAMP '2026-11-29 00:00:00'
+);`,
+                explanation:
+                  'Schedule `rewrite_data_files` and `expire_snapshots` daily or weekly via Airflow/Glue (or enable AWS Glue Iceberg automated compaction).',
+              },
+            ],
+          },
+          {
+            heading: '2. Hidden Partitioning, Partition Evolution & WAP Branching',
+            body: [
+              '• **Partition Evolution:** Started with `days(event_ts)`, then data grew 100× and you need `hours(event_ts)`? In Iceberg, `ALTER TABLE ... ADD PARTITION FIELD hours(event_ts)` updates the spec **without rewriting historical data**!',
+              '• **Write-Audit-Publish (WAP) Branching:** Just like Git branches for code, Iceberg supports **zero-copy data branches**! Write nightly ETL to a `staging_audit` branch, run data quality checks (`COUNT(*)`, `NULL` checks), and **fast-forward merge** into `main` only if all checks pass.',
+            ],
+            codeBlocks: [
+              {
+                title: 'Zero-Copy Write-Audit-Publish (WAP) Pattern in Iceberg',
+                language: 'sql',
+                code: `-- 1) Create an isolated branch (zero bytes copied!)
+ALTER TABLE prod.orders CREATE BRANCH IF NOT EXISTS audit_2026_12_06;
+
+-- 2) Write new batch to the branch (production readers on 'main' see nothing yet)
+INSERT INTO prod.orders.branch_audit_2026_12_06
+SELECT * FROM staging.new_orders;
+
+-- 3) Run quality audit on the branch; if clean, fast-forward 'main' atomically!
+CALL glue_catalog.system.fast_forward('prod.orders', 'main', 'audit_2026_12_06');`,
+                explanation:
+                  'If the quality audit fails, you simply drop the branch—production dashboards on `main` never saw a single corrupt row.',
+              },
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Iceberg Branching = Git for Your Data Lakehouse',
+              text: 'Because Iceberg snapshots are immutable metadata pointers, creating a branch and fast-forwarding `main` are **instantaneous metadata operations**—zero terabytes copied.',
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'After running `DELETE FROM prod.orders WHERE ...`, why didn’t my S3 bucket size shrink right away?',
+            a: 'Iceberg keeps the old data files around for **Time Travel** until you run `expire_snapshots` (and `remove_orphan_files`). Only expired, unreferenced files are physically deleted from S3.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'You want to write nightly ETL data into an Apache Iceberg table, run automated quality checks on it, and only expose it to BI users if all checks pass—without copying terabytes of data. Which pattern fits best?',
+          options: [
+            'Write-Audit-Publish (WAP) using an Iceberg branch and fast_forward to main',
+            'Copying the entire S3 bucket to a second bucket every night',
+            'Disabling Iceberg snapshots',
+            'Running coalesce(1) directly on the live main table before testing',
+          ],
+          answer: 'Write-Audit-Publish (WAP) using an Iceberg branch and fast_forward to main',
+          explanation:
+            'Iceberg branches are zero-copy metadata pointers: write to an audit branch, validate, and atomically `fast_forward` `main` only when checks pass.',
+        },
+        toolbox: [
+          'Run `rewrite_data_files` (compaction) and `expire_snapshots` regularly to prevent small-file slowdowns.',
+          'Use **Partition Evolution** to change granularity (`days` -> `hours`) without rewriting old data.',
+          'Adopt **WAP Branching** (`CREATE BRANCH` -> audit -> `fast_forward`) so bad writes never hit `main`.',
         ],
       },
     ],

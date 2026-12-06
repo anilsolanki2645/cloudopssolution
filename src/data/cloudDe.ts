@@ -130,6 +130,82 @@ export const cloudDeChapters: Chapter[] = [
           'Enforce Least Privilege via IAM Roles and never hardcode DB credentials in source control.',
         ],
       },
+      {
+        id: 'cloud-regions-az-ha',
+        title: 'Regions, Availability Zones & High Availability Explained Simply',
+        subtitle: 'Multi-AZ vs. Multi-Region, RTO vs. RPO, and designing systems that survive outages',
+        readTimeMinutes: 8,
+        storyHook:
+          'Imagine running a hospital in a city. You would never put the main power line and the backup generator in the exact same room—if a fire hits that room, both fail together! Cloud High Availability works on that exact same common-sense rule.',
+        sections: [
+          {
+            heading: '1. Regions vs. Availability Zones (The Building Analogy)',
+            body: [
+              '**Real-life analogy:** Think of a **Region** as a **city** (like Virginia, Frankfurt, or Tokyo), and each **Availability Zone (AZ)** inside that Region as a **separate concrete building miles apart**—each with its own independent power grid, cooling system, and fiber-optic internet.',
+              '**Step 1 — Pick your Region:** Choose a Region close to your users (for low latency) and compliant with local data-residency laws (e.g., keeping EU customer data inside `eu-central-1`).',
+              '**Step 2 — Spread across AZs:** A Region typically has **3 or more AZs** connected by ultra-fast private fiber (< 2 ms latency). If a storm knocks out Building A (AZ-1), Building B (AZ-2) keeps serving traffic without skipping a beat.',
+            ],
+            callout: {
+              type: 'anatomy',
+              title: 'Never Confuse Durability with Availability',
+              text: 'Object storage like S3 automatically copies your files across 3+ AZs by default (11 nines of durability). Compute (VMs, containers, RDS databases) does NOT automatically span multiple AZs unless you explicitly configure Multi-AZ!',
+            },
+          },
+          {
+            heading: '2. Multi-AZ vs. Multi-Region Architectures',
+            body: [
+              '**Multi-AZ (High Availability inside one city):** You run active web servers across AZ-1 and AZ-2 behind a Load Balancer, plus a synchronous standby database in AZ-2. If AZ-1 fails, failover takes **30–60 seconds** with **zero data loss**.',
+              '**Multi-Region (Disaster Recovery across cities):** You replicate backups or read replicas to a completely different geographic Region (e.g., `us-east-1` -> `us-west-2`). This protects against rare, catastrophic region-wide events or lets global users read from the closest continent.',
+            ],
+            tablePreview: {
+              title: 'Multi-AZ vs. Multi-Region Compared',
+              columns: ['Dimension', 'Multi-AZ', 'Multi-Region'],
+              rows: [
+                ['Protects Against', 'Single data-center power/network failure', 'Entire geographic region outage / disaster'],
+                ['Replication Latency', 'Synchronous (< 2 ms)', 'Asynchronous (seconds to minutes)'],
+                ['Cost & Complexity', 'Low–Moderate (standard for production)', 'Higher (cross-region data transfer + duplicate infra)'],
+                ['Data Loss Risk', 'Zero (synchronous standby)', 'Small window (depends on replication lag)'],
+              ],
+            },
+          },
+          {
+            heading: '3. RTO vs. RPO: The Two Numbers Every Architect Must Know',
+            body: [
+              '**RPO (Recovery Point Objective) — "How much data can we afford to lose?"** Measured backwards in time from the crash. If backups run every 1 hour, your worst-case RPO is **1 hour** of lost transactions. Synchronous Multi-AZ gives **RPO = 0**.',
+              '**RTO (Recovery Time Objective) — "How long can we afford to be offline?"** Measured forward in time until service is restored. Restoring a database from a cold snapshot might take 45 minutes (RTO = 45 min), while Multi-AZ automatic failover takes ~60 seconds (RTO = 1 min).',
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Easy Memory Trick for RTO & RPO',
+              text: '**RPO** = **P**ast data loss ("Point in time" of your last backup). **RTO** = **T**ime to get back online ("Time" until recovery). Lowering either closer to zero costs more money!',
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'If Multi-Region is safer than Multi-AZ, why doesn’t every company run Multi-Region Active-Active?',
+            a: 'Cross-region replication adds network latency, doubles infrastructure bills, introduces cross-region data transfer fees, and makes database write conflicts much harder to solve. Most apps start with **Multi-AZ + cross-region backups** and only go Active-Active Multi-Region when strict SLAs require it.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'Your finance team says: "If our primary database crashes, we can tolerate at most 5 minutes of lost transactions, and the system must be back online within 15 minutes." Which metric is the 5 minutes and which is the 15 minutes?',
+          options: [
+            'RPO = 5 minutes; RTO = 15 minutes',
+            'RTO = 5 minutes; RPO = 15 minutes',
+            'Both are Multi-AZ SLAs',
+            'RPO = 15 minutes; Durability = 5 minutes',
+          ],
+          answer: 'RPO = 5 minutes; RTO = 15 minutes',
+          explanation:
+            'RPO (Recovery Point Objective) measures maximum tolerable data loss (5 minutes of transactions), while RTO (Recovery Time Objective) measures maximum tolerable downtime (15 minutes to restore service).',
+        },
+        toolbox: [
+          'Regions = geographic cities; Availability Zones (AZs) = isolated buildings with independent power & network.',
+          'Multi-AZ handles everyday data-center failures with zero data loss; Multi-Region handles regional disasters.',
+          'RPO = max acceptable data loss (past); RTO = max acceptable downtime (recovery time).',
+        ],
+      },
     ],
   },
   {
@@ -248,6 +324,102 @@ print("SQL:", stmt)`,
           'Python handles ingestion, streaming/generators, API calls, error recovery, and orchestration.',
           'SQL handles schema constraints, normalization, relational joins, aggregations, views, ACID safety, and RBAC.',
           'Cloud provides durable object storage, managed databases, IAM boundaries, and elastic scaling.',
+        ],
+      },
+      {
+        id: 'de-idempotency-backfills',
+        title: 'Idempotency, Backfills & Late-Arriving Data in Production Pipelines',
+        subtitle: 'Why re-running a failed job must never double-count revenue',
+        readTimeMinutes: 9,
+        storyHook:
+          'It is 2:00 AM and your daily sales pipeline fails halfway through. You click "Re-run." If your pipeline blindly runs `INSERT INTO daily_revenue`, yesterday’s \$100,000 in sales suddenly becomes \$200,000 on the CEO’s dashboard! Production pipelines must be safe to re-run.',
+        sections: [
+          {
+            heading: '1. What Is Idempotency? (The Elevator Button Rule)',
+            body: [
+              '**Real-life analogy:** An **elevator call button** is idempotent—pressing it once calls the elevator; pressing it 10 times produces the exact same outcome (one elevator arrives). A **vending machine coin slot** is NOT idempotent—inserting \$1 twice charges you \$2!',
+              'In Data Engineering, an **idempotent pipeline** guarantees that running the same job for `2026-05-01` **once, twice, or ten times** produces the **exact same final rows** with zero duplicates.',
+            ],
+            callout: {
+              type: 'watch-out',
+              title: 'Why Plain APPEND Breaks in Production',
+              text: 'If a job writes 50,000 rows and crashes on row 50,001, a naive `INSERT` or `df.write.mode("append")` leaves partial dirty data behind. Re-running it creates duplicates!',
+            },
+          },
+          {
+            heading: '2. Two Battle-Tested Idempotent Write Patterns',
+            body: [
+              '**Pattern A — Delete + Insert (Partition Overwrite):** Delete only the target date partition (`WHERE order_date = \'2026-05-01\'`), then insert the freshly computed rows inside a single transaction (or overwrite that S3 date partition). Simple, fast, and 100% repeatable.',
+              '**Pattern B — SQL MERGE (Upsert):** Match incoming rows against existing rows by primary key (`order_id`). If the row exists, `UPDATE` it; if it is new, `INSERT` it. Ideal when records arrive out of order or get updated later.',
+            ],
+            codeBlocks: [
+              {
+                title: 'Idempotent SQL Patterns: Delete+Insert vs. MERGE',
+                language: 'sql',
+                code: `-- Pattern A: Idempotent Partition Replace (inside a transaction)
+BEGIN;
+DELETE FROM analytics.daily_orders WHERE order_date = '2026-05-01';
+INSERT INTO analytics.daily_orders
+SELECT order_id, order_date, amount
+FROM staging.raw_orders
+WHERE order_date = '2026-05-01';
+COMMIT;
+
+-- Pattern B: Idempotent Upsert with MERGE
+MERGE INTO analytics.daily_orders AS target
+USING staging.raw_orders AS src
+ON target.order_id = src.order_id
+WHEN MATCHED THEN
+  UPDATE SET target.amount = src.amount, target.order_date = src.order_date
+WHEN NOT MATCHED THEN
+  INSERT (order_id, order_date, amount)
+  VALUES (src.order_id, src.order_date, src.amount);`,
+                explanation:
+                  'Both patterns ensure that re-running the job for the same day or same batch of order_ids never creates duplicate revenue.',
+              },
+            ],
+          },
+          {
+            heading: '3. Backfills, Watermarks & Late-Arriving Data',
+            body: [
+              '**Backfills:** When you fix a bug in your transformation logic, you often need to recompute the last 30 or 90 days of history. Parameterize your pipeline by `execution_date` (never hardcode `CURRENT_DATE`!) so you can cleanly loop over past dates.',
+              '**Watermarks:** Instead of scanning the whole table every night, store the `last_processed_timestamp` (a **high-watermark**) in a metadata table, and only pull rows where `updated_at > last_watermark`.',
+              '**Late-Arriving Data:** Mobile apps offline on a subway might send Monday’s events on Wednesday! Use a **lookback window** (e.g., reprocess the last **3 days** on every daily run using `MERGE` or partition overwrite) so late events are cleanly absorbed.',
+            ],
+            tablePreview: {
+              title: 'Production Reliability Patterns at a Glance',
+              columns: ['Problem', 'Naive Approach (Breaks)', 'Production Pattern'],
+              rows: [
+                ['Job crashes & retries', 'Plain INSERT / append', 'Delete+Insert partition or MERGE (Upsert)'],
+                ['Bug fix in past data', 'Hardcoded TODAY() SQL', 'Parameterized execution_date for backfills'],
+                ['Delayed mobile events', 'Read only today’s timestamp', '3-day lookback window + event_time partitioning'],
+              ],
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'Why not just run `SELECT DISTINCT *` at the end of every query to hide duplicates?',
+            a: '`SELECT DISTINCT` masks bugs temporarily, burns massive compute scanning duplicates, and fails if a row was *updated* (e.g., order status changed from `pending` to `refunded`, creating two distinct rows for the same `order_id`). Fix idempotency at write time!',
+          },
+        ],
+        exercise: {
+          prompt:
+            'A mobile analytics pipeline runs every night at midnight, but users on airplanes often upload yesterday’s events 24–48 hours late. Which design ensures late events are included without duplicating already-loaded rows?',
+          options: [
+            'Reprocess a 3-day lookback window using idempotent MERGE or partition overwrite',
+            'Switch from Parquet to uncompressed CSV',
+            'Use plain APPEND mode with CURRENT_DATE()',
+            'Disable retries on the orchestrator',
+          ],
+          answer: 'Reprocess a 3-day lookback window using idempotent MERGE or partition overwrite',
+          explanation:
+            'A 3-day lookback window catches late-arriving events, and MERGE/partition overwrite guarantees existing rows are updated cleanly without duplicates.',
+        },
+        toolbox: [
+          'Idempotency = re-running a pipeline for the same date/input produces the exact same output, zero duplicates.',
+          'Use Delete+Insert (for full date partitions) or SQL MERGE (for row-level updates/upserts).',
+          'Parameterize execution_date for easy backfills and use a lookback window for late-arriving data.',
         ],
       },
     ],

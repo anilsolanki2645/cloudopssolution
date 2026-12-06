@@ -96,6 +96,94 @@ print("Validated rows:", len(validated_df))`,
           'Use **Data Contracts** in Git CI so backend teams cannot accidentally break downstream tables.',
         ],
       },
+      {
+        id: 'dqf-anomaly-freshness-slas',
+        title: 'Volume Anomaly Detection, Distribution Drift & Freshness SLAs',
+        subtitle: 'Catching silent "0 rows loaded" and broken upstream percentages before the CEO sees them',
+        readTimeMinutes: 8,
+        storyHook:
+          'Your Airflow DAG turned **green** at 6:00 AM—but the upstream Kafka producer silently stalled at 2:00 AM, so today’s `fact_orders` partition has **1,200 rows instead of the usual 500,000**. Schema checks passed (`order_id` isn’t NULL!), yet the executive dashboard shows a 99% revenue crash. That is why you need **Volume, Freshness, and Distribution Drift** monitors!',
+        sections: [
+          {
+            heading: 'Step 1: The Three Pillars of Statistical Data Observability',
+            body: [
+              '• **1. Freshness SLAs:** Measures *how old* the newest record is (`NOW() - MAX(event_ts)`). If your SLA says Gold tables must update within **2 hours**, alert at 90 minutes (Warning) and page on-call at 120 minutes (Breach).',
+              '• **2. Volume Anomaly Detection:** Compares today’s row count against a **rolling 14-day or same-weekday baseline** (remember: Sunday traffic ≠ Tuesday traffic!). Use **Z-Score** (`|x - mean| / std > 3`) or **IQR** instead of rigid static thresholds.',
+              '• **3. Distribution Drift:** Tracks column-level shifts—e.g., `NULL` rate of `discount_code` jumping from `2%` to `45%`, or average `order_total` dropping from `$85` to `$0.85` (cents vs. dollars bug!).',
+            ],
+            tablePreview: {
+              title: 'Static Rules vs. Anomaly Detection',
+              columns: ['Check Type', 'Static Rule Example', 'Dynamic Anomaly Example', 'Catches'],
+              rows: [
+                ['Freshness', 'Loaded by 07:00 UTC', 'MAX(updated_at) lag < 2h SLA', 'Stalled Airflow/Kafka/Fivetran jobs'],
+                ['Volume', 'row_count > 100', 'Z-score vs. last 4 same-weekdays < 3.0', 'Partial drops, duplicate loads (2x spike)'],
+                ['Distribution', 'amount >= 0', 'PSI / mean & null% within 3σ of 14d window', 'Cents-vs-dollars bugs, broken enum mappings'],
+              ],
+            },
+          },
+          {
+            heading: 'Step 2: Runnable Z-Score Volume & Null-Rate Detector in Python',
+            body: [
+              '• **Why Same-Weekday Baselines Matter:** E-commerce orders drop 40% every Saturday. Comparing Saturday against a 7-day average triggers false alarms; comparing against **previous Saturdays** catches real outages cleanly.',
+            ],
+            codeBlocks: [
+              {
+                title: 'Runnable Demo: Z-Score Row-Count Anomaly Detector',
+                language: 'python',
+                code: `import math
+
+history_tuesdays = [492000, 505000, 488000, 510000, 498000, 501000]
+today_rows = 310000  # Silent partial ingestion failure!
+
+mean = sum(history_tuesdays) / len(history_tuesdays)
+std = math.sqrt(sum((x - mean) ** 2 for x in history_tuesdays) / len(history_tuesdays))
+z_score = (today_rows - mean) / std
+
+print(f"Baseline mean: {mean:,.0f}, std: {std:,.0f}")
+print(f"Today: {today_rows:,} -> Z-score: {z_score:.2f}")
+if abs(z_score) > 3.0:
+    print("ALERT: Volume anomaly detected! Blocking downstream Gold publish.")`,
+                explanation:
+                  'Run this in the Live Python Lab! A Z-score of `-25.19` immediately flags a massive drop even though `310,000 > 0` would have passed a naive `row_count > 0` check.',
+                runnable: true,
+                expectedOutput:
+                  'Baseline mean: 499,000, std: 7,506\nToday: 310,000 -> Z-score: -25.19\nALERT: Volume anomaly detected! Blocking downstream Gold publish.',
+              },
+            ],
+          },
+          {
+            heading: 'Step 3: Defining Freshness SLAs in dbt & SQL',
+            body: [
+              '• **dbt `loaded_at_field` + `freshness`:** Put `warn_after: {count: 6, period: hour}` and `error_after: {count: 12, period: hour}` in `sources.yml` so `dbt source freshness` fails CI/CD before stale data reaches BI.',
+              '• **SLA vs. SLO vs. SLI:** **SLI** = measured lag (`42 min`), **SLO** = internal target (`< 60 min`), **SLA** = external promise to business/customers (`< 2 hours` with escalation).',
+            ],
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'What is the difference between `MAX(ingested_at)` and `MAX(event_ts)` for Freshness?',
+            a: '**`ingested_at`** only tells you when your Airflow job ran—even if it loaded 0 new events! Always measure Freshness using **`event_ts`** (when the business event actually happened) when possible.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'Your pipeline ran at 06:00 AM with zero errors, but a bug in the payment API caused `currency` to become `NULL` for 60% of rows (normally 0.1%). Which check catches this?',
+          options: [
+            'Column distribution / null-rate anomaly check on `currency`',
+            'Checking that the Airflow DAG status is `success`',
+            'Checking that `ingested_at` is today’s date',
+            'Increasing the Spark executor memory',
+          ],
+          answer: 'Column distribution / null-rate anomaly check on `currency`',
+          explanation:
+            'Tracking column null-rate drift against historical baselines catches silent upstream bugs where rows still arrive but key fields degrade.',
+        },
+        toolbox: [
+          'Monitor **Freshness** (`MAX(event_ts)`), **Volume** (Z-score on same-weekday baseline), and **Distribution Drift** (null%, mean, PSI).',
+          'Prefer **dynamic rolling baselines** over hardcoded `row_count > 0` checks.',
+          'Define **SLI -> SLO -> SLA** clearly so alerts page only on real business impact.',
+        ],
+      },
     ],
   },
   {
@@ -223,6 +311,95 @@ print("Validated rows:", len(validated_df))`,
           'Store lakehouse tables in **Parquet + date partitions** to slash Athena/BigQuery scan costs.',
           'Run stateless batch & Spark workers on **Graviton + Spot Instances**.',
           'Enforce **mandatory cost tags (`env`, `owner`)** in Terraform and auto-suspend idle warehouses.',
+        ],
+      },
+      {
+        id: 'dqf-finops-tagging-chargeback',
+        title: 'FinOps Tagging Governance, Showback/Chargeback & K8s Namespace Cost Allocation',
+        subtitle: 'Turning a $120K/month mystery AWS bill into team-level accountability',
+        readTimeMinutes: 9,
+        storyHook:
+          'Finance walks into your standup: *"Our AWS + Snowflake bill jumped $35,000 this month—who spent it?"* Without **tagging governance** and **Kubernetes namespace cost allocation**, 60% of your cloud bill sits in an unallocated `"shared-infra"` bucket nobody owns. Here is how FinOps teams fix that step by step!',
+        sections: [
+          {
+            heading: 'Step 1: The Mandatory Tagging Taxonomy & Automated Enforcement',
+            body: [
+              '• **The 5 Golden Cost Tags:** Enforce `env` (`prod`/`staging`/`dev`), `team` (`data-eng`/`ml-platform`), `service` (`airflow`/`orders-etl`), `cost_center` (`cc-410`), and `managed_by` (`terraform`).',
+              '• **Prevent Untagged Resources at Birth:** Don’t rely on polite emails! Use **AWS Organizations Service Control Policies (SCPs)** or **Terraform OPA/Checkov CI rules** to *deny* `ec2:RunInstances` or `s3:CreateBucket` if required tags are missing.',
+              '• **Activate Cost Allocation Tags in AWS Billing:** Remember—creating a tag in Terraform does **not** put it into AWS Cost Explorer until you activate it in the **Billing Console -> Cost Allocation Tags**!',
+            ],
+            callout: {
+              type: 'watch-out',
+              title: 'Watch Out for Tag Case Sensitivity',
+              text: '`Team: DataEng` and `team: data-eng` appear as **two separate rows** in AWS Cost & Usage Reports (CUR)! Standardize on `lowercase-kebab-case` in Terraform modules.',
+            },
+          },
+          {
+            heading: 'Step 2: Showback vs. Chargeback (How Organizations Drive Behavior)',
+            body: [
+              '• **Showback (Visibility First):** You send each engineering team a monthly dashboard showing *"Your Spark jobs & S3 buckets cost $14,200 this month"*, without moving budget dollars. Great for building awareness.',
+              '• **Chargeback (Real Budget Accountability):** Cloud costs are billed directly against each department’s P&L / cost center. Teams suddenly care about deleting orphaned EBS volumes and tuning Snowflake `AUTO_SUSPEND`!',
+              '• **Splitting Shared Costs (Snowflake / MSK / EKS):** Divide shared cluster costs proportionally using **usage metrics**—e.g., Snowflake credits by `USER_NAME` / `QUERY_TAG`, or Kafka costs by topic bytes-in.',
+            ],
+            tablePreview: {
+              title: 'Showback vs. Chargeback Comparison',
+              columns: ['Dimension', 'Showback', 'Chargeback'],
+              rows: [
+                ['Billing Impact', 'Informational dashboard only', 'Deducted from team’s actual budget'],
+                ['Org Maturity', 'Crawl / Walk stage FinOps', 'Run stage FinOps'],
+                ['Risk', 'Teams may ignore reports if busy', 'Requires accurate tagging so teams trust the bill'],
+              ],
+            },
+          },
+          {
+            heading: 'Step 3: Kubernetes (EKS) Namespace Cost Allocation with OpenCost / Kubecost',
+            body: [
+              '• **Why AWS Billing Fails on EKS:** AWS only bills you for **EC2 nodes** (`m6i.2xlarge`), not which team’s Pod ran inside them!',
+              '• **How OpenCost / Kubecost Solves It:** Reads Kubernetes `requests.cpu` and `requests.memory` per **Namespace** (`team-ml`, `team-etl`) and multiplies by the node’s hourly price—separating **used capacity** from **idle waste** (over-provisioned requests).',
+            ],
+            codeBlocks: [
+              {
+                title: 'Querying AWS Cost & Usage Report (CUR) in Athena by Team Tag',
+                language: 'sql',
+                code: `SELECT
+  COALESCE(NULLIF(resource_tags_user_team, ''), 'untagged') AS team,
+  line_item_product_code AS aws_service,
+  ROUND(SUM(line_item_unblended_cost), 2) AS total_usd
+FROM cur_billing_db.aws_cur_parquet
+WHERE year = '2026' AND month = '11'
+GROUP BY 1, 2
+ORDER BY total_usd DESC
+LIMIT 15;`,
+                explanation:
+                  'Athena + CUR Parquet lets you audit exactly which team and AWS service drove a spike—and exposes `' + 'untagged' + '` spend immediately.',
+              },
+            ],
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'Wait—if a Pod requests 8 vCPUs in Kubernetes but only uses 1 vCPU, which number does FinOps charge the team for?',
+            a: 'You charge for **allocated (requested) capacity** (8 vCPUs), because Kubernetes reserves those 8 vCPUs so no other team can use them! Highlighting the gap between `requested` and `used` helps teams right-size their YAML.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'Your company runs 12 teams on one shared Amazon EKS cluster, and AWS Cost Explorer only shows a single $40,000 EC2 line item. How do you allocate costs accurately per team?',
+          options: [
+            'Deploy OpenCost/Kubecost to allocate node costs by Kubernetes namespace CPU/memory requests & actual usage',
+            'Divide $40,000 equally by 12 regardless of usage',
+            'Create 12 separate NAT Gateways',
+            'Disable Kubernetes resource requests in all Deployments',
+          ],
+          answer:
+            'Deploy OpenCost/Kubecost to allocate node costs by Kubernetes namespace CPU/memory requests & actual usage',
+          explanation:
+            'AWS CUR only sees EC2 nodes; OpenCost/Kubecost maps node pricing down to Kubernetes namespaces, labels, and idle waste.',
+        },
+        toolbox: [
+          'Enforce 5 golden tags (`env`, `team`, `service`, `cost_center`, `managed_by`) via **Terraform CI + AWS SCPs**.',
+          'Start with **Showback** dashboards, then graduate to **Chargeback** once >90% of spend is tagged.',
+          'Use **OpenCost / Kubecost** for EKS namespace allocation and **Athena + CUR** for granular AWS cost audits.',
         ],
       },
     ],

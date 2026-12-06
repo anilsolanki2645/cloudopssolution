@@ -235,6 +235,101 @@ CMD ["python", "app.py"]`,
           'Use JSON exec form `CMD ["..."]` and understand `RUN` (build time) vs. `CMD` (start time).',
         ],
       },
+      {
+        id: 'docker-buildkit-multiarch',
+        title: 'Docker BuildKit Cache Mounts, Build Secrets & Multi-Arch (`amd64`/`arm64`) Builds',
+        subtitle: 'Speeding up CI builds 5×, keeping private tokens out of layers, and shipping for x86 + ARM',
+        readTimeMinutes: 9,
+        storyHook:
+          'You edited one line in `requirements.txt` and now `pip install` downloads 400 MB of packages all over again. Worse, a teammate passed a private GitHub token with `--build-arg`, which permanently leaked into `docker history`! **BuildKit** fixes both—and lets one build command ship images for both Intel/AMD (`linux/amd64`) and AWS Graviton / Apple Silicon (`linux/arm64`).',
+        sections: [
+          {
+            heading: '1. BuildKit Cache Mounts (`--mount=type=cache`)',
+            body: [
+              'Normal Docker layer caching is all-or-nothing: if `requirements.txt` or `package-lock.json` changes by one byte, the entire `RUN pip install` or `npm ci` layer re-downloads every package from the internet.',
+              'With **BuildKit** (`# syntax=docker/dockerfile:1`), **`--mount=type=cache`** attaches a persistent package cache folder during `RUN` that survives across builds—without bloating the final image!',
+            ],
+            codeBlocks: [
+              {
+                title: 'Fast BuildKit Dockerfile With Cache Mount + Secret Mount',
+                language: 'text',
+                code: `# syntax=docker/dockerfile:1
+FROM python:3.12-slim
+
+WORKDIR /app
+COPY requirements.txt .
+
+# Persist pip's download cache across builds without baking it into the image
+RUN --mount=type=cache,target=/root/.cache/pip \\
+    pip install -r requirements.txt
+
+# Pass a private PyPI or NPM token at build time WITHOUT leaking it to image history!
+RUN --mount=type=secret,id=pip_token \\
+    PIP_EXTRA_INDEX_URL="https://token:\$(cat /run/secrets/pip_token)@pypi.internal/simple" \\
+    pip install my-private-sdk
+
+COPY . .
+CMD ["python", "app.py"]`,
+                explanation:
+                  'Notice how `--mount=type=secret,id=pip_token` mounts the secret only into `/run/secrets/pip_token` for that single `RUN` step—it is never written to any image layer!',
+              },
+            ],
+            callout: {
+              type: 'watch-out',
+              title: 'Never Use `ARG` or `ENV` for Build-Time Secrets',
+              text: 'Anyone who runs `docker history my-image` can read `--build-arg` values in plaintext! Always use `RUN --mount=type=secret,id=...` paired with `docker build --secret id=pip_token,src=.pip_token .`.',
+            },
+          },
+          {
+            heading: '2. Multi-Architecture Builds (`buildx` for `amd64` + `arm64`)',
+            body: [
+              'Modern teams develop on Apple Silicon Macs (`arm64`) and deploy to either x86_64 servers (`amd64`) or cheaper, faster **AWS Graviton (`arm64`)** nodes.',
+              '**`docker buildx`** creates a multi-arch manifest list under a single tag so `docker pull` automatically downloads the right CPU architecture for whichever machine runs it.',
+            ],
+            codeBlocks: [
+              {
+                title: 'Create a Buildx Builder & Push a Multi-Arch Image',
+                language: 'bash',
+                code: `# 1. Create and bootstrap a multi-platform builder once
+docker buildx create --name multiarch --use --bootstrap
+
+# 2. Build & push both amd64 and arm64 under one tag (requires --push for multi-arch!)
+docker buildx build \\
+  --platform linux/amd64,linux/arm64 \\
+  --secret id=pip_token,src=./.pip_token \\
+  -t 123456789012.dkr.ecr.us-east-1.amazonaws.com/cloudops-api:v2.0.0 \\
+  --push .`,
+                explanation:
+                  'Multi-architecture manifests cannot sit inside the local single-arch Docker daemon easily, so `--push` sends both platform images and the combined manifest index directly to your registry.',
+              },
+            ],
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'Does `--mount=type=cache` make my final Docker image larger?',
+            a: 'No! The cache directory is mounted temporarily *only while that `RUN` command executes*, so your final image stays completely lean while future builds reuse downloaded wheels/packages.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'You need a private NPM/PyPI auth token during `docker build`, and you want zero trace of it in `docker history`. Which feature should you use?',
+          options: [
+            'ARG NPM_TOKEN=... inside the Dockerfile',
+            'RUN --mount=type=secret,id=npm_token with docker build --secret',
+            'ENV NPM_TOKEN=... followed by RUN unset NPM_TOKEN',
+            'COPY .env . before running npm install',
+          ],
+          answer: 'RUN --mount=type=secret,id=npm_token with docker build --secret',
+          explanation:
+            '`--mount=type=secret` exposes the credential only inside `/run/secrets/` for that single `RUN` instruction and never persists it in any image layer.',
+        },
+        toolbox: [
+          'Use `# syntax=docker/dockerfile:1` + `RUN --mount=type=cache,target=/root/.cache/pip` for fast rebuilds.',
+          'Use `RUN --mount=type=secret,id=...` instead of `ARG`/`ENV` for build-time credentials.',
+          'Use `docker buildx build --platform linux/amd64,linux/arm64 --push` to support both x86 and ARM Graviton nodes.',
+        ],
+      },
     ],
   },
   {
@@ -577,6 +672,102 @@ docker push 123456789012.dkr.ecr.us-east-1.amazonaws.com/cloudops-api:v1.4.2`,
           'Tag images with semantic versions or Git SHAs (never rely on `:latest` in production).',
           'Use `docker buildx build --platform linux/amd64` when shipping from ARM Macs to x86 cloud nodes.',
           'Push immutable images to AWS ECR / Docker Hub and deploy to ECS Fargate, Cloud Run, or Kubernetes.',
+        ],
+      },
+      {
+        id: 'docker-debug-oom-logs',
+        title: 'Debugging Containers: `docker inspect`, `stats`, Exit Codes (`137`/`143`) & Log Drivers',
+        subtitle: 'Finding out why a container died at 3 AM and stopping logs from filling your disk',
+        readTimeMinutes: 8,
+        storyHook:
+          'Your API container vanished overnight. `docker ps` shows nothing, and `docker ps -a` says `Exited (137) 3 hours ago`. Was it a Python crash, a `docker stop`, or did the Linux kernel shoot it for eating too much RAM? Here is your exact 4-command forensic playbook.',
+        sections: [
+          {
+            heading: '1. Decoding Exit Codes (`0`, `1`, `137`, `143`) & `docker inspect`',
+            body: [
+              'Every stopped container leaves behind an **Exit Code** and an **`OOMKilled`** flag inside `docker inspect`. Checking those two fields immediately tells you *who* stopped the container.',
+            ],
+            tablePreview: {
+              title: 'Common Container Exit Codes',
+              columns: ['Exit Code', 'Signal / Meaning', 'What Actually Happened'],
+              rows: [
+                ['0', 'Clean exit', 'Main process finished normally (or was stopped cleanly).'],
+                ['1', 'App error', 'Unhandled exception, missing env var, or bad config file.'],
+                ['137', 'SIGKILL (128 + 9)', 'Force-killed! Usually OOMKilled (out of memory) or `docker kill`.'],
+                ['143', 'SIGTERM (128 + 15)', 'Graceful shutdown requested (`docker stop` or orchestrator scale-down).'],
+              ],
+            },
+            codeBlocks: [
+              {
+                title: 'Forensic Triage With `inspect`, `logs` & `stats`',
+                language: 'bash',
+                code: `# 1. Check exit code, OOMKilled status, and restart count
+docker inspect --format '{{.State.ExitCode}} OOM={{.State.OOMKilled}} Error={{.State.Error}}' my-api
+
+# 2. Read the last 100 log lines with timestamps before the crash
+docker logs --tail 100 --timestamps my-api
+
+# 3. Watch live CPU, RAM, and Network I/O across running containers
+docker stats --no-stream
+
+# 4. Run a temporary debug shell sharing the container's network if it lacks curl/ps
+docker run --rm -it --network container:my-api nicolaka/netshoot`,
+                explanation:
+                  'Using `docker inspect --format` extracts the exact `OOMKilled` boolean in one line instead of scrolling through 300 lines of JSON.',
+              },
+            ],
+          },
+          {
+            heading: '2. Preventing Disk-Full Outages With Log Drivers & Rotation',
+            body: [
+              'By default, Docker’s `json-file` log driver writes stdout/stderr to disk **forever with no size limit**. A noisy app logging stack traces in a loop can fill a 50 GB server disk and take down every container on the host!',
+              'Always configure **`max-size`** and **`max-file`** in `/etc/docker/daemon.json` or per-container `--log-opt` (or ship straight to CloudWatch / Fluentd).',
+            ],
+            codeBlocks: [
+              {
+                title: 'Global Log Rotation in `/etc/docker/daemon.json`',
+                language: 'text',
+                code: `{
+  "log-driver": "json-file",
+  "log-opts": {
+    "max-size": "25m",
+    "max-file": "4"
+  }
+}`,
+                explanation:
+                  'Each container keeps at most 4 rotated log files of 25 MB each (100 MB cap per container), preventing runaway disk exhaustion.',
+              },
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Why `137` Almost Always Means Memory Limits',
+              text: '128 + 9 = 137 (`SIGKILL`). If `OOMKilled=true`, either fix the memory leak in your code or raise `--memory` / `resources.limits.memory`—restarting the container without fixing memory will just loop!',
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'My container uses a distroless/slim image with no `bash` or `curl`. How do I debug its network?',
+            a: 'Attach a sidecar debug container to its network namespace: `docker run --rm -it --network container:<name> nicolaka/netshoot`! You get `curl`, `dig`, `tcpdump`, and `ss` without bloating your production image.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'A production container restarted overnight with `Exit Code 137` and `docker inspect` shows `OOMKilled: true`. What happened?',
+          options: [
+            'The container exceeded its memory limit and the Linux kernel killed it with SIGKILL',
+            'The container finished its batch job successfully',
+            'Docker could not pull the image from ECR',
+            'The container received a graceful SIGTERM from docker stop',
+          ],
+          answer: 'The container exceeded its memory limit and the Linux kernel killed it with SIGKILL',
+          explanation:
+            'Exit code 137 (`128 + SIGKILL(9)`) combined with `OOMKilled: true` proves the container hit its cgroup memory limit.',
+        },
+        toolbox: [
+          'Check `docker inspect --format "{{.State.ExitCode}} {{.State.OOMKilled}}"` first on crashed containers.',
+          'Exit `137` = `SIGKILL` (often OOM); Exit `143` = graceful `SIGTERM` (`docker stop`).',
+          'Set `max-size` and `max-file` log rotation in `daemon.json` so logs never fill the host disk.',
         ],
       },
     ],

@@ -119,6 +119,100 @@ resource "aws_s3_bucket_public_access_block" "block" {
           'Prefer `for_each` over `count` so removing an item never shifts indexes and destroys healthy resources.',
         ],
       },
+      {
+        id: 'ts-terraform-state-surgery',
+        title: 'Terraform State Surgery (`import`, `moved`, `state mv`) & Reusable Module Design',
+        subtitle: 'Bringing existing cloud resources under Terraform and refactoring without destroying prod',
+        readTimeMinutes: 9,
+        storyHook:
+          'Someone created a production S3 bucket manually in the AWS Console six months ago—and now your team wants it managed by Terraform. Or you want to rename `aws_s3_bucket.data` into a clean `module.lake` without Terraform deleting and recreating a 10 TB bucket! Welcome to **Terraform State Surgery**.',
+        sections: [
+          {
+            heading: '1. `import` Block vs. `moved` Block (Zero-Destruction Refactoring)',
+            body: [
+              '• **Declarative `import {}` block (Terraform 1.5+):** Adopts an existing manually-created cloud resource into your state file cleanly during `terraform plan` / `apply`—and can even generate the starter `.tf` code with `-generate-config-out`!',
+              '• **Declarative `moved {}` block:** When you rename a resource or move it into a `module`, `moved { from = ... to = ... }` tells Terraform: *"Don’t destroy and recreate this resource—just update its address in `terraform.tfstate`!"*',
+              '• **`terraform state mv` / `state rm`:** CLI equivalents for instant state edits (e.g., `terraform state rm` detaches a resource from Terraform without deleting it in AWS).',
+            ],
+            codeBlocks: [
+              {
+                title: 'Importing an Existing Bucket & Refactoring With `moved`',
+                language: 'bash',
+                code: `# 1. Declaratively import an existing S3 bucket into Terraform
+import {
+  to = aws_s3_bucket.legacy_logs
+  id = "acme-legacy-audit-logs"
+}
+
+# 2. Safely move an existing resource into a reusable module without recreating it!
+moved {
+  from = aws_s3_bucket.app_data
+  to   = module.data_lake.aws_s3_bucket.this
+}
+
+# CLI equivalent for inspecting or moving state manually
+terraform state list
+terraform state mv aws_s3_bucket.app_data module.data_lake.aws_s3_bucket.this`,
+                explanation:
+                  'Always run `terraform plan` after adding `import` or `moved` blocks and verify the plan says `0 to destroy` before running `apply`!',
+              },
+            ],
+            callout: {
+              type: 'watch-out',
+              title: 'Verify `0 to destroy` Before Applying State Refactors',
+              text: 'If `terraform plan` shows `-/+ destroy and then create replacement` on a database or S3 bucket after a rename, **STOP**—you forgot a `moved` block or `state mv`!',
+            },
+          },
+          {
+            heading: '2. Reusable Module Design (Inputs, Outputs & Composition)',
+            body: [
+              'A **Terraform Module** is simply a folder containing `main.tf`, `variables.tf`, and `outputs.tf` that bundles best practices (like S3 encryption + public access block + lifecycle rules) into one reusable building block.',
+              'Keep modules focused and composable: pass environment-specific values (`env = "prod"`) via `variables.tf`, expose IDs/ARNs via `outputs.tf`, and pin module versions (`?ref=v1.2.0`) when sourcing from Git.',
+            ],
+            codeBlocks: [
+              {
+                title: 'Calling a Reusable Module Cleanly Across Environments',
+                language: 'bash',
+                code: `module "data_lake" {
+  source      = "./modules/secure-s3"
+  bucket_name = "acme-lake-\${var.environment}"
+  kms_key_arn = aws_kms_key.lake.arn
+  tags = {
+    Environment = var.environment
+    ManagedBy   = "terraform"
+  }
+}`,
+                explanation:
+                  'Every team member who calls `module "data_lake"` automatically gets encryption, versioning, and public-access blocking without copy-pasting 80 lines of HCL.',
+              },
+            ],
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'What is the difference between `terraform state rm` and `terraform destroy`?',
+            a: '`terraform destroy` **deletes the real cloud resource** in AWS/GCP/Azure. `terraform state rm` only **forgets** the resource from `terraform.tfstate`—the real cloud resource keeps running untouched.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'You refactored `aws_db_instance.main` into `module.rds.aws_db_instance.this` and `terraform plan` wants to destroy and recreate your production database. How do you update state cleanly with zero downtime?',
+          options: [
+            'Add a `moved { from = aws_db_instance.main  to = module.rds.aws_db_instance.this }` block',
+            'Run terraform destroy first, then terraform apply',
+            'Delete terraform.tfstate from S3',
+            'Pass -auto-approve to terraform apply',
+          ],
+          answer: 'Add a `moved { from = aws_db_instance.main  to = module.rds.aws_db_instance.this }` block',
+          explanation:
+            'The `moved` block (or `terraform state mv`) re-maps the existing database in state to its new module address so Terraform plans zero changes.',
+        },
+        toolbox: [
+          'Use `import {}` blocks to adopt manually created cloud resources into Terraform code.',
+          'Use `moved {}` blocks (or `terraform state mv`) when renaming or moving resources into modules.',
+          'Package repeated security guardrails into `variables.tf` + `main.tf` + `outputs.tf` modules.',
+        ],
+      },
     ],
   },
   {
@@ -408,6 +502,91 @@ kube_pod_container_status_waiting_reason{reason="CrashLoopBackOff"} > 0`,
           '**SLI** = measured metric; **SLO** = internal target; **SLA** = legal contract with customer credits.',
           'Keep your SLO stricter than your SLA so you catch regressions before breaching contracts.',
           'Mitigate outages first (rollback/scale), then run **blameless postmortems** to fix system guardrails.',
+        ],
+      },
+      {
+        id: 'ts-sre-burn-rate-alerts',
+        title: 'Multi-Burn-Rate SLO Alerting & Ending 3 AM Alert Fatigue',
+        subtitle: 'Paging engineers only when real user error budgets are burning fast',
+        readTimeMinutes: 8,
+        storyHook:
+          'Every SRE has seen it: Slack has 400 unread alerts (`CPU > 75%`, `Pod restarted once`), so engineers mute the channel—and miss a real checkout outage for 25 minutes! Google’s SRE workbook solved this with **Multi-Burn-Rate SLO Alerting**: alert on *how fast your Error Budget is disappearing*, not noisy infrastructure blips.',
+        sections: [
+          {
+            heading: '1. What Is Error Budget Burn Rate?',
+            body: [
+              'If your 30-day SLO is **99.9%** (allowed error ratio = `0.001` or `0.1%`), a **Burn Rate of 1×** means you are consuming your monthly error budget at the exact steady pace that hits 100% spent on day 30.',
+              '• **Burn Rate = 14.4×**: At this failure rate (~1.44% errors), you will wipe out your **entire 30-day budget in 2 days** (2% of budget gone in 1 hour!). **Page on-call immediately!**',
+              '• **Burn Rate = 6×**: Consumes 5% of your 30-day budget in **6 hours** -> Page on-call.',
+              '• **Burn Rate = 1×–2×**: Slow leak -> Create a Jira ticket or Slack notice for business hours; **never wake someone at 3 AM**.',
+            ],
+            tablePreview: {
+              title: 'Multi-Window, Multi-Burn-Rate Alerting Tiers',
+              columns: ['Burn Rate', 'Budget Consumed', 'Long / Short Windows', 'Action'],
+              rows: [
+                ['14.4× (Critical)', '2% in 1 hour', '1h AND 5m', 'Page on-call (SMS/PagerDuty)'],
+                ['6× (High)', '5% in 6 hours', '6h AND 30m', 'Page on-call (SMS/PagerDuty)'],
+                ['3× (Medium)', '10% in 1 day', '1d AND 2h', 'Ticket / Slack warning'],
+                ['1× (Slow)', '10% in 3 days', '3d AND 6h', 'Ticket for next sprint'],
+              ],
+            },
+          },
+          {
+            heading: '2. Why Two Windows (`1h` AND `5m`) Matter',
+            body: [
+              'Alerting on a single 1-hour window causes **stale pages**: if an outage lasted 3 minutes and already self-healed, a 1-hour average can stay high for 40 minutes and wake someone up *after* the problem is over!',
+              'Requiring **both** the long window (`1h`) AND a short confirmation window (`5m`) to exceed the threshold ensures the outage is **still happening right now** when the pager fires—and auto-resolves within 5 minutes of recovery.',
+            ],
+            codeBlocks: [
+              {
+                title: 'Prometheus Multi-Window Burn-Rate Alert Rule',
+                language: 'text',
+                code: `- alert: CheckoutErrorBudgetBurnFast
+  expr: |
+    (
+      job:slo_errors_per_request:ratio_rate1h{service="checkout"} > (14.4 * 0.001)
+      and
+      job:slo_errors_per_request:ratio_rate5m{service="checkout"} > (14.4 * 0.001)
+    )
+  labels:
+    severity: page
+  annotations:
+    summary: "Checkout burning 30d error budget at >14.4x rate"`,
+                explanation:
+                  'Notice how `0.001` is the 99.9% SLO error budget (`1 - 0.999`). Both `rate1h` and `rate5m` must exceed `14.4 × 0.001` (`1.44%` error rate) to trigger a page.',
+              },
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Rule of Thumb for On-Call Sanity',
+              text: 'Every paging alert must answer **Yes** to three questions: (1) Are users actually impacted? (2) Is action needed *right now*? (3) Is there a linked runbook?',
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'Should I delete CPU and Memory alerts completely?',
+            a: 'Keep resource metrics on **dashboards** for debugging and capacity planning, or route sustained saturation warnings to a **ticket/Slack**—just don’t wake engineers at 3 AM for `CPU = 82%` if user latency and error-rate SLOs are completely green!',
+          },
+        ],
+        exercise: {
+          prompt:
+            'Why do SRE multi-burn-rate alerts check BOTH a long window (e.g., `1h`) AND a short window (e.g., `5m`) together?',
+          options: [
+            'To confirm a significant error-budget burn is still actively happening right now and auto-resolve quickly after recovery',
+            'Because Prometheus cannot evaluate a single metric expression',
+            'To double the number of alerts sent to Slack',
+            'To measure CPU usage instead of HTTP errors',
+          ],
+          answer:
+            'To confirm a significant error-budget burn is still actively happening right now and auto-resolve quickly after recovery',
+          explanation:
+            'The long window filters out tiny 10-second blips, while the short window (`5m`) stops the alert from paging or staying open after the incident has already recovered.',
+        },
+        toolbox: [
+          'Alert on **error budget burn rate** (user impact), not raw CPU/memory spikes.',
+          'Use **multi-window** checks (`1h AND 5m`) so alerts fire only on active incidents and resolve fast.',
+          'Page only for fast burns (`14.4×` / `6×`); route slow burns (`1×`–`3×`) to tickets/Slack.',
         ],
       },
     ],

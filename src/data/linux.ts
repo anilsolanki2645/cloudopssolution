@@ -449,6 +449,100 @@ ssh-copy-id ubuntu@your-server-ip`,
           'Use `ssh-keygen -t ed25519` and keep private keys at `chmod 600`.',
         ],
       },
+      {
+        id: 'linux-ssh-tunneling-tmux',
+        title: 'SSH Port Forwarding (`-L`/`-D`), ProxyJump Bastions & `tmux` Persistent Sessions',
+        subtitle: 'Reaching private cloud databases safely and never losing long-running terminal work',
+        readTimeMinutes: 8,
+        storyHook:
+          'Your company’s production Postgres database sits in a **private VPC subnet** with no public IP—only a locked-down Bastion host can reach it. Meanwhile, you started a 40-minute migration over SSH and your hotel Wi-Fi dropped! **SSH Tunneling (`-L`, `-J`)** and **`tmux`** are the two tools every CloudOps engineer relies on daily.',
+        sections: [
+          {
+            heading: '1. SSH Local Port Forwarding (`-L`) & `ProxyJump` (`-J`)',
+            body: [
+              '• **Local Port Forwarding (`ssh -L`)**: Creates an encrypted tunnel from a port on your laptop (`localhost:5433`) through an SSH server to a private internal host (`internal-db:5432`). Your local DBeaver or `psql` connects to `localhost:5433` as if the private DB were on your laptop!',
+              '• **Bastion Jump Host (`ssh -J`)**: Chains through a public Bastion server straight into a private EC2/VM in one command—**without** ever copying your private SSH key onto the Bastion.',
+              '• **SOCKS5 Proxy (`ssh -D`)**: Opens a local dynamic proxy (`1080`) so your browser can temporarily view internal admin dashboards.',
+            ],
+            codeBlocks: [
+              {
+                title: 'SSH Tunnels, ProxyJump & `~/.ssh/config`',
+                language: 'bash',
+                code: `# 1. Tunnel local port 5433 -> private RDS database via a Bastion host
+ssh -N -L 5433:prod-rds.internal:5432 ubuntu@bastion.cloudopssolution.site
+
+# 2. Hop through a Bastion directly to a private worker VM (no key stored on Bastion!)
+ssh -J ubuntu@bastion.cloudopssolution.site ubuntu@10.0.2.45
+
+# 3. Save clean shortcuts in ~/.ssh/config
+# Host prod-worker
+#   HostName 10.0.2.45
+#   User ubuntu
+#   ProxyJump bastion`,
+                explanation:
+                  '`-N` tells SSH *"just forward ports, don’t open a remote shell"*. Combined with `~/.ssh/config`, `ssh prod-worker` handles the Bastion hop automatically.',
+              },
+            ],
+          },
+          {
+            heading: '2. `tmux`: Survive Wi-Fi Drops & Split Your Terminal',
+            body: [
+              '**`tmux`** (Terminal Multiplexer) keeps shell sessions alive on the remote server even if your laptop sleeps or SSH disconnects.',
+              'Start a named session with `tmux new -s deploy`, detach cleanly with `Ctrl+b` then `d`, and reattach hours later with `tmux attach -t deploy`!',
+            ],
+            codeBlocks: [
+              {
+                title: 'Essential `tmux` Commands',
+                language: 'bash',
+                code: `# Start a named persistent session before a long migration
+tmux new -s db-migrate
+
+# List active sessions after reconnecting to the server
+tmux ls
+
+# Reattach to your running session
+tmux attach -t db-migrate
+
+# Inside tmux (Prefix = Ctrl+b):
+#   Ctrl+b d   -> Detach (leave commands running in background)
+#   Ctrl+b %   -> Split pane vertically
+#   Ctrl+b "   -> Split pane horizontally`,
+                explanation:
+                  'Any script running inside `tmux` continues executing on the server even if your SSH connection drops.',
+              },
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Always Start `tmux` Before Long Server Operations',
+              text: 'Before running `apt upgrade`, large `rsync` transfers, or database migrations over SSH, run `tmux new -s work` first. If your VPN/Wi-Fi disconnects, your job won’t die mid-flight with `SIGHUP`!',
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'Why is `ssh -J` (`ProxyJump`) safer than SSH-ing to the Bastion and running `ssh` from there?',
+            a: 'With `ProxyJump`, your private SSH key stays **exclusively on your laptop**—you never upload private keys to a shared Bastion host where other admins or attackers could steal them.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'Your Postgres database is only reachable from a Bastion (`bastion.example.com`) at `db.internal:5432`. Which command forwards `localhost:5433` on your laptop to that database over SSH?',
+          options: [
+            'ssh -N -L 5433:db.internal:5432 ubuntu@bastion.example.com',
+            'ssh -J 5433:db.internal:5432 ubuntu@bastion.example.com',
+            'tmux attach -t 5433',
+            'ufw allow 5433',
+          ],
+          answer: 'ssh -N -L 5433:db.internal:5432 ubuntu@bastion.example.com',
+          explanation:
+            '`-L local_port:target_host:target_port` binds `localhost:5433` and tunnels traffic through the Bastion to `db.internal:5432`.',
+        },
+        toolbox: [
+          '`ssh -N -L local:target:port user@bastion` tunnels private databases safely to `localhost`.',
+          '`ssh -J bastion private-host` hops through jump hosts without storing keys on the bastion.',
+          '`tmux new -s name` + `tmux attach -t name` protects long jobs from SSH disconnects.',
+        ],
+      },
     ],
   },
   {
@@ -730,6 +824,90 @@ sed -i.bak 's/DEBUG=True/DEBUG=False/' .env`,
           '`awk \'{print $1}\'` grabs whitespace columns; `cut -d\',\' -f2` grabs CSV columns.',
           'Always use `sort | uniq -c | sort -nr` to rank top occurrences.',
           '`sed -i.bak \'s|old|new|g\' file` edits text safely with an automatic backup.',
+        ],
+      },
+      {
+        id: 'linux-perf-triage',
+        title: 'Linux Performance Triage: `htop`, `iostat`, `vmstat`, `lsof` & `journalctl`',
+        subtitle: 'Finding out whether a slow server is bottlenecked on CPU, RAM, Disk I/O, or open files',
+        readTimeMinutes: 9,
+        storyHook:
+          'Users say *"the API is super slow!"* You SSH in, and `uptime` shows load average `12.4` on a 4-core VM. Is Python maxing out CPU, is the disk thrashing on swap, or did a process leak 10,000 open file descriptors? Five classic Linux tools tell you in 60 seconds.',
+        sections: [
+          {
+            heading: '1. The USE Method Triage Map (CPU, Memory, Disk, Files & Logs)',
+            body: [
+              'Instead of guessing, check the four core subsystems in order—**CPU/Load (`htop`, `vmstat`) -> Memory/Swap (`vmstat`, `free -h`) -> Disk I/O (`iostat`) -> Open Files/Sockets (`lsof`) -> System Logs (`journalctl`)**.',
+            ],
+            tablePreview: {
+              title: 'Linux Performance & Forensic Toolkit',
+              columns: ['Tool', 'Subsystem', 'What Red Flag to Look For'],
+              rows: [
+                ['htop', 'CPU & Processes', '100% CPU cores, `D` state (uninterruptible I/O wait), or top RAM consumer.'],
+                ['vmstat 1', 'CPU, RAM & Swap', '`si`/`so` > 0 (active swapping!) or `wa` > 20% (CPU waiting on slow disk).'],
+                ['iostat -xz 1', 'Disk I/O', '`%util` near 100% or high `await` (ms) -> disk bottleneck.'],
+                ['lsof', 'Open Files & Ports', '`lsof -i :8000` (who owns port 8000) or `lsof +L1` (deleted files still holding disk!).'],
+                ['journalctl', 'Systemd Logs', '`journalctl -u nginx -p err -n 50` -> service crashes & kernel OOM kills.'],
+              ],
+            },
+          },
+          {
+            heading: '2. Hands-On Triage Commands',
+            body: [
+              'A classic Linux surprise: `df -h` says `/var` is 100% full, even though you just deleted a 20 GB log file! Why? Because a running process still holds that deleted file open—**`lsof +L1`** reveals the exact PID so you can restart or reload it cleanly.',
+            ],
+            codeBlocks: [
+              {
+                title: '60-Second Linux Bottleneck Triage',
+                language: 'bash',
+                code: `# 1. Live CPU, swap-in/out (si/so), and I/O wait (wa) every 1 second
+vmstat 1 5
+
+# 2. Check disk latency (await) and utilization (%util)
+iostat -xz 1 3
+
+# 3. Find which process is listening on port 8000 (or holding deleted files!)
+sudo lsof -i :8000
+sudo lsof +L1
+
+# 4. Inspect systemd service errors and kernel OOM kills since boot
+sudo journalctl -u cloudops-api --since "30 min ago" -p err
+sudo journalctl -k | grep -i -E "oom|killed process"`,
+                explanation:
+                  'In `vmstat`, if `si`/`so` (swap in/out) are non-zero and `wa` (I/O wait) is high, your server is out of RAM and thrashing disk.',
+              },
+            ],
+            callout: {
+              type: 'cloud-bridge',
+              title: 'Watch Out for `wa` (I/O Wait) vs. High Load Average',
+              text: 'A high load average does **not** always mean CPU is busy! In Linux, processes stuck waiting on slow EBS/disk I/O (`D` state) also add to the load average—check `wa` in `vmstat` or `top` before blindly buying bigger CPUs.',
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'I deleted a huge log file with `rm`, so why does `df -h` still show 100% disk full?',
+            a: 'Linux only frees the disk blocks after **every process closes its file handle** to that file. Run `sudo lsof +L1` to find the process still holding the `(deleted)` file open and reload/restart that service.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'You deleted a 30 GB log file, but `df -h` still reports the disk is 100% full. Which command finds the running process still holding that deleted file open?',
+          options: [
+            'sudo lsof +L1',
+            'vmstat 1 5',
+            'iostat -xz',
+            'htop -u root',
+          ],
+          answer: 'sudo lsof +L1',
+          explanation:
+            '`lsof +L1` lists open files with link count < 1 (deleted on disk but still held open by a running PID).',
+        },
+        toolbox: [
+          '`vmstat 1` spots active swapping (`si`/`so`) and disk I/O wait (`wa`) in seconds.',
+          '`iostat -xz 1` measures disk saturation (`%util`) and latency (`await`).',
+          '`lsof -i :port` finds port owners; `lsof +L1` finds deleted files still consuming disk.',
+          '`journalctl -u <svc> -p err` and `journalctl -k` catch service errors and OOM kills.',
         ],
       },
     ],

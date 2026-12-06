@@ -268,6 +268,84 @@ ORDER BY first_name, sale_date;`,
           'Solve **Data Skew** with salting/filtering and solve **Small Files** with Parquet compaction.',
         ],
       },
+      {
+        id: 'id-saas-multitenant-dw',
+        title: 'System Design: Multi-Tenant SaaS Analytics Warehouse (Isolation vs. Cost)',
+        subtitle: 'Serving 5,000 B2B customers on one analytics platform without leaking a single row',
+        readTimeMinutes: 9,
+        storyHook:
+          'You are building embedded analytics for a B2B SaaS app (like Shopify or Toast). You have **4,800 small coffee shops** and **20 massive enterprise chains**. If you spin up 4,820 separate Snowflake/Redshift clusters, your cloud bill explodes; if you dump everyone into one table without guardrails, one noisy enterprise query slows down everyone—or worse, **Customer A sees Customer B’s revenue**!',
+        sections: [
+          {
+            heading: 'Step 1: The Three Multi-Tenancy Storage Models',
+            body: [
+              '• **1. Pooled (Shared DB + Shared Tables + `tenant_id`):** All tenants live in one `fact_orders` table partitioned/clustered by `(tenant_id, order_date)`. Cheapest and easiest to migrate schemas, but requires strict **Row-Level Security (RLS)**.',
+              '• **2. Bridge (Shared Cluster + Schema-per-Tenant):** Each tenant gets `tenant_42.fact_orders`. Cleaner logical isolation and easy GDPR delete (`DROP SCHEMA`), but 5,000 tenants = 50,000 tables (slows down catalog metadata & dbt!).',
+              '• **3. Silo (Dedicated Database / Warehouse per Tenant):** Enterprise VIPs get their own isolated Snowflake account or S3 prefix + KMS key. Highest cost, zero noisy-neighbor risk, required for strict HIPAA/PCI compliance.',
+            ],
+            tablePreview: {
+              title: 'Multi-Tenant Warehouse Tradeoff Matrix',
+              columns: ['Model', 'Cost Efficiency', 'Isolation & Compliance', 'Operational Overhead'],
+              rows: [
+                ['Pooled (`tenant_id` column + RLS)', 'Highest (best packing)', 'Logical (Row-Level Security)', 'Low (1 schema, 1 dbt run)'],
+                ['Bridge (Schema per tenant)', 'Medium', 'Schema-level + per-schema IAM', 'High at >1,000 tenants'],
+                ['Silo (Dedicated DB / KMS key)', 'Lowest (idle capacity)', 'Physical + BYOK encryption', 'Automated via Terraform'],
+              ],
+            },
+          },
+          {
+            heading: 'Step 2: Preventing Data Leaks & Noisy Neighbors (Hybrid Tiered Design)',
+            body: [
+              '• **Hybrid Tiered Architecture (Interview Gold Answer!):** Put 95% of SMB tenants in a **Pooled** tier (clustered by `tenant_id`), and offer a **Silo** tier (dedicated compute warehouse + S3 prefix + Customer-Managed KMS Key) as an Enterprise add-on!',
+              '• **Enforce Row-Level Security (RLS) in the DB, Not Just App Code:** Never trust `WHERE tenant_id = ?` in Python alone. Use Postgres/Snowflake **Row Access Policies** bound to a session variable (`SET app.current_tenant = \'t_42\'`) so even a forgotten `WHERE` clause returns 0 rows.',
+              '• **Tame Noisy Neighbors:** Route SMB interactive queries to a fast auto-scaling warehouse with a **15-second statement timeout**, and route heavy Enterprise CSV exports to a separate async compute pool.',
+            ],
+            codeBlocks: [
+              {
+                title: 'PostgreSQL / Warehouse Row-Level Security (RLS) Policy',
+                language: 'sql',
+                code: `-- 1. Enable RLS on the shared multi-tenant table
+ALTER TABLE fact_orders ENABLE ROW LEVEL SECURITY;
+
+-- 2. Database enforces tenant_id automatically on every SELECT/INSERT
+CREATE POLICY tenant_isolation_policy ON fact_orders
+  USING (tenant_id = current_setting('app.current_tenant', true));
+
+-- 3. At query time, the API sets the tenant from the verified JWT:
+SET LOCAL app.current_tenant = 'tenant_coffee_shop_42';
+SELECT COUNT(*), SUM(amount_usd) FROM fact_orders;`,
+                explanation:
+                  'Even if a developer writes `SELECT * FROM fact_orders` without a `WHERE` clause, the database automatically filters to `tenant_coffee_shop_42`.',
+              },
+            ],
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'Why does `tenant_id` come FIRST in the clustering/sort key `(tenant_id, order_date)`?',
+            a: 'Because 99% of SaaS dashboard queries filter by **one tenant** (`WHERE tenant_id = 42 AND order_date >= ...`). Putting `tenant_id` first lets the warehouse skip 99.9% of micro-partitions!',
+          },
+        ],
+        exercise: {
+          prompt:
+            'You are designing an analytics warehouse for 10,000 SMB customers and 15 regulated Enterprise banks. Which architecture balances cost, security, and maintainability?',
+          options: [
+            'Hybrid: Pooled tables with Row-Level Security & `(tenant_id, date)` clustering for SMBs + Silo dedicated warehouses/KMS for Enterprise banks',
+            '10,015 separate Redshift clusters managed manually',
+            'One shared table with no `tenant_id` column, filtered only in React',
+            'Exporting CSVs to a public S3 bucket every night',
+          ],
+          answer:
+            'Hybrid: Pooled tables with Row-Level Security & `(tenant_id, date)` clustering for SMBs + Silo dedicated warehouses/KMS for Enterprise banks',
+          explanation:
+            'A hybrid tiered model keeps SMB unit economics low while giving regulated Enterprise tenants physical & cryptographic isolation.',
+        },
+        toolbox: [
+          'Know the 3 models: **Pooled** (`tenant_id`), **Bridge** (schema-per-tenant), and **Silo** (dedicated DB/KMS).',
+          'Use **Hybrid Tiering** (Pooled for SMB + Silo for Enterprise) + **DB-enforced Row-Level Security (RLS)**.',
+          'Isolate **noisy neighbors** with separate compute pools and query timeouts.',
+        ],
+      },
     ],
   },
   {
@@ -325,6 +403,110 @@ ORDER BY first_name, sale_date;`,
         toolbox: [
           '`WHERE` filters rows; `HAVING` filters groups.',
           'Always pair technical definitions with clean real-world examples (`Vehicle -> Car`, `S3 -> Glue -> Athena`).',
+        ],
+      },
+      {
+        id: 'id-rate-limiter-idempotency',
+        title: 'System Design: Distributed Rate Limiter & Idempotent Payment/ETL APIs',
+        subtitle: 'Stopping abusive traffic spikes and preventing double-charges when clients retry',
+        readTimeMinutes: 9,
+        storyHook:
+          'Two classic production disasters happen on the same Friday night: **(1)** A buggy partner script hammers your ingestion API with 50,000 requests/sec and crashes your database; **(2)** A mobile user’s network drops mid-checkout, their app retries `POST /charge` 3 times, and they get **charged $300 instead of $100**. Solving both requires a **Distributed Rate Limiter** and **Idempotency Keys**!',
+        sections: [
+          {
+            heading: 'Step 1: Distributed Rate Limiting Algorithms (Why Redis Wins)',
+            body: [
+              '• **Why In-Memory Counters Fail:** If you have 10 API servers behind a Load Balancer and each counts requests in local RAM, a user gets `10 × limit`! You need a **central, ultra-fast shared store like Redis** (with atomic Lua scripts or `INCR` + `EXPIRE`).',
+              '• **Token Bucket (Best All-Rounder):** A bucket holds up to `B` tokens and refills at `R` tokens/sec. Allows short healthy **bursts** while enforcing a steady average rate (used by AWS API Gateway & Stripe).',
+              '• **Sliding Window Log / Counter:** Avoids the "boundary spike" of Fixed Windows (where a user sends 100 requests at `12:00:59` and 100 more at `12:01:01`—200 requests in 2 seconds!).',
+              '• **Fail-Open vs. Fail-Closed:** If Redis goes down, should your API **fail-open** (allow requests briefly so customers aren’t blocked) or **fail-closed** (block requests—used for high-security auth/payments)? Always state this tradeoff in interviews!',
+            ],
+            tablePreview: {
+              title: 'Rate Limiting Algorithms at a Glance',
+              columns: ['Algorithm', 'Burst Handling', 'Memory / Redis Cost', 'Best Use Case'],
+              rows: [
+                ['Fixed Window Counter', 'Poor (2x boundary spike)', 'Tiny (1 key per window)', 'Simple internal quotas'],
+                ['Token Bucket', 'Great (allows controlled burst)', 'Tiny (2 fields: tokens, last_refill)', 'Public REST APIs (Stripe, AWS)'],
+                ['Sliding Window Counter', 'Smooth (weighted overlap)', 'Small (2 counters)', 'Strict per-minute SLA enforcement'],
+              ],
+            },
+          },
+          {
+            heading: 'Step 2: Idempotent Payment & ETL APIs (`Idempotency-Key`)',
+            body: [
+              '• **What Idempotency Means:** Calling the same operation 1 time or 5 times with the same **`Idempotency-Key` (UUID)** produces the **exact same result**—never a duplicate charge or duplicate ETL row!',
+              '• **How It Works Step-by-Step:**',
+              '• **1.** Client generates a UUID (`Idempotency-Key: 9b1deb4d-...`) before calling `POST /payments` or `POST /etl/trigger`.',
+              '• **2.** Server checks `idempotency_store` (Postgres unique constraint or DynamoDB conditional write `attribute_not_exists(key)`).',
+              '• **3.** **First request:** Acquires lock (`status = IN_PROGRESS`), executes charge/ETL, saves `(status = COMPLETED, response_body)`, and returns `200 OK`.',
+              '• **4.** **Retry request (same key):** Sees `COMPLETED` and immediately returns the **saved `200 OK` response** without charging the card again! (If payload differs for the same key, return `422 Unprocessable Entity`).',
+            ],
+            codeBlocks: [
+              {
+                title: 'Runnable Demo: Token Bucket + Idempotency Store in Python',
+                language: 'python',
+                code: `import time
+
+class TokenBucket:
+    def __init__(self, capacity: int, refill_per_sec: float):
+        self.capacity = capacity
+        self.refill_per_sec = refill_per_sec
+        self.tokens = float(capacity)
+        self.last = time.monotonic()
+
+    def allow(self) -> bool:
+        now = time.monotonic()
+        self.tokens = min(self.capacity, self.tokens + (now - self.last) * self.refill_per_sec)
+        self.last = now
+        if self.tokens >= 1.0:
+            self.tokens -= 1.0
+            return True
+        return False
+
+idempotency_cache: dict[str, dict] = {}
+def charge_once(idem_key: str, amount: int) -> dict:
+    if idem_key in idempotency_cache:
+        return {"status": "cached_replay", **idempotency_cache[idem_key]}
+    result = {"charged_usd": amount, "tx_id": "tx_1001"}
+    idempotency_cache[idem_key] = result
+    return {"status": "new_charge", **result}
+
+bucket = TokenBucket(capacity=2, refill_per_sec=1.0)
+print("Req 1 allowed:", bucket.allow(), "|", charge_once("uuid-abc", 100))
+print("Req 2 allowed:", bucket.allow(), "|", charge_once("uuid-abc", 100))
+print("Req 3 allowed (burst exhausted):", bucket.allow())`,
+                explanation:
+                  'Run this in the Live Python Lab! Notice how the 2nd call with `uuid-abc` replays the cached transaction instead of double-charging, and the 3rd rapid call is rate-limited (`False` -> `HTTP 429`).',
+                runnable: true,
+                expectedOutput:
+                  "Req 1 allowed: True | {'status': 'new_charge', 'charged_usd': 100, 'tx_id': 'tx_1001'}\nReq 2 allowed: True | {'status': 'cached_replay', 'charged_usd': 100, 'tx_id': 'tx_1001'}\nReq 3 allowed (burst exhausted): False",
+              },
+            ],
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'What HTTP status code should a Rate Limiter return, and what header helps well-behaved clients?',
+            a: 'Return **`429 Too Many Requests`** along with a **`Retry-After`** header (e.g., `Retry-After: 5`) so SDKs know to back off instead of retrying immediately in a tight loop.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'A client’s network times out after sending `POST /v1/payments` with `Idempotency-Key: k-999`, even though your server actually succeeded. The client retries with the same `Idempotency-Key: k-999`. What should your server do?',
+          options: [
+            'Return the stored original response (`200 OK` + original `tx_id`) without charging the customer again',
+            'Charge the customer a second time and return a new `tx_id`',
+            'Delete the first transaction from the database',
+            'Return `429 Too Many Requests` permanently',
+          ],
+          answer: 'Return the stored original response (`200 OK` + original `tx_id`) without charging the customer again',
+          explanation:
+            'Idempotency keys guarantee at-most-once side effects even when clients safely retry on network timeouts.',
+        },
+        toolbox: [
+          'Use **Redis + Token Bucket** (or Sliding Window) for distributed rate limiting; return **`429 Too Many Requests`** + `Retry-After`.',
+          'State the **Fail-Open vs. Fail-Closed** Redis outage tradeoff explicitly in system design interviews.',
+          'Protect `POST` mutations & ETL triggers with an **`Idempotency-Key` + DB unique constraint** so retries never duplicate work.',
         ],
       },
     ],

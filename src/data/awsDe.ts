@@ -408,6 +408,84 @@ FORMAT AS PARQUET;`,
           'Managed Apache Flink = continuous stateful stream analytics (tumbling/sliding/session windows) over KDS & MSK.',
         ],
       },
+      {
+        id: 'aws-glue-tuning-bookmarks',
+        title: 'AWS Glue Job Bookmarks, DPU Sizing & Avoiding Small-File Slowdowns',
+        subtitle: 'Making serverless Spark ETL fast, incremental, and cost-efficient',
+        readTimeMinutes: 9,
+        storyHook:
+          'Your first AWS Glue job works great on 1,000 test files. Then production hits: 2 million tiny 5 KB JSON files land in S3, the job takes 4 hours, and your AWS bill spikes 10×! Here is how senior engineers tune Glue.',
+        sections: [
+          {
+            heading: '1. Glue Job Bookmarks (Incremental Processing Without State Tables)',
+            body: [
+              '**Real-life analogy:** A **physical bookmark in a 1,000-page book**—when you come back tomorrow, you start reading from page 201 instead of re-reading pages 1–200!',
+              '• **How It Works:** When Job Bookmarks are **Enabled** (`job.init(args[\'JOB_NAME\'], args)` + `job.commit()`), Glue tracks the last processed S3 object timestamps and RDS/JDBC primary keys.',
+              '• **Crucial Gotcha:** Bookmarks **only** work when you read via `glueContext.create_dynamic_frame.from_catalog(...)` (or `from_options`) with `transformation_ctx` set, **and** call `job.commit()` at the end. Plain `spark.read.parquet()` ignores bookmarks!',
+              '• **Rewinding / Resetting:** Need to backfill? Use **Pause** or **Rewind** bookmark to a specific previous run without editing code.',
+            ],
+          },
+          {
+            heading: '2. DPU Sizing & Worker Types (G.1X vs. G.2X vs. Auto Scaling)',
+            body: [
+              '• **What is a DPU?** 1 **Data Processing Unit** = 4 vCPUs + 16 GB RAM (`G.1X` worker). `G.2X` doubles that to 8 vCPUs + 32 GB RAM for memory-heavy joins and wide shuffles.',
+              '• **Glue Auto Scaling:** Instead of guessing `NumberOfWorkers = 50` (and paying for 48 idle workers during a small final write), enable **Auto Scaling** so Glue adds workers during heavy shuffles and releases them as soon as stages finish.',
+              '• **Glue 4.0 / 5.0 & Flex:** Use **Glue Flex** execution class for non-urgent nightly batch jobs to save up to **34% on DPU costs**.',
+            ],
+          },
+          {
+            heading: '3. Solving the "Small-File Problem" in S3',
+            body: [
+              '**Why small files kill Spark:** Reading 500,000 tiny 10 KB files forces Spark to make 500,000 S3 HTTP LIST/GET calls and schedule 500,000 tasks—spending 95% of time on overhead instead of actual data!',
+              '• **Fix 1 — Input Grouping (`groupFiles`):** Set `groupFiles: "inPartition"` and `groupSize: "104857600"` (100 MB) in `create_dynamic_frame` so Glue bundles thousands of tiny files into single Spark tasks.',
+              '• **Fix 2 — Output Coalesce / Repartition:** Before writing Parquet to S3 Silver/Gold, target **128 MB–512 MB** per output file using `coalesce()` or Spark Adaptive Query Execution (AQE).',
+            ],
+            codeBlocks: [
+              {
+                title: 'Glue PySpark: Grouping Small Input Files + Committing Bookmarks',
+                language: 'python',
+                code: `dyf = glueContext.create_dynamic_frame.from_catalog(
+    database="raw_db",
+    table_name="clickstream_json",
+    transformation_ctx="read_clickstream",
+    additional_options={
+        "groupFiles": "inPartition",
+        "groupSize": "104857600"  # Group small files into ~100 MB chunks
+    }
+)
+# ... transform dyf ...
+job.commit()  # Saves bookmark state only after successful write!`,
+                explanation:
+                  'Setting `transformation_ctx`, `groupFiles`, and calling `job.commit()` solves both incremental state tracking and small-file S3 overhead in one step.',
+              },
+            ],
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'If my Glue job fails halfway through, does the Job Bookmark advance?',
+            a: 'No—provided `job.commit()` is placed at the very end of your script! If the job crashes before `job.commit()`, the bookmark stays at the previous successful run so the next retry reprocesses the failed batch.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'Your AWS Glue PySpark job is spending 25 minutes just listing and opening 300,000 tiny 20 KB JSON files in S3 before any transformation even finishes. Which DynamicFrame option directly fixes this?',
+          options: [
+            'groupFiles: "inPartition" with groupSize',
+            'Switching from Parquet to CSV',
+            'Disabling Glue Auto Scaling',
+            'Turning off job.commit()',
+          ],
+          answer: 'groupFiles: "inPartition" with groupSize',
+          explanation:
+            'Enabling `groupFiles: "inPartition"` with `groupSize` instructs AWS Glue to bundle thousands of tiny S3 files into larger chunks per Spark task, slashing S3 overhead.',
+        },
+        toolbox: [
+          'Always use `transformation_ctx` + `job.commit()` at the end of Glue scripts for safe Job Bookmarks.',
+          'Enable Glue Auto Scaling (and Glue Flex for non-urgent batch) to avoid paying for idle DPUs.',
+          'Fix small files with `groupFiles: "inPartition"` on read and target 128–512 MB Parquet files on write.',
+        ],
+      },
     ],
   },
   {
@@ -480,6 +558,92 @@ FORMAT AS PARQUET;`,
           'Amazon QuickSight = serverless BI dashboards powered by in-memory SPICE caching.',
         ],
       },
+      {
+        id: 'aws-redshift-dist-sort-wlm',
+        title: 'Amazon Redshift Deep Dive: DISTKEY, SORTKEY, Vacuum & WLM',
+        subtitle: 'Designing fast columnar warehouse tables and preventing query queues from stalling',
+        readTimeMinutes: 9,
+        storyHook:
+          'You load 500 million rows into Amazon Redshift, run a simple `JOIN` between `orders` and `customers`, and it takes 4 minutes instead of 2 seconds. Why? Because the two tables were scattered across different compute nodes, forcing Redshift to shuffle millions of rows over the network!',
+        sections: [
+          {
+            heading: '1. Distribution Styles (DISTSTYLE & DISTKEY)',
+            body: [
+              '**Real-life analogy:** Imagine 4 librarians (Redshift compute slices) shelving books. If `orders` and `customers` for Customer #42 are placed on the **same librarian’s shelf**, joining them is instant. If they are on opposite sides of the building, librarians waste time running back and forth (network shuffle)!',
+              '• **KEY (`DISTKEY(customer_id)`):** Places rows with the same join key on the **exact same node slice**. Best when joining two large Fact/Dimension tables on a high-cardinality key.',
+              '• **ALL (`DISTSTYLE ALL`):** Copies the **entire small Dimension table** (e.g., `dim_countries`, `dim_dates`) to **every node**—zero network shuffle during joins!',
+              '• **EVEN (`DISTSTYLE EVEN`):** Round-robin spread across slices. Great for staging tables or tables that rarely join.',
+              '• **AUTO (`DISTSTYLE AUTO`):** Default—Redshift starts small tables as `ALL` and automatically switches to `EVEN` or `KEY` as they grow.',
+            ],
+          },
+          {
+            heading: '2. Sort Keys (SORTKEY) & Zone Maps',
+            body: [
+              '• **How Zone Maps Work:** Redshift stores data in 1 MB blocks and records the `min` and `max` value of each block. If your table is sorted by `order_date` (`SORTKEY(order_date)`), a query for `WHERE order_date = \'2026-05-01\'` **skips 99% of blocks** without even reading disk!',
+              '• **Compound vs. Interleaved:** Use **Compound** (default) when queries always filter on the leading column (`date`, then `region`). Use **Interleaved** only when users filter unpredictably on different columns independently.',
+            ],
+            codeBlocks: [
+              {
+                title: 'Redshift DDL: Optimal Fact Table with DISTKEY & SORTKEY',
+                language: 'sql',
+                code: `CREATE TABLE analytics.fact_orders (
+    order_id     BIGINT NOT NULL,
+    customer_id  BIGINT NOT NULL,
+    order_date   DATE   NOT NULL,
+    total_amount DECIMAL(12, 2)
+)
+DISTSTYLE KEY
+DISTKEY (customer_id)      -- Colocate with dim_customers on customer_id
+COMPOUND SORTKEY (order_date, customer_id); -- Fast date-range zone-map pruning`,
+                explanation:
+                  'Colocating `fact_orders` and `dim_customers` on `customer_id` eliminates network shuffles, while `SORTKEY(order_date)` lets Redshift skip irrelevant date blocks.',
+              },
+            ],
+          },
+          {
+            heading: '3. VACUUM, ANALYZE & WLM (Workload Management)',
+            body: [
+              '• **VACUUM:** Redshift marks deleted/updated rows as "tombstones" instead of immediately reclaiming disk space, and new `INSERT`s may land unsorted. `VACUUM` reclaims space and re-sorts data (Redshift runs **Auto-Vacuum** in the background, or you can run `VACUUM` after massive loads).',
+              '• **ANALYZE:** Updates table statistics (`rows`, `distinct values`) so the query planner picks the fastest join order.',
+              '• **WLM (Workload Management) & Concurrency Scaling:** WLM routes queries into queues (e.g., short BI dashboards vs. heavy ETL loads) so a giant ETL query never starves executive dashboards. **Short Query Acceleration (SQA)** fast-tracks quick queries, and **Concurrency Scaling** spins up temporary capacity during Monday-morning spikes.',
+            ],
+            tablePreview: {
+              title: 'Redshift Tuning Cheat Sheet',
+              columns: ['Feature', 'What It Solves', 'When to Use'],
+              rows: [
+                ['DISTKEY', 'Eliminates network data shuffle', 'Large tables frequently joined on the same column'],
+                ['DISTSTYLE ALL', 'Zero shuffle for small lookups', 'Small dimension tables (< a few million rows)'],
+                ['SORTKEY', 'Skips 1 MB blocks via Zone Maps', 'Columns used in WHERE date ranges & ORDER BY'],
+                ['WLM + SQA', 'Prevents heavy ETL from blocking BI', 'Mixed workloads (ETL + QuickSight dashboards)'],
+              ],
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'Should I set DISTSTYLE KEY on every single table?',
+            a: 'No! If you pick a skewed `DISTKEY` (like `country = "US"` where 90% of rows are US), one compute node does 90% of the work and runs out of disk! Only pick high-cardinality, evenly distributed join keys, or use `AUTO`.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'You have a 2-billion-row `fact_sales` table and a 50,000-row `dim_stores` table that is joined in almost every BI query. Which distribution style on `dim_stores` eliminates network shuffles during joins?',
+          options: [
+            'DISTSTYLE ALL',
+            'DISTSTYLE EVEN',
+            'VACUUM DELETE ONLY',
+            'Short Query Acceleration',
+          ],
+          answer: 'DISTSTYLE ALL',
+          explanation:
+            '`DISTSTYLE ALL` copies the small 50,000-row `dim_stores` table onto every compute node so joins with `fact_sales` happen locally with zero network shuffle.',
+        },
+        toolbox: [
+          'DISTKEY colocates large joined tables on the same slices; DISTSTYLE ALL copies small dimension tables everywhere.',
+          'SORTKEY powers 1 MB Zone Maps so WHERE filters skip irrelevant blocks.',
+          'WLM + SQA + Concurrency Scaling keep fast BI dashboards responsive even during heavy ETL.',
+        ],
+      },
     ],
   },
   {
@@ -549,6 +713,72 @@ FORMAT AS PARQUET;`,
           'AWS Step Functions = serverless state-machine orchestrator with native AWS retries & parallel branches.',
           'Amazon MWAA = managed Apache Airflow using Python DAGs from S3.',
           'Amazon EventBridge = event-bus router & cron scheduler triggering pipelines on AWS/SaaS events.',
+        ],
+      },
+      {
+        id: 'aws-orchestration-comparison',
+        title: 'Step Functions vs. MWAA (Airflow) vs. EventBridge: Choosing the Right Orchestrator',
+        subtitle: 'A practical decision framework for AWS Data Engineering architectures',
+        readTimeMinutes: 8,
+        storyHook:
+          'Every AWS certification exam—and every real-world architecture review—asks the same question: "Should we orchestrate this with EventBridge, Step Functions, or Amazon MWAA?" Pick the wrong one and you either overpay for an idle cluster or write spaghetti glue code.',
+        sections: [
+          {
+            heading: '1. The Three Roles in Plain English',
+            body: [
+              '**Amazon EventBridge (The Doorbell / Trigger):** Listens for *events* ("a file landed in S3", "a Glue job failed") or *cron schedules* ("every day at 02:00 UTC") and fires a single target. It does **not** track multi-step retries or complex branching.',
+              '**AWS Step Functions (The Serverless Flowchart):** Coordinates multi-step **AWS-native** workflows—wait for Glue, branch on success/failure, run 50 Lambdas in parallel (`Map` state), retry with exponential backoff—paying **only per state transition** (\$0 when idle!).',
+              '**Amazon MWAA / Apache Airflow (The Python DAG Powerhouse):** Runs a managed Airflow environment 24/7. Best when you have **complex Python DAGs**, need **backfills across historical dates**, or orchestrate **multi-cloud / dbt / Snowflake / Databricks** tools.',
+            ],
+            tablePreview: {
+              title: 'EventBridge vs. Step Functions vs. MWAA Decision Matrix',
+              columns: ['Criteria', 'Amazon EventBridge', 'AWS Step Functions', 'Amazon MWAA (Airflow)'],
+              rows: [
+                ['Primary Role', 'Event router & cron trigger', 'Multi-step serverless state machine', 'Full Python DAG orchestrator'],
+                ['Pricing Model', 'Per event / \$0 when idle', 'Per state transition / \$0 when idle', 'Always-on environment (hourly)'],
+                ['Best Strength', 'Decoupling event producers/consumers', 'Native AWS SDK calls, Map loops, retries', 'Backfills, Python ecosystem, multi-cloud'],
+                ['Sweet Spot', 'Triggering pipelines on S3/Glue events', 'Event-driven AWS ETL (Glue + Lambda + SNS)', '20+ complex scheduled DAGs & dbt'],
+              ],
+            },
+          },
+          {
+            heading: '2. The Best-Practice Combo: EventBridge + Step Functions',
+            body: [
+              'In modern AWS architectures, EventBridge and Step Functions work **together**:',
+              '• **Step 1:** **EventBridge** catches an `Object Created` event from S3 (or fires on a 2:00 AM cron schedule).',
+              '• **Step 2:** EventBridge starts an **AWS Step Functions** state machine.',
+              '• **Step 3:** Step Functions runs a **Lambda** validator -> **Glue** Spark ETL -> **Athena/Redshift** SQL load -> **SNS** alert on failure.',
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Interview & Exam Rule of Thumb',
+              text: 'If the prompt mentions **"serverless, event-driven, pay-per-use, native AWS retries"**, pick **Step Functions** (triggered by EventBridge). If it mentions **"Python DAGs, existing Airflow operators, or historical date backfills"**, pick **Amazon MWAA**.',
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'Can EventBridge replace Step Functions if I just chain 5 Lambdas together with EventBridge rules?',
+            a: 'You *could*, but debugging 5 disconnected EventBridge rules when step 3 fails is a nightmare! Use **EventBridge** to *start* the workflow, and **Step Functions** to manage state, retries, and error handling across the steps.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'You are building a brand-new serverless pipeline that runs only twice a week when a partner drops a file in S3. It needs to validate the file with Lambda, run a Glue job, and retry 3 times on failure—with zero idle cost between runs. Which combination fits best?',
+          options: [
+            'Amazon EventBridge triggering AWS Step Functions',
+            'Amazon MWAA running 24/7',
+            'Amazon Kinesis Data Streams',
+            'AWS DataSync',
+          ],
+          answer: 'Amazon EventBridge triggering AWS Step Functions',
+          explanation:
+            'EventBridge detects the S3 arrival and starts Step Functions, which orchestrates Lambda, Glue, and retries with zero idle cost between the twice-weekly runs.',
+        },
+        toolbox: [
+          'EventBridge = lightweight event router & cron trigger (starts pipelines).',
+          'Step Functions = serverless, pay-per-transition multi-step AWS orchestrator.',
+          'MWAA = managed Apache Airflow for Python DAGs, backfills, and multi-cloud/dbt ecosystems.',
         ],
       },
     ],
@@ -742,6 +972,86 @@ FORMAT AS PARQUET;`,
         toolbox: [
           'Amazon CloudWatch = Metrics, application/ETL logs (Logs Insights), dashboards, and threshold Alarms.',
           'AWS CloudTrail = immutable audit log of every AWS API call (who, what, when, source IP).',
+        ],
+      },
+      {
+        id: 'aws-cloudwatch-logs-insights',
+        title: 'CloudWatch Logs Insights Queries & Metric Alarms for Data Pipelines',
+        subtitle: 'Finding the exact failing record at 3 AM and alerting before SLAs are missed',
+        readTimeMinutes: 8,
+        storyHook:
+          'When a Glue Spark job or Lambda function fails across 10,000 log lines, scrolling through log streams one by one takes forever. CloudWatch Logs Insights lets you query gigabytes of pipeline logs in seconds—just like SQL!',
+        sections: [
+          {
+            heading: '1. Querying Pipeline Logs with CloudWatch Logs Insights',
+            body: [
+              '**Real-life analogy:** Instead of flipping through 500 pages of a paper ledger, **Logs Insights** is an instant search-and-aggregate bar across all your Lambda, Glue, EMR, and Step Functions log groups.',
+              '• **Core Pipe Syntax:** Commands chain together with `|` (`fields`, `filter`, `stats`, `sort`, `limit`)—very similar to Unix pipes or Splunk.',
+              '• **JSON Auto-Discovery:** If your Python/Lambda pipelines log structured JSON (`{"level": "ERROR", "job": "orders_etl", "duration_ms": 420}`), Logs Insights automatically parses every JSON field so you can filter and aggregate on them directly!',
+            ],
+            codeBlocks: [
+              {
+                title: 'CloudWatch Logs Insights: Find Top Errors & Slowest Runs',
+                language: 'text',
+                code: `# 1. Find the latest 20 ERROR lines across Glue/Lambda logs
+fields @timestamp, @logStream, @message
+| filter @message like /ERROR|Exception|OutOfMemoryError/
+| sort @timestamp desc
+| limit 20
+
+# 2. Aggregate average & p95 Lambda duration from REPORT lines
+filter @type = "REPORT"
+| stats avg(@duration) as avg_ms, pct(@duration, 95) as p95_ms by bin(5m)`,
+                explanation:
+                  'Pipe-based queries let you isolate exceptions across hundreds of parallel Spark executors or Lambda invocations in seconds.',
+              },
+            ],
+          },
+          {
+            heading: '2. Essential CloudWatch Metric Alarms for Data Engineers',
+            body: [
+              'Don’t wait for a stakeholder to message you that a dashboard is stale! Set **CloudWatch Metric Alarms** on the metrics that actually predict pipeline failure:',
+            ],
+            tablePreview: {
+              title: 'Must-Have Data Pipeline Alarms',
+              columns: ['Service', 'Key Metric to Watch', 'Why It Matters'],
+              rows: [
+                ['Kinesis Data Streams', 'GetRecords.IteratorAgeMilliseconds', 'If rising, consumers are falling behind real-time before 24h expiry!'],
+                ['AWS Lambda', 'Errors & Throttles', 'Catches crashed functions or hitting concurrency limits'],
+                ['AWS Glue', 'glue.driver.ExecutorAllocationManager.executors.numberMaxNeededExecutors', 'Shows if your job is starved for DPUs or hitting OOM'],
+                ['Amazon Redshift', 'PercentageDiskSpaceUsed', 'Prevents cluster-wide write failures when disk nears 90%'],
+              ],
+            },
+            callout: {
+              type: 'watch-out',
+              title: 'Log Retention & Cost Trap',
+              text: 'By default, CloudWatch Log Groups keep logs **Forever (Never Expire)**, silently growing your storage bill! Always set a retention policy (e.g., **14 or 30 days** for debug logs) and archive long-term logs to S3.',
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'Can I trigger an alarm from a specific text string inside a log file (like `"NullPointerException"`) even if AWS doesn’t have a built-in metric for it?',
+            a: 'Yes! Create a **CloudWatch Logs Metric Filter** on your Log Group that counts occurrences of `"ERROR"` or `"NullPointerException"` and publishes it as a custom CloudWatch Metric—then attach a standard CloudWatch Alarm + SNS notification to that metric.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'Your real-time Kinesis Data Streams consumer is running slowly, and you want an alert before unprocessed events age out and expire. Which CloudWatch metric should you alarm on?',
+          options: [
+            'GetRecords.IteratorAgeMilliseconds',
+            'S3 BucketSizeBytes',
+            'CloudTrail ManagementEvents',
+            'QuickSight SPICE Capacity',
+          ],
+          answer: 'GetRecords.IteratorAgeMilliseconds',
+          explanation:
+            '`IteratorAgeMilliseconds` measures how old the last read record is—if it climbs steadily, your consumer cannot keep up with incoming stream traffic.',
+        },
+        toolbox: [
+          'Use CloudWatch Logs Insights (`fields | filter | stats | sort | limit`) to search & aggregate logs in seconds.',
+          'Emit structured JSON logs from Python/Lambda so Logs Insights auto-parses fields.',
+          'Monitor Kinesis `IteratorAgeMilliseconds`, Lambda `Errors/Throttles`, and Redshift `PercentageDiskSpaceUsed`.',
         ],
       },
     ],

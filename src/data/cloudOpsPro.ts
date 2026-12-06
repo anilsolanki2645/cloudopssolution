@@ -57,6 +57,82 @@ export const cloudNetAiChapters: Chapter[] = [
           'Security Groups are **stateful** (Allow-only); NACLs are **stateless** (Allow + Deny).',
         ],
       },
+      {
+        id: 'cnai-privatelink-transit-gw',
+        title: 'AWS PrivateLink, VPC Peering & Transit Gateway: Keeping Traffic Off the Public Internet',
+        subtitle: 'Connecting VPCs, S3, Snowflake, and on-prem data centers over private AWS backbone fiber',
+        readTimeMinutes: 9,
+        storyHook:
+          'Suppose your Glue ETL job in VPC-A reads 5 TB of Parquet files from S3—or sends queries to Snowflake. If you route that traffic through a NAT Gateway and the public internet, you pay **$0.045/GB NAT processing fees** and expose traffic to public routes. **VPC Endpoints, PrivateLink, VPC Peering, and Transit Gateway** keep every packet on AWS’s private backbone!',
+        sections: [
+          {
+            heading: 'Step 1: VPC Endpoints — Talking to AWS Services Privately',
+            body: [
+              '• **Gateway Endpoint (Free!):** Used ONLY for **S3** and **DynamoDB**. You add a route table entry (`pl-xxxx -> vpce-123`) so Private Subnet traffic goes straight to S3 without touching a NAT Gateway—saving huge NAT data-processing bills!',
+              '• **Interface Endpoint (AWS PrivateLink):** Creates an **Elastic Network Interface (ENI)** with a private IP inside your subnet for services like **Secrets Manager, ECR, SQS, Kinesis, or Snowflake/Databricks**. Traffic stays private via DNS override.',
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Instant Cost Win for Data Engineers',
+              text: 'Always create an **S3 Gateway Endpoint** in every data VPC! Reading/writing 100 TB/month to S3 through a NAT Gateway costs ~$4,500/month in NAT processing fees; through an S3 Gateway Endpoint it costs **$0**.',
+            },
+          },
+          {
+            heading: 'Step 2: VPC Peering vs. AWS Transit Gateway vs. PrivateLink',
+            body: [
+              '• **VPC Peering (1-to-1 Tunnel):** Connects two VPCs directly (like a private bridge between two offices). Simple and cheap, **non-transitive** (if A peers with B and B peers with C, A cannot talk to C), and CIDR blocks **must not overlap**.',
+              '• **AWS Transit Gateway (Hub-and-Spoke Router):** When you have 20+ VPCs and an on-prem Direct Connect/VPN, peering every pair creates a mesh nightmare (`N*(N-1)/2` links). Transit Gateway acts as a central airport hub—every VPC plugs into the hub once!',
+              '• **AWS PrivateLink (One-Way Service Exposure):** Lets a vendor or another team expose a single service (e.g., an API or SaaS warehouse) into your VPC as a private IP—**even if both VPCs have overlapping CIDRs** (`10.0.0.0/16`)!',
+            ],
+            tablePreview: {
+              title: 'Choosing the Right Private Connectivity Pattern',
+              columns: ['Pattern', 'Topology', 'Overlapping CIDRs?', 'Best Use Case'],
+              rows: [
+                ['S3 / DynamoDB Gateway Endpoint', 'VPC -> AWS Service', 'N/A', 'Free private S3 & DynamoDB access from Private Subnets'],
+                ['VPC Peering', '1-to-1 (Non-transitive)', 'No (must be unique)', 'Connecting 2–3 VPCs in the same or cross-region AWS'],
+                ['Transit Gateway', 'Hub-and-Spoke', 'No (routed)', 'Enterprise with 10+ VPCs + on-prem VPN / Direct Connect'],
+                ['PrivateLink (Interface Endpoint)', 'Provider -> Consumer ENI', 'Yes (works anyway!)', 'Consuming SaaS (Snowflake, Confluent) or exposing 1 microservice safely'],
+              ],
+            },
+          },
+          {
+            heading: 'Step 3: Step-by-Step Troubleshooting When Private Connectivity Fails',
+            body: [
+              '• **1. Check DNS Resolution:** For PrivateLink/Interface Endpoints, `enableDnsHostnames` and `enableDnsSupport` must be `true` on the VPC so `s3.amazonaws.com` or `secretsmanager.us-east-1.amazonaws.com` resolves to a `10.x.x.x` private IP instead of a public IP.',
+              '• **2. Check Route Tables:** Gateway Endpoints and Transit Gateways require explicit entries in the **Subnet Route Table**; Security Groups alone are not enough.',
+              '• **3. Check Both Security Groups & Endpoint Policies:** An S3 Gateway Endpoint has its own **Endpoint Policy** (IAM JSON)—if it only allows `s3:GetObject` on Bucket A, reads to Bucket B will fail with `403 AccessDenied` even if your IAM Role allows it!',
+            ],
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'If VPC-A is peered with VPC-B, and VPC-B is peered with VPC-C, why can’t VPC-A reach VPC-C?',
+            a: 'VPC Peering is **non-transitive** by design to prevent accidental routing loops. If you need A -> B -> C routing, use **AWS Transit Gateway** instead of chaining peering connections.',
+          },
+          {
+            q: 'Does an S3 Gateway Endpoint let on-premises servers reach S3 privately too?',
+            a: 'No! S3 **Gateway** Endpoints only work from inside that VPC. If on-prem servers over VPN/Direct Connect need private S3 access, use an **S3 Interface Endpoint (PrivateLink)**.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'Your company has 25 AWS accounts/VPCs plus an on-premises data center over Direct Connect, and your Glue jobs in a Private Subnet read 80 TB/month from S3. Which combination is best?',
+          options: [
+            'Transit Gateway for hub-and-spoke VPC/on-prem routing + S3 Gateway Endpoint in each data VPC',
+            'Full-mesh VPC Peering (300 connections) + NAT Gateway for S3',
+            'Public IPs on all Glue workers + Internet Gateway',
+            'Open Security Group 0.0.0.0/0 on port 443 without routes',
+          ],
+          answer: 'Transit Gateway for hub-and-spoke VPC/on-prem routing + S3 Gateway Endpoint in each data VPC',
+          explanation:
+            'Transit Gateway eliminates the O(N²) peering mesh across 25 VPCs and on-prem, while S3 Gateway Endpoints keep 80 TB/month of S3 traffic free and off the NAT Gateway.',
+        },
+        toolbox: [
+          'Always add an **S3 Gateway Endpoint** in data VPCs to avoid $0.045/GB NAT Gateway charges.',
+          '**VPC Peering** = 1-to-1, non-transitive, no overlapping CIDRs; **Transit Gateway** = hub-and-spoke for 5+ VPCs.',
+          '**PrivateLink** exposes a single service safely across accounts/SaaS—even with overlapping CIDRs.',
+        ],
+      },
     ],
   },
   {
@@ -243,6 +319,102 @@ for title, vec in ranked:
         toolbox: [
           'RAG pipeline: Extract -> Chunk (with overlap) -> Embed -> Store in Vector DB (`pgvector` / OpenSearch) -> Retrieve Top-K -> Prompt LLM.',
           'Always attach metadata (`source`, `permissions`, `timestamp`) for filtering and citations.',
+        ],
+      },
+      {
+        id: 'cnai-rag-chunking-eval',
+        title: 'Production GenAI RAG: Chunking Strategies, Hybrid Search & Hallucination Guardrails',
+        subtitle: 'Why naive vector search fails on exact error codes—and how to measure RAG quality',
+        readTimeMinutes: 9,
+        storyHook:
+          'Your prototype RAG chatbot looked great in a demo—until a user asked *"What does error code `ERR_REDSHIFT_4091` mean?"* Pure vector search missed the exact code and returned a generic Redshift tuning doc, and the LLM confidently **hallucinated** an answer. Production RAG needs smart **chunking, hybrid search, reranking, and automated evaluation**!',
+        sections: [
+          {
+            heading: 'Step 1: Choosing the Right Chunking Strategy',
+            body: [
+              '• **Fixed-Size + Overlap (Baseline):** Split every 500 tokens with 50–100 token overlap. Simple, but can slice a markdown table or SQL query in half.',
+              '• **Structure-Aware (Recursive / Markdown / Header Split):** Split on `## Headings`, paragraphs, or code blocks first so a single table or runbook step stays intact.',
+              '• **Parent-Child (Small-to-Big) Chunking:** Embed small 150-token child chunks for sharp vector matching, then fetch the surrounding 800-token **parent section** to give the LLM full context!',
+            ],
+            tablePreview: {
+              title: 'Chunking Strategy Tradeoffs',
+              columns: ['Strategy', 'Pros', 'Cons', 'Best For'],
+              rows: [
+                ['Fixed-Size (500 tok, 10% overlap)', 'Easy to implement, predictable size', 'Breaks tables/code mid-block', 'Plain prose articles & transcripts'],
+                ['Recursive / Header-Aware', 'Preserves paragraphs, tables, code', 'Variable chunk sizes', 'Runbooks, wikis, API docs, PDFs'],
+                ['Parent-Child Retrieval', 'Sharp search + rich LLM context', 'Extra parent-doc lookup store', 'Complex legal/engineering manuals'],
+              ],
+            },
+          },
+          {
+            heading: 'Step 2: Hybrid Search (BM25 Keyword + Vector) & Reranking',
+            body: [
+              '• **Why Pure Vector Search Fails:** Semantic embeddings understand *synonyms* ("slow query" ≈ "latency"), but are terrible at exact **SKUs, error codes (`ORA-00942`), UUIDs, or table names (`fact_orders_v2`)**.',
+              '• **Hybrid Search (Reciprocal Rank Fusion / RRF):** Run **BM25 keyword search** AND **Vector cosine search** in parallel, then merge the two ranked lists with RRF so exact codes AND semantic meaning both win!',
+              '• **Cross-Encoder Reranker:** Retrieve top 25 candidates fast, then run a small cross-encoder model (`bge-reranker` / Cohere Rerank) to score `(query, chunk)` pairs deeply and pass only the **top 4** to the LLM.',
+            ],
+            codeBlocks: [
+              {
+                title: 'Runnable Demo: Reciprocal Rank Fusion (RRF) Hybrid Search',
+                language: 'python',
+                code: `def rrf_fuse(keyword_rank: list[str], vector_rank: list[str], k: int = 60) -> list[tuple[str, float]]:
+    scores: dict[str, float] = {}
+    for rank, doc_id in enumerate(keyword_rank, start=1):
+        scores[doc_id] = scores.get(doc_id, 0.0) + 1.0 / (k + rank)
+    for rank, doc_id in enumerate(vector_rank, start=1):
+        scores[doc_id] = scores.get(doc_id, 0.0) + 1.0 / (k + rank)
+    return sorted(scores.items(), key=lambda x: x[1], reverse=True)
+
+bm25_hits   = ["doc_err_4091", "doc_etl_retry", "doc_iam_roles"]
+vector_hits = ["doc_redshift_perf", "doc_err_4091", "doc_vacuum_tips"]
+
+for doc, score in rrf_fuse(bm25_hits, vector_hits):
+    print(f"{score:.5f} -> {doc}")`,
+                explanation:
+                  'Run this in the Live Python Lab! Notice how `doc_err_4091` rises to #1 because it ranked high in **both** BM25 keyword search and semantic vector search.',
+                runnable: true,
+                expectedOutput:
+                  '0.03252 -> doc_err_4091\n0.01639 -> doc_redshift_perf\n0.01613 -> doc_etl_retry\n0.01587 -> doc_iam_roles\n0.01587 -> doc_vacuum_tips',
+              },
+            ],
+          },
+          {
+            heading: 'Step 3: Hallucination Guardrails & RAG Evaluation (RAGAS Triad)',
+            body: [
+              '• **1. Context Relevance / Recall@K:** Did the retriever actually fetch the right chunk? (If not, fix chunking/hybrid search—the LLM cannot answer what it never saw!)',
+              '• **2. Groundedness (Faithfulness):** Does every claim in the LLM’s answer come *only* from the retrieved chunks? Enforce with system prompts (*"If the answer is not in the context, say I don’t know"*) + citation checks.',
+              '• **3. Answer Relevance:** Did the final response actually answer the user’s question concisely?',
+            ],
+            callout: {
+              type: 'watch-out',
+              title: 'Debug Retrieval Before Blaming the LLM',
+              text: '80% of "LLM hallucinations" in RAG are actually **retrieval failures**: the wrong chunk was retrieved, a table was split in half, or stale 2022 docs outranked 2025 docs. Always log the retrieved chunks first!',
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'Why not just skip chunking and paste all 50 PDFs into a 1-million-token LLM prompt?',
+            a: 'Three reasons: **cost** (paying for 500K input tokens per question is 100x more expensive), **latency** (10–30 seconds per reply), and **"lost in the middle"** (LLMs miss facts buried inside massive prompts).',
+          },
+        ],
+        exercise: {
+          prompt:
+            'Users report that your RAG assistant gives wrong answers whenever they search for exact Jira ticket IDs or SQL error codes like `SQLSTATE 42P01`. What is the highest-impact fix?',
+          options: [
+            'Add Hybrid Search (BM25 keyword + Vector search combined with Reciprocal Rank Fusion)',
+            'Increase the LLM temperature from 0.0 to 1.0',
+            'Remove all metadata filters from the vector database',
+            'Double the chunk size to 10,000 tokens with zero overlap',
+          ],
+          answer: 'Add Hybrid Search (BM25 keyword + Vector search combined with Reciprocal Rank Fusion)',
+          explanation:
+            'Dense vector embeddings blur exact codes/IDs; pairing BM25 lexical search with vector search via RRF ensures exact identifiers surface at the top.',
+        },
+        toolbox: [
+          'Use **Structure-Aware or Parent-Child chunking** so tables, headers, and code blocks stay intact.',
+          'Combine **BM25 + Vector search (Hybrid RRF)** + **Reranker** to handle both exact codes and semantic queries.',
+          'Evaluate RAG with the **RAG Triad**: Retrieval Recall@K, Groundedness (Faithfulness), and Answer Relevance.',
         ],
       },
     ],

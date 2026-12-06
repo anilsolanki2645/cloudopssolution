@@ -90,6 +90,87 @@ kubectl exec -it my-api-pod -- sh`,
           '`kubectl get`, `describe`, `logs -f`, `exec -it`, and `apply -f` are your daily toolkit.',
         ],
       },
+      {
+        id: 'k8s-troubleshooting-playbook',
+        title: 'Kubernetes Pod Triage: `Pending`, `ImagePullBackOff` & `CrashLoopBackOff`',
+        subtitle: 'A systematic 3-step flowchart to diagnose any broken Pod in under 2 minutes',
+        readTimeMinutes: 9,
+        storyHook:
+          'You run `kubectl get pods` and see red statuses: `Pending`, `ImagePullBackOff`, or `CrashLoopBackOff`. Junior engineers guess blindly and delete Pods; senior CloudOps engineers follow the **Pod Lifecycle Triage Order**—Scheduler -> Image Registry -> Container Process—and pinpoint the exact root cause in 60 seconds.',
+        sections: [
+          {
+            heading: '1. The 3 Failure Buckets (Where Did the Pod Get Stuck?)',
+            body: [
+              'Every Pod moves through three gates: **(1) Scheduled onto a Node -> (2) Image pulled -> (3) Process stays healthy**. Matching the status to its gate tells you which command to run next.',
+            ],
+            tablePreview: {
+              title: 'Pod Status Triage Cheat Sheet',
+              columns: ['Status', 'Which Gate Failed?', 'First Command & Common Root Cause'],
+              rows: [
+                ['Pending', '1. Scheduler', '`kubectl describe pod` -> Insufficient CPU/RAM, PVC unbound, or nodeSelector mismatch.'],
+                ['ImagePullBackOff', '2. Registry Pull', '`kubectl describe pod` -> Typo in image tag, private ECR auth missing (`imagePullSecrets`).'],
+                ['CrashLoopBackOff', '3. App Startup', '`kubectl logs --previous` -> App crashed on boot (bad env var, DB unreachable, exit 1).'],
+                ['OOMKilled (137)', '3. Runtime Memory', '`kubectl describe pod` -> Container exceeded `limits.memory`.'],
+              ],
+            },
+          },
+          {
+            heading: '2. Exact Triage Commands (Especially `--previous`)',
+            body: [
+              'When a Pod is in `CrashLoopBackOff`, it keeps restarting every few seconds, so `kubectl logs my-pod` might show an empty screen for the brand-new attempt. Adding **`--previous`** (`-p`) prints the logs from the **crashed container right before it died**!',
+            ],
+            codeBlocks: [
+              {
+                title: '60-Second Pod Debugging Sequence',
+                language: 'bash',
+                code: `# Step 1: Spot the failing Pod and restart count
+kubectl get pods -n prod -o wide
+
+# Step 2: Read the Events table at the bottom (catches Pending & ImagePullBackOff)
+kubectl describe pod api-7d9f8c-xyz -n prod
+
+# Step 3: Read logs from the PREVIOUS crashed container instance
+kubectl logs api-7d9f8c-xyz -n prod --previous
+
+# Step 4: Check Node pressure (DiskPressure / MemoryPressure) if Pods are evicted
+kubectl get nodes
+kubectl top pods -n prod`,
+                explanation:
+                  'Notice `-o wide` shows which Worker Node the Pod landed on, and `kubectl top pods` (requires metrics-server) shows live CPU/RAM vs. limits.',
+              },
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Always Check Events at the Bottom of `describe`',
+              text: 'In `kubectl describe pod`, scroll all the way to the **Events:** section. Messages like `0/3 nodes are available: 3 Insufficient memory` or `Failed to pull image: pull access denied` tell you the exact answer immediately.',
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'Why does `CrashLoopBackOff` wait longer and longer between restarts?',
+            a: 'Kubernetes uses exponential backoff (10s, 20s, 40s, up to 5 minutes) so a broken Pod doesn’t burn 100% CPU restarting infinitely while you fix the bug.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'A Pod is in `CrashLoopBackOff` and `kubectl logs <pod>` is empty because the container just restarted. How do you see why the previous attempt crashed?',
+          options: [
+            'kubectl logs <pod> --previous',
+            'kubectl delete pod <pod>',
+            'kubectl get nodes -o wide',
+            'kubectl scale deployment --replicas=0',
+          ],
+          answer: 'kubectl logs <pod> --previous',
+          explanation:
+            '`--previous` (`-p`) fetches stdout/stderr from the last terminated container instance before the restart.',
+        },
+        toolbox: [
+          '`Pending` = scheduler issue (CPU/RAM/PVC); `ImagePullBackOff` = bad tag or registry auth.',
+          '`CrashLoopBackOff` = app started and exited non-zero; inspect with `kubectl logs <pod> --previous`.',
+          'Always read the **Events** table at the bottom of `kubectl describe pod`.',
+        ],
+      },
     ],
   },
   {
@@ -258,6 +339,123 @@ spec:
           'Use `ConfigMap` for normal settings and `Secret` (backed by KMS/Secrets Manager) for credentials.',
         ],
       },
+      {
+        id: 'k8s-rbac-network-policies',
+        title: 'Kubernetes RBAC, ServiceAccounts & NetworkPolicies (Zero-Trust Pods)',
+        subtitle: 'Locking down who can touch the API server and which Pods can talk to your database',
+        readTimeMinutes: 9,
+        storyHook:
+          'By default in Kubernetes, **every Pod can talk to every other Pod** across namespaces—meaning if a public-facing frontend Pod gets compromised, an attacker can scan your internal Postgres database! Meanwhile, giving apps the `cluster-admin` role is like handing every intern the master key. Let’s lock both down with **RBAC** and **NetworkPolicies**.',
+        sections: [
+          {
+            heading: '1. RBAC: ServiceAccount + Role + RoleBinding',
+            body: [
+              '**RBAC (Role-Based Access Control)** answers: *"Which identity (`ServiceAccount` or user) can perform which verbs (`get`, `list`, `create`) on which resources (`pods`, `secrets`)?"*',
+              '• **`Role` / `RoleBinding`**: Scoped to a **single namespace** (always prefer this for least privilege!).',
+              '• **`ClusterRole` / `ClusterRoleBinding`**: Cluster-wide (use only for node/cluster tools like ingress controllers or monitoring agents).',
+            ],
+            codeBlocks: [
+              {
+                title: 'Least-Privilege ServiceAccount, Role & RoleBinding',
+                language: 'text',
+                code: `apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: metrics-reader-sa
+  namespace: prod
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: pod-reader
+  namespace: prod
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bind-metrics-reader
+  namespace: prod
+subjects:
+  - kind: ServiceAccount
+    name: metrics-reader-sa
+    namespace: prod
+roleRef:
+  kind: Role
+  name: pod-reader
+  apiGroup: rbac.authorization.k8s.io`,
+                explanation:
+                  'Attach `serviceAccountName: metrics-reader-sa` to your Deployment spec. Even if compromised, that Pod can only read Pods in `prod`—it cannot read `secrets` or touch other namespaces.',
+              },
+            ],
+          },
+          {
+            heading: '2. NetworkPolicies: Firewall Rules Between Pods',
+            body: [
+              'A **`NetworkPolicy`** acts like an AWS Security Group at the Pod level. Once *any* NetworkPolicy selects a Pod, all traffic not explicitly allowed is **denied**!',
+              'Note: Your cluster CNI plugin (Calico, Cilium, AWS VPC CNI with Network Policy enabled) must enforce NetworkPolicies.',
+            ],
+            codeBlocks: [
+              {
+                title: 'Allow Only `api` Pods to Reach `postgres` on Port 5432',
+                language: 'text',
+                code: `apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-api-to-postgres
+  namespace: prod
+spec:
+  podSelector:
+    matchLabels:
+      app: postgres
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: cloudops-api
+      ports:
+        - protocol: TCP
+          port: 5432`,
+                explanation:
+                  'Now `frontend` or unknown Pods in `prod` are blocked from connecting to `postgres:5432`—only Pods labeled `app: cloudops-api` are allowed.',
+              },
+            ],
+            callout: {
+              type: 'cloud-bridge',
+              title: 'Verify Permissions With `kubectl auth can-i`',
+              text: 'Test RBAC without guessing: run `kubectl auth can-i list secrets --as=system:serviceaccount:prod:metrics-reader-sa -n prod` and confirm it returns `no`!',
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'What is the difference between a `Role` and a `ClusterRole`?',
+            a: 'A `Role` grants permissions inside **one specific namespace** (like `prod`). A `ClusterRole` grants permissions across **all namespaces** or cluster-level objects like `nodes` and `PersistentVolumes`.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'You want a Pod in namespace `payments` to read ConfigMaps in `payments` ONLY, with zero access to Secrets or other namespaces. Which RBAC objects do you create?',
+          options: [
+            'A ClusterRoleBinding to cluster-admin',
+            'A ServiceAccount, a namespace-scoped Role (get/list configmaps), and a RoleBinding',
+            'A NetworkPolicy allowing port 443',
+            'An Ingress resource with TLS enabled',
+          ],
+          answer: 'A ServiceAccount, a namespace-scoped Role (get/list configmaps), and a RoleBinding',
+          explanation:
+            'A `Role` + `RoleBinding` in `payments` bound to a dedicated `ServiceAccount` enforces strict namespace-level least privilege.',
+        },
+        toolbox: [
+          'Use `ServiceAccount` + `Role` + `RoleBinding` for namespace-scoped least-privilege RBAC.',
+          'Test permissions anytime with `kubectl auth can-i <verb> <resource> --as=...`.',
+          'Use `NetworkPolicy` to restrict Pod-to-Pod traffic (e.g., only `api` -> `postgres:5432`).',
+        ],
+      },
     ],
   },
   {
@@ -339,6 +537,103 @@ livenessProbe:
           '`readinessProbe` controls traffic routing; `livenessProbe` triggers container restarts.',
           'Always set `requests` and `limits` (`OOMKilled` = exceeded memory limit).',
           'Use `HPA` for auto-scaling stateless Deployments and `StatefulSet` + `PVC` for stateful databases.',
+        ],
+      },
+      {
+        id: 'k8s-jobs-cronjobs-init',
+        title: 'Kubernetes Jobs, CronJobs & InitContainers for Batch & Data Workloads',
+        subtitle: 'Running database migrations, nightly ETL pipelines, and run-to-completion tasks cleanly',
+        readTimeMinutes: 8,
+        storyHook:
+          'A `Deployment` assumes your container should run **forever**—if a Python ETL script finishes and exits with `0`, a Deployment thinks it stopped unexpectedly and restarts it in an endless loop! For finite tasks, scheduled pipelines, and pre-boot DB migrations, Kubernetes gives you **`Job`**, **`CronJob`**, and **`initContainers`**.',
+        sections: [
+          {
+            heading: '1. `Job` & `CronJob` (Run-to-Completion & Scheduled Batch)',
+            body: [
+              '• **`Job`**: Runs 1 or more Pods until they exit with code `0` (`Completed`), then stops cleanly. Great for one-off backfills, data exports, or schema migrations.',
+              '• **`CronJob`**: Creates a `Job` on a 5-field cron schedule (e.g., `0 2 * * *`). Always set **`concurrencyPolicy: Forbid`** if overlapping runs would corrupt data!',
+              '• **Key safety knobs**: `backoffLimit` (max retries on failure), `activeDeadlineSeconds` (kill hung jobs), and `ttlSecondsAfterFinished` (auto-clean old `Completed` Pods).',
+            ],
+            codeBlocks: [
+              {
+                title: 'Production ETL CronJob Manifest',
+                language: 'text',
+                code: `apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: nightly-warehouse-etl
+spec:
+  schedule: "0 2 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 1800
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: etl
+              image: 123456789012.dkr.ecr.us-east-1.amazonaws.com/etl:v1.2.0
+              command: ["python", "run_etl.py"]`,
+                explanation:
+                  '`concurrencyPolicy: Forbid` skips the next 2:00 AM trigger if yesterday’s ETL is still running, and `activeDeadlineSeconds: 1800` terminates any stuck job after 30 minutes.',
+              },
+            ],
+          },
+          {
+            heading: '2. `initContainers`: Gatekeepers Before Your App Starts',
+            body: [
+              'An **`initContainer`** runs *before* the main app container in a Pod—and the main container will **not start** until every `initContainer` exits `0` in order.',
+              'Use `initContainers` to wait for Postgres/Redis readiness or run Alembic/Flyway migrations before the API server boots.',
+            ],
+            codeBlocks: [
+              {
+                title: 'Waiting for Postgres With an `initContainer`',
+                language: 'text',
+                code: `initContainers:
+  - name: wait-for-db
+    image: busybox:1.36
+    command: ["sh", "-c", "until nc -z postgres-svc 5432; do echo waiting for db; sleep 2; done"]
+containers:
+  - name: cloudops-api
+    image: cloudops-api:v2.0.0`,
+                explanation:
+                  'Instead of crashing and entering `CrashLoopBackOff` while the database boots, the Pod cleanly waits in `Init:0/1` until `postgres-svc:5432` accepts connections.',
+              },
+            ],
+            callout: {
+              type: 'watch-out',
+              title: 'Jobs Require `restartPolicy: Never` or `OnFailure`',
+              text: 'Unlike Deployments (which require `restartPolicy: Always`), a `Job` or `CronJob` will be rejected by `kube-apiserver` unless `restartPolicy` is set to `OnFailure` or `Never`.',
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'When should I use a `Job` instead of a `Deployment`?',
+            a: 'Use a **Deployment** for long-running services (web APIs, workers listening to queues forever). Use a **Job** for tasks that have a clear finish line (ETL batch, DB migration, report generation) and should exit `0` when done.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'You schedule a nightly Kubernetes `CronJob` for a 45-minute data pipeline, and you must ensure a new run NEVER starts while the previous run is still executing. Which field prevents overlap?',
+          options: [
+            'concurrencyPolicy: Forbid',
+            'restartPolicy: Always',
+            'backoffLimit: 0',
+            'replicas: 1',
+          ],
+          answer: 'concurrencyPolicy: Forbid',
+          explanation:
+            '`concurrencyPolicy: Forbid` tells the CronJob controller to skip the scheduled run if an earlier Job from the same CronJob is still active.',
+        },
+        toolbox: [
+          'Use `Job` for run-to-completion tasks and `CronJob` for scheduled batch pipelines (`concurrencyPolicy: Forbid`).',
+          'Set `backoffLimit`, `activeDeadlineSeconds`, and `restartPolicy: OnFailure` on Jobs.',
+          'Use `initContainers` to wait for dependencies or run pre-flight setup before the main container starts.',
         ],
       },
     ],

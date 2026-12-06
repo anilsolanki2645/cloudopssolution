@@ -99,6 +99,93 @@ ORDER BY sale_date;`,
           'Use `LAG()` / `LEAD()` for day-over-day comparisons instead of expensive self-joins.',
         ],
       },
+      {
+        id: 'ia-tricky-sql-edge-cases',
+        title: '10 Tricky SQL Interview Edge Cases (`NULL`s, `NOT IN`, Outer Join `WHERE` Traps)',
+        subtitle: 'The subtle SQL gotchas that trip up even senior engineers in live coding rounds',
+        readTimeMinutes: 10,
+        storyHook:
+          'You wrote a clean `LEFT JOIN` and a `NOT IN` subquery—and your query silently returned **0 rows**! Why? Because SQL uses **three-valued logic (`TRUE`, `FALSE`, `UNKNOWN`)**, and `NULL` behaves like a black hole in comparisons. Master these 10 edge cases and you will never get blindsided in a SQL interview!',
+        sections: [
+          {
+            heading: 'Trap 1–5: `NULL` Logic, `NOT IN`, `COUNT(*)`, and `LEFT JOIN ... WHERE`',
+            body: [
+              '• **1. `NOT IN` with a single `NULL` returns ZERO rows:** `x NOT IN (1, 2, NULL)` evaluates to `x != 1 AND x != 2 AND x != NULL` → `UNKNOWN` for every row! **Fix:** Use `NOT EXISTS` or `WHERE col IS NOT NULL` inside the subquery.',
+              '• **2. `LEFT JOIN` turned into an `INNER JOIN` by `WHERE`:** Putting `WHERE r.status = \'paid\'` on the right table drops all unmatched `NULL` rows! **Fix:** Move right-table filters into the **`ON`** clause (`LEFT JOIN orders r ON u.id = r.user_id AND r.status = \'paid\'`).',
+              '• **3. `COUNT(*)` vs. `COUNT(col)` vs. `AVG(col)`:** `COUNT(*)` counts `NULL`s; `COUNT(col)` and `AVG(col)` **skip `NULL`s** (which can inflate `AVG` if missing values should be `0`—use `AVG(COALESCE(col, 0))`!).',
+              '• **4. `col = NULL` vs. `col IS NULL`:** `NULL = NULL` is `UNKNOWN`, never `TRUE`. Always use `IS NULL`, `IS NOT NULL`, or `IS DISTINCT FROM`.',
+              '• **5. `NULL`s in `GROUP BY` & `ORDER BY`:** `GROUP BY` groups all `NULL`s into **one bucket**; in `ORDER BY`, Postgres puts `NULL`s **last** on `ASC` (use `NULLS LAST` / `NULLS FIRST` explicitly!).',
+            ],
+            codeBlocks: [
+              {
+                title: 'Safe SQL Patterns for Traps 1, 2 & 3',
+                language: 'sql',
+                code: `-- Trap 1 Fix: Use NOT EXISTS instead of NOT IN (immune to NULLs!)
+SELECT c.customer_id
+FROM customers c
+WHERE NOT EXISTS (
+  SELECT 1 FROM banned_customers b
+  WHERE b.customer_id = c.customer_id
+);
+
+-- Trap 2 Fix: Filter the right table in ON, not WHERE
+SELECT u.user_id, COUNT(o.order_id) AS paid_orders
+FROM users u
+LEFT JOIN orders o
+  ON u.user_id = o.user_id AND o.status = 'paid'
+GROUP BY u.user_id;`,
+                explanation:
+                  '`NOT EXISTS` safely handles `NULL`s in `banned_customers`, and putting `o.status = \'paid\'` in `ON` preserves users with `0` paid orders.',
+              },
+            ],
+          },
+          {
+            heading: 'Trap 6–10: Join Multipliers, Window Frames, Division & Date Boundaries',
+            body: [
+              '• **6. Many-to-Many Join Fan-Out (Inflated `SUM`):** Joining `orders` (1 row) to `order_items` (3 rows) and `payments` (2 rows) creates `3 × 2 = 6` rows—tripling `SUM(order_total)`! **Fix:** Pre-aggregate each child table in a CTE before joining.',
+              '• **7. `RANGE` vs. `ROWS` in Window Functions:** With duplicate `ORDER BY` values, `SUM(x) OVER (ORDER BY dt)` defaults to `RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`—summing **all ties together**! Use `ROWS BETWEEN ...` for strict row-by-row running totals.',
+              '• **8. Integer Division Truncation:** In Postgres/SQL Server, `5 / 2` returns **`2`**, not `2.5`! **Fix:** Multiply by `1.0` (`5 * 1.0 / 2`) or `CAST(5 AS DECIMAL)`.',
+              '• **9. Divide-by-Zero Crash:** Always guard denominators with `NULLIF(denominator, 0)` (e.g., `revenue / NULLIF(sessions, 0)`).',
+              '• **10. `BETWEEN` on Timestamps:** `dt BETWEEN \'2026-01-01\' AND \'2026-01-31\'` misses `2026-01-31 14:30:00`! **Fix:** Use half-open intervals: `dt >= \'2026-01-01\' AND dt < \'2026-02-01\'`.',
+            ],
+            tablePreview: {
+              title: 'Quick Cheat Sheet: 10 SQL Traps & Instant Fixes',
+              columns: ['Trap', 'Broken Pattern', 'Safe Production Fix'],
+              rows: [
+                ['NOT IN + NULL', 'WHERE id NOT IN (SELECT id ...)', 'WHERE NOT EXISTS (SELECT 1 ...)'],
+                ['Outer Join + WHERE', 'LEFT JOIN b ... WHERE b.x = 1', 'LEFT JOIN b ON ... AND b.x = 1'],
+                ['Integer Division', 'clicks / impressions', 'clicks * 1.0 / NULLIF(impressions, 0)'],
+                ['Timestamp BETWEEN', "ts BETWEEN '2026-01-01' AND '2026-01-31'", "ts >= '2026-01-01' AND ts < '2026-02-01'"],
+                ['Window Ties', 'SUM(v) OVER (ORDER BY dt)', 'SUM(v) OVER (ORDER BY dt ROWS UNBOUNDED PRECEDING)'],
+              ],
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'Why does `WHERE a.id NOT IN (1, 2, NULL)` return 0 rows instead of ignoring the `NULL`?',
+            a: 'Because `a.id NOT IN (1, 2, NULL)` expands to `a.id != 1 AND a.id != 2 AND a.id != NULL`. Since `a.id != NULL` is `UNKNOWN`, `TRUE AND TRUE AND UNKNOWN` evaluates to `UNKNOWN`, and `WHERE` only keeps `TRUE` rows!',
+          },
+        ],
+        exercise: {
+          prompt:
+            'You want all customers—including those with 0 refunded orders—along with their count of `refunded` orders. Which query is correct?',
+          options: [
+            "LEFT JOIN orders o ON c.id = o.customer_id AND o.status = 'refunded'",
+            "LEFT JOIN orders o ON c.id = o.customer_id WHERE o.status = 'refunded'",
+            "INNER JOIN orders o ON c.id = o.customer_id AND o.status = 'refunded'",
+            "WHERE c.id NOT IN (SELECT customer_id FROM orders)",
+          ],
+          answer: "LEFT JOIN orders o ON c.id = o.customer_id AND o.status = 'refunded'",
+          explanation:
+            "Filtering `o.status = 'refunded'` in the `ON` clause keeps unmatched customers (returning `0` for `COUNT(o.id)`), whereas putting it in `WHERE` turns the `LEFT JOIN` into an `INNER JOIN`.",
+        },
+        toolbox: [
+          'Prefer **`NOT EXISTS`** over `NOT IN` whenever the subquery column can be `NULL`.',
+          'Put right-table filters in **`ON`** (not `WHERE`) for `LEFT JOIN`s, and use `>=` / `<` for timestamp ranges.',
+          'Guard ratios with **`* 1.0 / NULLIF(denom, 0)`** and pre-aggregate before joining multiple 1-to-many tables.',
+        ],
+      },
     ],
   },
   {
@@ -302,6 +389,76 @@ auth: 1 errors, avg 310.0ms`,
           'Use the **X-Y-Z formula** (Accomplished X, measured by Y, by doing Z) for every project bullet.',
           'Highlight **2–3 end-to-end Capstones** with architecture diagrams in `README.md`.',
           'Mention **reliability, cost savings, latency, and security** (e.g., non-root Docker, least-privilege IAM, dbt tests).',
+        ],
+      },
+      {
+        id: 'ia-behavioral-star-tradeoffs',
+        title: 'Answering Behavioral & Architecture Tradeoff Questions (STAR + Tradeoff Matrix)',
+        subtitle: 'Turning "Tell me about a time..." and "Why Kafka over SQS?" into senior-level answers',
+        readTimeMinutes: 8,
+        storyHook:
+          'Technical rounds test whether you *can* code; behavioral and architecture tradeoff rounds decide **what level (Mid vs. Senior/Staff) and compensation band** you get hired at! Rambling for 6 minutes without metrics loses points—using **STAR-L** and a **Tradeoff Matrix** makes your answers crisp, memorable, and senior.',
+        sections: [
+          {
+            heading: 'Step 1: The STAR-L Framework (With the Missing "L" That Seniors Nail)',
+            body: [
+              '• **S — Situation (15 sec):** Brief context only (*"Our nightly Redshift ETL took 4.5 hours and missed the 7 AM finance SLA."*).',
+              '• **T — Task (10 sec):** What you personally owned (*"I was asked to cut runtime under 1 hour without doubling warehouse cost."*).',
+              '• **A — Action (60 sec):** **I** (not just "we") profiled query plans, converted 12 TB of CSVs to partitioned Parquet, and replaced `DELETE + INSERT` with incremental `MERGE`.',
+              '• **R — Result (20 sec):** Quantified impact (*"Runtime dropped from 4.5 hrs to 28 min, and monthly compute fell 38% ($4,200/mo)."*).',
+              '• **L — Learning / Guardrail (15 sec):** What systemic fix you left behind (*"Added dbt freshness SLAs and an S3 size alert in CI so it never regressed."*).',
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Prepare 5 "Swiss-Army" Stories Before Every Loop',
+              text: 'You don’t need 20 stories! Prepare **5 deep STAR-L stories** covering: **(1) Production Outage/Incident**, **(2) Cost/Performance Win**, **(3) Disagreement with a Stakeholder**, **(4) Ambiguous Project from Scratch**, and **(5) A Mistake You Made & Fixed**.',
+            },
+          },
+          {
+            heading: 'Step 2: The 4-Step Architecture Tradeoff Matrix',
+            body: [
+              '• Whenever an interviewer asks *"Why did you choose X over Y?"* (e.g., **Kafka vs. SQS**, **Snowflake vs. Athena**, **Spark vs. DuckDB**), never say *"X is better."* Instead use this 4-step structure:',
+              '• **1. State the Constraint:** Scale, latency, team size, or budget (*"We had 500 MB/day, 2 engineers, and needed SQL analytics."*).',
+              '• **2. Compare 2–3 Options Briefly:** Contrast latency, ops overhead, and cost.',
+              '• **3. Explain Why Your Choice Won:** Tie directly to the constraint (*"Athena + Parquet had zero idle cost vs. paying $1,500/mo for an always-on cluster."*).',
+              '• **4. State When You Would Switch (Flip Condition!):** *"If concurrency grew past 50 BI users or we needed sub-second updates, I’d migrate to Snowflake or ClickHouse."* Interviewers **love** flip conditions!',
+            ],
+            tablePreview: {
+              title: 'Common Data & Cloud Tradeoff Cheat Sheet',
+              columns: ['Decision', 'Pick Option A When...', 'Pick Option B When...', 'Key Tradeoff'],
+              rows: [
+                ['Kafka vs. SQS', 'Need event replay, multiple consumers, <100ms stream', 'Simple decoupled work queue, zero ops', 'Ops complexity vs. replayability'],
+                ['DuckDB / Polars vs. Spark', 'Data fits on 1 beefy node (<100 GB), fast CI/local', 'Terabytes+ across distributed cluster', 'Single-node speed vs. horizontal scale'],
+                ['Batch vs. Streaming', 'Hourly/daily BI, lower cost & simpler recovery', 'Fraud, real-time alerts, live inventory', 'Cost & simplicity vs. freshness'],
+                ['Managed (RDS/Snowflake) vs. Self-Hosted', 'Small team, want HA/backups out of the box', 'Strict custom tuning or massive scale savings', 'Engineering hours vs. cloud markup'],
+              ],
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'What if an interviewer asks about a time I disagreed with my manager—won’t that make me look difficult?',
+            a: 'Not if you frame it with **data and empathy**! Show that you listened to their constraint (e.g., tight deadline), built a small 1-day proof-of-concept or cost calculation, presented the tradeoff objectively, and either aligned on a hybrid solution or **disagreed and committed** professionally.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'An interviewer asks: "Why did you use AWS Lambda + DuckDB instead of an EMR Spark cluster for your 15 GB daily pipeline?" Which response sounds most senior?',
+          options: [
+            '"For 15 GB/day, DuckDB on Lambda finishes in 40 seconds for pennies with zero cluster startup overhead; if volume grows past ~200 GB/day, we’d switch to EMR Serverless or Glue."',
+            '"Because Spark is outdated and nobody uses it anymore."',
+            '"My teammate told me to use DuckDB so I didn’t ask why."',
+            '"Because Lambda has infinite RAM and never times out."',
+          ],
+          answer:
+            '"For 15 GB/day, DuckDB on Lambda finishes in 40 seconds for pennies with zero cluster startup overhead; if volume grows past ~200 GB/day, we’d switch to EMR Serverless or Glue."',
+          explanation:
+            'It states the data-volume constraint, explains the cost/latency win, and gives a clear architectural flip condition.',
+        },
+        toolbox: [
+          'Answer behavioral questions in 2 minutes using **STAR-L** (Situation, Task, Action, Result with metrics, Learning).',
+          'For architecture choices, always state: **Constraint -> Options -> Choice -> Flip Condition**.',
+          'Prepare **5 versatile stories** (Outage, Cost/Perf Win, Conflict, Ambiguity, Mistake) before every interview.',
         ],
       },
     ],
