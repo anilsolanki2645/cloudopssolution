@@ -5,7 +5,7 @@ export const pythonPart1Chapters: Chapter[] = [
     id: 'py-intro',
     track: 'python',
     numberLabel: 'Intro',
-    title: 'How Head First Python Works',
+    title: 'How Python Mastery Works',
     tagline: 'Why pictures, puzzles, and weird stories wire Python into your brain faster than dry reference manuals.',
     summary:
       'Before writing a single line of Python 3, learn why traditional textbooks bounce right off your brain, how metacognition tricks your memory into treating code like a hungry tiger, and the ground rules for getting the most out of this hands-on course.',
@@ -34,7 +34,7 @@ export const pythonPart1Chapters: Chapter[] = [
                 ['Are you hunting for an encyclopedia of every obscure Python rule?', 'Yes', 'Back away — grab a reference book'],
                 ['Would you rather pull toenails out than learn through puzzles?', 'Yes', 'Definitely back away']
               ],
-              caption: 'Adapted from Head First Python (2nd Ed.) Intro, p. xxviii.'
+              caption: 'Adapted from Python Mastery Intro, p. xxviii.'
             }
           },
           {
@@ -46,11 +46,11 @@ export const pythonPart1Chapters: Chapter[] = [
             callout: {
               type: 'brain-tip',
               title: 'Conversational Style Boosts Recall by Up to 40%',
-              text: 'Cognitive science studies cited in Head First show learners score up to 40% better when material uses a first-person conversational tone rather than formal textbook prose — your brain treats reading like holding up your end of a lively conversation.'
+              text: 'Cognitive science studies cited in Brain-Friendly show learners score up to 40% better when material uses a first-person conversational tone rather than formal textbook prose — your brain treats reading like holding up your end of a lively conversation.'
             }
           },
           {
-            heading: 'Six Head First Learning Principles Built Into Every Chapter',
+            heading: 'Six Brain-Friendly Learning Principles Built Into Every Chapter',
             body: [
               '1. Make it visual: Pairing diagrams and tables directly with the words they explain helps recall and problem-solving dramatically.',
               '2. Keep it conversational and personal: Stories beat lectures every single time.',
@@ -64,7 +64,7 @@ export const pythonPart1Chapters: Chapter[] = [
         dumbQuestions: [
           {
             q: 'How can a tutorial with jokes, stories, and puzzles be a serious Python course?',
-            a: 'Head First is engineered around neurobiology, cognitive science, and educational psychology. Humor, surprise, and visual puzzles force more neurons to fire simultaneously, encoding Python into multiple areas of your brain.'
+            a: 'Brain-Friendly is engineered around neurobiology, cognitive science, and educational psychology. Humor, surprise, and visual puzzles force more neurons to fire simultaneously, encoding Python into multiple areas of your brain.'
           },
           {
             q: 'Why does the course assume I have programmed before?',
@@ -73,7 +73,7 @@ export const pythonPart1Chapters: Chapter[] = [
         ],
         exercise: {
           prompt:
-            'Why does Head First Python deliberately skip long tables of Python operators and precedence rules at the start of the book?',
+            'Why does Python Mastery deliberately skip long tables of Python operators and precedence rules at the start of this track?',
           options: [
             'Because Python has no operator precedence rules',
             'Because dumping reference details upfront triggers your brain’s “this isn’t urgent” filter and clutters learning',
@@ -82,7 +82,7 @@ export const pythonPart1Chapters: Chapter[] = [
           ],
           answer: 'Because dumping reference details upfront triggers your brain’s “this isn’t urgent” filter and clutters learning',
           explanation:
-            'Head First strips out anything that isn’t immediately useful at that point in your journey so your working memory stays focused on building real Python 3 skills.'
+            'Brain-Friendly strips out anything that isn’t immediately useful at that point in your journey so your working memory stays focused on building real Python 3 skills.'
         },
         toolbox: [
           'Visual + verbal dual coding',
@@ -192,7 +192,7 @@ export const pythonPart1Chapters: Chapter[] = [
           },
           {
             q: 'Are the early examples meant to be production-hardened?',
-            a: 'No — the book deliberately keeps early examples lean so the learning point shines without 100 lines of error handling distracting you. Robustness, exceptions, and packaging arrive step by step.'
+            a: 'No — this track deliberately keeps early examples lean so the learning point shines without 100 lines of error handling distracting you. Robustness, exceptions, and packaging arrive step by step.'
           }
         ],
         exercise: {
@@ -205,7 +205,7 @@ export const pythonPart1Chapters: Chapter[] = [
           ],
           answer: 'Python 3 only, working sequentially from Chapter 1 so each script builds on the last',
           explanation:
-            'Head First Python (2nd Ed.) strictly targets Python 3 and puts you to work writing and running real scripts right away in Chapter 1.'
+            'Python Mastery strictly targets Python 3 and puts you to work writing and running real scripts right away in Chapter 1.'
         },
         toolbox: [
           'Python 3 standard',
@@ -573,7 +573,7 @@ else:
         readTimeMinutes: 9,
         pdfPages: 'pp. 20–27, 30–38, 41–46',
         storyHook:
-          'Running odd.py once is fine, but what if we want it to check five times with a random pause between runs — and then tackle Head First’s classic serious business application: singing all 99 verses of the Beer Song?',
+          'Running odd.py once is fine, but what if we want it to check five times with a random pause between runs — and then tackle Brain-Friendly’s classic serious business application: singing all 99 verses of the Beer Song?',
         sections: [
           {
             heading: 'Experiment First at >>>: for Loops Over Any Sequence',
@@ -592,7 +592,7 @@ for ch in "Hi!":
     print(ch)
 
 for num in range(5):
-    print('Head First Rocks!')`,
+    print('CloudOps Rocks!')`,
                 explanation:
                   'Notice that in the third loop we never even use `num` inside the suite — Python doesn’t care whether you reference the loop variable or just let it drive 5 iterations.',
                 runnable: true,
@@ -602,11 +602,11 @@ for num in range(5):
 H
 i
 !
-Head First Rocks!
-Head First Rocks!
-Head First Rocks!
-Head First Rocks!
-Head First Rocks!`
+CloudOps Rocks!
+CloudOps Rocks!
+CloudOps Rocks!
+CloudOps Rocks!
+CloudOps Rocks!`
               }
             ]
           },
@@ -697,7 +697,7 @@ range(10, 0, -2): [10, 8, 6, 4, 2]
 range(10, 0, 2): []`
               },
               {
-                title: 'beersong.py — Head First Classic Countdown (99 to 1)',
+                title: 'beersong.py — Brain-Friendly Classic Countdown (99 to 1)',
                 language: 'python',
                 code: `word = "bottles"
 for beer_num in range(99, 0, -1):
@@ -1330,7 +1330,7 @@ for char in letters[12:20]:
             callout: {
               type: 'brain-tip',
               title: 'Insertion Order Note: HF Python 2e (3.4) vs. Modern Python (3.7+)',
-              text: 'In Head First Python 2nd Ed. (written on Python 3.4), printing `person3` displayed keys in seemingly random hash order — because dicts back then didn’t preserve insertion order. Starting in Python 3.7+, dicts DO preserve insertion order! Even so, never assume positional order: always access dictionary values by key.'
+              text: 'In Python Mastery (written on Python 3.4), printing `person3` displayed keys in seemingly random hash order — because dicts back then didn’t preserve insertion order. Starting in Python 3.7+, dicts DO preserve insertion order! Even so, never assume positional order: always access dictionary values by key.'
             },
             codeBlocks: [
               {
@@ -1362,7 +1362,7 @@ Updated dict: {'Name': 'Ford Prefect', 'Gender': 'Male', 'Occupation': 'Research
             a: 'Yes! Most Python programmers shorten it to `dict`, and conceptually it’s a lookup table with unique keys in column 1 and any Python object in column 2.'
           },
           {
-            q: 'Wait — why did the book stress that insertion order isn’t maintained if Python 3.7+ keeps insertion order?',
+            q: 'Wait — why did this track stress that insertion order isn’t maintained if Python 3.7+ keeps insertion order?',
             a: 'Because the 2nd edition targeted Python 3.4/3.5, before CPython made insertion-ordered dicts an official language guarantee in Python 3.7! Knowing both explains why older Python code calls sorted() explicitly.'
           }
         ],
@@ -2230,10 +2230,10 @@ print(data)`,
 setup(
     name='vsearch',
     version='1.0',
-    description='The Head First Python Search Tools',
+    description='The Python Mastery Search Tools',
     author='HF Python 2e',
     author_email='hfpy2e@gmail.com',
-    url='headfirstlabs.com',
+    url='cloudopssolution.site',
     py_modules=['vsearch'],
 )`,
                 explanation:

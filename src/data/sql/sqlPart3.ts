@@ -15,7 +15,7 @@ export const sqlPart3Chapters: Chapter[] = [
         title: 'Greg’s Recruiting Service: Outer vs. Inner Queries & Subquery Rules',
         subtitle: 'Replacing tedious two-step queries with a single nested query',
         readTimeMinutes: 8,
-        pdfPages: '379–393 (PDF pp. 410–424)',
+        pdfPages: '379–393',
         storyHook:
           'So far, gregs_list has been a labor of love—helping Greg’s friends find dates, while making Greg exactly zero dollars. Lightbulb moment: why not launch a recruiting service matching contacts to open jobs? Greg adds three new tables (`job_current`, `job_desired`, `job_listings`)—and quickly discovers that running one query, copying its output by hand, and pasting it into a second query gets old fast.',
         sections: [
@@ -38,7 +38,7 @@ export const sqlPart3Chapters: Chapter[] = [
             },
             codeBlocks: [
               {
-                title: 'Step 1 (Manual Way): Query Web Developer candidates (p. 384)',
+                title: 'Step 1 (Manual Way): Query Web Developer candidates',
                 language: 'sql',
                 code: `SELECT mc.last_name, mc.first_name, mc.phone
 FROM my_contacts AS mc
@@ -74,7 +74,7 @@ WHERE jd.title = 'Web Developer'
               'Typing results from Query #1 into Query #2 works—but every time a new job listing arrives, Query #2 goes stale. What if SQL could wrap Query #1 directly inside Query #2? Meet the **subquery**: an **inner query** wrapped inside parentheses within an **outer (containing) query**!',
             ],
             tablePreview: {
-              title: 'Contacts Matching Open Job Listings (p. 387 & p. 393)',
+              title: 'Contacts Matching Open Job Listings',
               columns: ['firstname', 'lastname', 'phone', 'jobtitle'],
               rows: [
                 ['Joe', 'Lonnigan', '(555) 555-3214', 'Cook'],
@@ -88,7 +88,7 @@ WHERE jd.title = 'Web Developer'
             },
             codeBlocks: [
               {
-                title: 'Combined Outer Query + Inner Query with column aliases (p. 387 & p. 393)',
+                title: 'Combined Outer Query + Inner Query with column aliases',
                 language: 'sql',
                 code: `-- Query 1 alone:
 SELECT title FROM job_listings GROUP BY title ORDER BY title;
@@ -187,7 +187,7 @@ WHERE mc.zip_code = (
         title: 'Scalar Subqueries in SELECT Columns & With Natural Joins',
         subtitle: 'Dissecting word problems, comparing against MAX/AVG, and avoiding SELECT-list traps',
         readTimeMinutes: 8,
-        pdfPages: '394–402 (PDF pp. 425–433)',
+        pdfPages: '394–402',
         storyHook:
           'The tricky part about subqueries isn’t the parentheses—it’s figuring out which piece of a human question belongs in the inner query! Greg wants to know: "Who makes the most money out of all my contacts?" and "Who earns more than Andy, who keeps bragging about his paycheck?"',
         sections: [
@@ -198,7 +198,7 @@ WHERE mc.zip_code = (
               'Build the inner query first (`SELECT MAX(jc.salary) FROM job_current jc`), build the outer join to attach names to salaries (`FROM my_contacts AS mc NATURAL JOIN job_current AS jc`), then link them with `WHERE jc.salary = (...)`. Sure enough: **Mike Scala** pulls in `$187,000`—and still never picks up the check!',
             ],
             tablePreview: {
-              title: 'Who Makes the Most Money? (p. 395)',
+              title: 'Who Makes the Most Money?',
               columns: ['mc.first_name', 'mc.last_name', 'jc.salary'],
               rows: [['Mike', 'Scala', 187000]],
               caption:
@@ -241,7 +241,7 @@ LIMIT 1;`,
             ],
             codeBlocks: [
               {
-                title: 'Subquery in the SELECT column list (p. 397)',
+                title: 'Subquery in the SELECT column list',
                 language: 'sql',
                 code: `-- Lookup state for each contact via a SELECT-column subquery:
 SELECT mc.first_name, mc.last_name,
@@ -256,7 +256,7 @@ FROM my_contacts mc;`,
                   'In the full normalized schema: Joe Lonnigan (TX), Wendy Hillerman (CA), Sean Miller (NY), Jared Callaway (NJ), Juan Garza (CA).',
               },
               {
-                title: 'Live SQL Lab Sandbox: Build-A-Subquery salary comparison (p. 402)',
+                title: 'Live SQL Lab Sandbox: Build-A-Subquery salary comparison',
                 language: 'sql',
                 code: `SELECT mc.first_name, mc.last_name, jc.salary,
        ROUND(jc.salary - (SELECT AVG(salary) FROM job_current), 2) AS diff_from_avg
@@ -282,7 +282,7 @@ JOIN job_current jc ON mc.contact_id = jc.contact_id;`,
               'Instead of running two queries manually, Greg plugs the `NATURAL JOIN` right inside `WHERE jc.salary > (...)`! Now his outer query compares every contact’s salary against Andy’s dynamically—even if Andy gets a raise tomorrow.',
             ],
             tablePreview: {
-              title: 'Contacts Earning More Than Andy (p. 399)',
+              title: 'Contacts Earning More Than Andy',
               columns: ['mc.first_name', 'mc.last_name', 'jc.salary'],
               rows: [
                 ['Gus', 'Logan', 46500],
@@ -296,7 +296,7 @@ JOIN job_current jc ON mc.contact_id = jc.contact_id;`,
             },
             codeBlocks: [
               {
-                title: 'Natural Join inside a Subquery — Andy’s Salary (p. 398–399)',
+                title: 'Natural Join inside a Subquery — Andy’s Salary',
                 language: 'sql',
                 code: `SELECT mc.first_name, mc.last_name, jc.salary
 FROM my_contacts AS mc
@@ -351,7 +351,7 @@ WHERE jc.salary > (
         ],
         exercise: {
           prompt:
-            'Build-A-Subquery Workshop (p. 401–402): Greg wants each Web Developer’s `first_name`, `last_name`, `salary`, and how much above or below the average Web Developer salary they earn. Which expression belongs in the `SELECT` column list?',
+            'Build-A-Subquery Workshop: Greg wants each Web Developer’s `first_name`, `last_name`, `salary`, and how much above or below the average Web Developer salary they earn. Which expression belongs in the `SELECT` column list?',
           options: [
             "jc.salary - (SELECT AVG(salary) FROM job_current WHERE title = 'Web Developer')",
             "jc.salary - AVG(jc.salary) WHERE title = 'Web Developer'",
@@ -374,7 +374,7 @@ WHERE jc.salary > (
         title: 'Noncorrelated Subqueries: `=`, `IN`, and `NOT IN`',
         subtitle: 'Standalone inner queries for scalar matches, set membership, and multi-level nesting',
         readTimeMinutes: 7,
-        pdfPages: '399, 403–407 (PDF pp. 430, 434–438)',
+        pdfPages: '399, 403–407',
         storyHook:
           'What do `= (SELECT MAX(salary) ...)`, `> (SELECT salary ...)`, and `IN (SELECT title ...)` all have in common? Highlight the inner query, copy-paste it into a blank SQL prompt, and hit Run—it works all by itself! That independence gives these subqueries an impressive-sounding name: **noncorrelated subqueries**.',
         sections: [
@@ -398,7 +398,7 @@ WHERE jc.salary > (
             ],
             codeBlocks: [
               {
-                title: 'Matching vs. Unmatched Job Titles with IN and NOT IN (p. 403)',
+                title: 'Matching vs. Unmatched Job Titles with IN and NOT IN',
                 language: 'sql',
                 code: `-- Contacts whose current job matches an open listing:
 SELECT mc.first_name, mc.last_name, jc.title
@@ -431,7 +431,7 @@ WHERE jc.title NOT IN (SELECT title FROM job_listings);`,
               'If two top earners live in different ZIP codes, the middle subquery returns multiple `zip_code` values—so the outer query MUST use `IN`, while the innermost subquery uses `=` because `MAX(salary)` is always one scalar number!',
             ],
             tablePreview: {
-              title: 'Ch. 9 Noncorrelated Subquery Patterns (pp. 406–407)',
+              title: 'Ch. 9 Noncorrelated Subquery Patterns',
               columns: ['Question', 'Operator', 'Subquery Depth'],
               rows: [
                 ['Jobs equal to highest listing salary', '= (SELECT MAX(salary) FROM job_listings)', '1 level (scalar)'],
@@ -444,7 +444,7 @@ WHERE jc.title NOT IN (SELECT title FROM job_listings);`,
             },
             codeBlocks: [
               {
-                title: 'Three-level query for ZIP codes of top earners (p. 407)',
+                title: 'Three-level query for ZIP codes of top earners',
                 language: 'sql',
                 code: `-- Book solution (handles ties with IN at outer level, = at inner MAX):
 SELECT last_name, first_name
@@ -462,7 +462,7 @@ WHERE zip_code IN (
                   'In the normalized schema: all contacts sharing a ZIP code with the highest earner(s).',
               },
               {
-                title: 'Live SQL Lab Sandbox: Contacts earning above average salary (p. 406)',
+                title: 'Live SQL Lab Sandbox: Contacts earning above average salary',
                 language: 'sql',
                 code: `SELECT mc.first_name, mc.last_name, jc.title, jc.salary
 FROM my_contacts mc
@@ -489,7 +489,7 @@ WHERE jc.salary > (SELECT AVG(salary) FROM job_current);`,
         ],
         exercise: {
           prompt:
-            'Sharpen Your Pencil (p. 405 & p. 407): Which query safely lists everyone living in the same `zip_code` as the person(s) earning the highest salary in `job_current`, even if two people tie for top pay?',
+            'Sharpen Your Pencil: Which query safely lists everyone living in the same `zip_code` as the person(s) earning the highest salary in `job_current`, even if two people tie for top pay?',
           options: [
             'SELECT last_name, first_name FROM my_contacts WHERE zip_code IN (SELECT mc.zip_code FROM my_contacts mc NATURAL JOIN job_current jc WHERE jc.salary = (SELECT MAX(salary) FROM job_current));',
             'SELECT last_name, first_name FROM my_contacts WHERE zip_code = (SELECT mc.zip_code FROM my_contacts mc NATURAL JOIN job_current jc WHERE jc.salary = (SELECT MAX(salary) FROM job_current));',
@@ -513,7 +513,7 @@ WHERE jc.salary > (SELECT AVG(salary) FROM job_current);`,
         title: 'Correlated Subqueries With `EXISTS` and `NOT EXISTS`',
         subtitle: 'When the inner query depends on every row of the outer query',
         readTimeMinutes: 8,
-        pdfPages: '408–416 (PDF pp. 439–447)',
+        pdfPages: '408–416',
         storyHook:
           'Greg wants to send an email blast to every contact in `my_contacts` who isn’t in `job_current` yet—plus spot contacts who have exactly 3 interests. Try copying the inner query out by itself this time and BOOM: error! Why? Because the inner query reaches out and grabs `mc.contact_id` from the outer query!',
         sections: [
@@ -525,7 +525,7 @@ WHERE jc.salary > (SELECT AVG(salary) FROM job_current);`,
             ],
             codeBlocks: [
               {
-                title: 'Correlated subquery counting interests per contact (p. 408)',
+                title: 'Correlated subquery counting interests per contact',
                 language: 'sql',
                 code: `SELECT mc.first_name, mc.last_name
 FROM my_contacts AS mc
@@ -554,7 +554,7 @@ WHERE 3 = (
               'Greg uses **`NOT EXISTS`** to pull emails of contacts missing from `job_current` (so he can pitch them on joining his recruiting roster), and **`EXISTS`** to find contacts who appear at least once in `contact_interest`.',
             ],
             tablePreview: {
-              title: 'What’s My Purpose? Query Breakdown (p. 409–410)',
+              title: 'What’s My Purpose? Query Breakdown',
               columns: ['SQL Fragment', 'What It Does'],
               rows: [
                 ['mc.first_name firstname', 'Sets a clean column alias "firstname" in the output'],
@@ -627,7 +627,7 @@ WHERE EXISTS (
         ],
         exercise: {
           prompt:
-            'Sharpen Your Pencil (p. 411 & p. 416): Write a query returning the `email` of people who have **at least one interest** in `contact_interest` AND **do not exist** in `job_current`. Which query solves it?',
+            'Sharpen Your Pencil: Write a query returning the `email` of people who have **at least one interest** in `contact_interest` AND **do not exist** in `job_current`. Which query solves it?',
           options: [
             'SELECT mc.email FROM my_contacts mc WHERE EXISTS (SELECT * FROM contact_interest ci WHERE mc.contact_id = ci.contact_id) AND NOT EXISTS (SELECT * FROM job_current jc WHERE mc.contact_id = jc.contact_id);',
             'SELECT mc.email FROM my_contacts mc WHERE EXISTS (SELECT * FROM contact_interest ci) OR NOT EXISTS (SELECT * FROM job_current jc);',
@@ -662,7 +662,7 @@ WHERE EXISTS (
         title: 'Left & Right Outer Joins and Multiple Matches',
         subtitle: 'Finding unmatched rows and NULL gaps across one-to-many tables',
         readTimeMinutes: 8,
-        pdfPages: '417–427 (PDF pp. 448–458)',
+        pdfPages: '417–427',
         storyHook:
           'Greg wants to clean up his `profession` lookup table: "I know there are old professions in there that nobody in `my_contacts` uses anymore. How can I spot them?" An `INNER JOIN` only shows professions that *do* match—we need a join that keeps every row from one table even when the other table has NO match!',
         sections: [
@@ -673,7 +673,7 @@ WHERE EXISTS (
               'A **`LEFT OUTER JOIN`** takes **every single row** from the **LEFT** table (the table listed before `LEFT OUTER JOIN`, right after `FROM`) and tries to match it to rows in the **RIGHT** table (after `LEFT OUTER JOIN`). Whenever a row in the left table finds no match on the right, SQL still outputs that row—and fills the missing right-side columns with **`NULL`**!',
             ],
             tablePreview: {
-              title: 'Swapped LEFT OUTER JOIN: toys LEFT OUTER JOIN girls (p. 422)',
+              title: 'Swapped LEFT OUTER JOIN: toys LEFT OUTER JOIN girls',
               columns: ['girl', 'toy'],
               rows: [
                 ['Cindy', 'hula hoop'],
@@ -690,7 +690,7 @@ WHERE EXISTS (
             },
             codeBlocks: [
               {
-                title: 'Swapped LEFT OUTER JOIN: toys LEFT OUTER JOIN girls (p. 421–422)',
+                title: 'Swapped LEFT OUTER JOIN: toys LEFT OUTER JOIN girls',
                 language: 'sql',
                 code: `SELECT g.girl, t.toy
 FROM toys t
@@ -736,7 +736,7 @@ LEFT OUTER JOIN toys t
               'In `FROM toys t LEFT OUTER JOIN girls g`, SQL scans every `girls` row for each toy: `squirt gun` matches twice (2 rows), `crazy straw` matches zero times (1 row with `NULL`), and `slinky` matches twice (2 rows)! Outer joins preserve unmatched rows **and** duplicate rows for one-to-many matches.',
             ],
             tablePreview: {
-              title: 'Multiple Matches in toys LEFT OUTER JOIN girls (p. 424–425)',
+              title: 'Multiple Matches in toys LEFT OUTER JOIN girls',
               columns: ['girl', 'toy'],
               rows: [
                 ['Jen', 'squirt gun'],
@@ -762,7 +762,7 @@ LEFT OUTER JOIN toys t
             ],
             codeBlocks: [
               {
-                title: 'Equivalent RIGHT OUTER JOIN and LEFT OUTER JOIN (p. 426)',
+                title: 'Equivalent RIGHT OUTER JOIN and LEFT OUTER JOIN',
                 language: 'sql',
                 code: `-- RIGHT OUTER JOIN (keeps every row from right table: girls)
 SELECT g.girl, t.toy
@@ -824,7 +824,7 @@ LEFT OUTER JOIN toys t
         title: 'Self-Referencing Foreign Keys & the Self-Join',
         subtitle: 'Querying clown hierarchies inside a single table',
         readTimeMinutes: 7,
-        pdfPages: '428–435 (PDF pp. 459–466)',
+        pdfPages: '428–435',
         storyHook:
           'Back in Dataville, the clowns are organizing! Mister Sniffles sits at the top of the clown hierarchy; Clarabelle and Snuggles report to him; Babe, Bonzo, and Pickles report to Clarabelle; while Elsie, Mr. Hobo, Scooter, and Zippo report to Snuggles. How do you store—and query—who reports to whom without building an extra table?',
         sections: [
@@ -832,10 +832,10 @@ LEFT OUTER JOIN toys t
             heading: 'A Self-Referencing Foreign Key in `clown_info`',
             body: [
               'At first you might think we need a brand-new `clown_boss` table holding `(id, boss_id)`—one-to-one with `clown_info`. But since there’s no sensitive salary data to hide here, adding a second table is overkill!',
-              'Instead, we simply add a `boss_id` column directly inside `clown_info`. That `boss_id` column stores the `id` of another clown *in the exact same table*. We call this a **self-referencing foreign key**: a table’s primary key reused inside that same table for another purpose. (In the book, Mister Sniffles uses his own `id = 10` as his `boss_id` to avoid a `NULL`.)',
+              'Instead, we simply add a `boss_id` column directly inside `clown_info`. That `boss_id` column stores the `id` of another clown *in the exact same table*. We call this a **self-referencing foreign key**: a table’s primary key reused inside that same table for another purpose. (In this track, Mister Sniffles uses his own `id = 10` as his `boss_id` to avoid a `NULL`.)',
             ],
             tablePreview: {
-              title: 'clown_info With Self-Referencing Foreign Key boss_id (p. 432)',
+              title: 'clown_info With Self-Referencing Foreign Key boss_id',
               columns: ['id', 'name', 'boss_id'],
               rows: [
                 [1, 'Elsie', 3],
@@ -916,7 +916,7 @@ LEFT JOIN clown_info c2
         ],
         exercise: {
           prompt:
-            'Sharpen Your Pencil (p. 433–435): Given `clown_info(id, name, boss_id)`, which `ON` condition correctly matches each clown (`c1`) to their boss (`c2`)?',
+            'Sharpen Your Pencil: Given `clown_info(id, name, boss_id)`, which `ON` condition correctly matches each clown (`c1`) to their boss (`c2`)?',
           options: [
             'ON c1.boss_id = c2.id',
             'ON c1.id = c2.id',
@@ -938,7 +938,7 @@ LEFT JOIN clown_info c2
         title: '`UNION`, `UNION ALL`, `CREATE TABLE AS`, `INTERSECT` & `EXCEPT`',
         subtitle: 'Stacking query results vertically and finding overlaps or differences',
         readTimeMinutes: 8,
-        pdfPages: '436–442, 453 (PDF pp. 467–473, 484)',
+        pdfPages: '436–442, 453',
         storyHook:
           'Joins glue columns together *horizontally* across matching keys. Now Greg asks something totally different: "I have job titles scattered across three separate tables—`job_current`, `job_desired`, and `job_listings`. How do I stack all those titles into one giant vertical list?" Enter `UNION`!',
         sections: [
@@ -949,7 +949,7 @@ LEFT JOIN clown_info c2
               'Greg tries sticking `ORDER BY title` onto every `SELECT` inside his `UNION` and hits an immediate error! Why? Because `UNION` follows strict rules: **only ONE `ORDER BY`** is allowed, right at the **very end** of the entire `UNION` statement; every `SELECT` must return the **exact same number of columns** with identical expressions/aggregates; and column data types must match or be convertible.',
             ],
             tablePreview: {
-              title: 'UNION vs. UNION ALL Output Sample (p. 439–440)',
+              title: 'UNION vs. UNION ALL Output Sample',
               columns: ['UNION (Distinct Only)', 'UNION ALL (Keeps All Duplicates)'],
               rows: [
                 ['Baker', 'Baker, Baker (×2)'],
@@ -964,7 +964,7 @@ LEFT JOIN clown_info c2
             },
             codeBlocks: [
               {
-                title: 'UNION and UNION ALL across Greg’s three job tables (p. 439–440)',
+                title: 'UNION and UNION ALL across Greg’s three job tables',
                 language: 'sql',
                 code: `-- Deduplicated alphabetical list of all job titles across 3 tables:
 SELECT title FROM job_current
@@ -1002,7 +1002,7 @@ ORDER BY title;`,
             ],
             codeBlocks: [
               {
-                title: 'Persisting a UNION into a real table with CREATE TABLE AS (p. 441)',
+                title: 'Persisting a UNION into a real table with CREATE TABLE AS',
                 language: 'sql',
                 code: `CREATE TABLE my_union AS
 SELECT title FROM job_current
@@ -1024,11 +1024,11 @@ SELECT * FROM my_union ORDER BY title;`,
             heading: 'Overlap & Difference: `INTERSECT` and `EXCEPT`',
             body: [
               'Two cousin set operators work just like `UNION`: **`INTERSECT`** returns only rows present in **BOTH** the first query AND the second query (the overlap of two Venn circles), while **`EXCEPT`** returns rows present in the **first** query that are **NOT** in the second query.',
-              'Careful: in *Head First SQL*, MySQL 5.x did not support `INTERSECT` or `EXCEPT` at all! (MySQL finally added them in version 8.0.31, whereas PostgreSQL, Snowflake, BigQuery, Oracle—using `MINUS`—and SQLite in our Live SQL Lab support them out of the box.)',
+              'Careful: in this SQL curriculum, MySQL 5.x did not support `INTERSECT` or `EXCEPT` at all! (MySQL finally added them in version 8.0.31, whereas PostgreSQL, Snowflake, BigQuery, Oracle—using `MINUS`—and SQLite in our Live SQL Lab support them out of the box.)',
             ],
             codeBlocks: [
               {
-                title: 'INTERSECT and EXCEPT on job_current vs. job_desired (p. 442)',
+                title: 'INTERSECT and EXCEPT on job_current vs. job_desired',
                 language: 'sql',
                 code: `-- Job titles that appear in BOTH job_desired AND job_listings:
 SELECT title FROM job_desired
@@ -1065,7 +1065,7 @@ SELECT title FROM job_listings;`,
         ],
         exercise: {
           prompt:
-            'Sharpen Your Pencil (p. 441 & p. 453): If you run `CREATE TABLE my_table AS SELECT contact_id FROM job_current UNION SELECT salary FROM job_listings;` where `contact_id` is `INT` and `salary` is `DEC(12,2)`, what column name and data type will `DESC my_table;` show?',
+            'Sharpen Your Pencil: If you run `CREATE TABLE my_table AS SELECT contact_id FROM job_current UNION SELECT salary FROM job_listings;` where `contact_id` is `INT` and `salary` is `DEC(12,2)`, what column name and data type will `DESC my_table;` show?',
           options: [
             'Column named contact_id with data type DEC(12,2)',
             'Column named salary with data type INT',
@@ -1088,7 +1088,7 @@ SELECT title FROM job_listings;`,
         title: 'Subqueries vs. Joins: The Shocking Truth Revealed',
         subtitle: 'Converting between joins and subqueries—and knowing when each wins',
         readTimeMinutes: 7,
-        pdfPages: '443–451 (PDF pp. 474–482)',
+        pdfPages: '443–451',
         storyHook:
           'Remember *The Inqueryer* tabloid claim at the end of Chapter 9—that anything you can do with a subquery, you can do with a join? Time to put that headline under the microscope, translate a subquery to a join (and a self-join into a correlated subquery!), and settle the Fireside Chat between Join and Subquery.',
         sections: [
@@ -1100,16 +1100,16 @@ SELECT title FROM job_listings;`,
             ],
             codeBlocks: [
               {
-                title: 'Two-way conversion: Subquery <-> Join (p. 444 & p. 449)',
+                title: 'Two-way conversion: Subquery <-> Join',
                 language: 'sql',
-                code: `-- 1) Ch. 9 Subquery rewritten as an INNER JOIN (p. 444):
+                code: `-- 1) Ch. 9 Subquery rewritten as an INNER JOIN:
 SELECT mc.first_name, mc.last_name, jc.title
 FROM job_current AS jc
 NATURAL JOIN my_contacts AS mc
 INNER JOIN job_listings jl
   ON jc.title = jl.title;
 
--- 2) Ch. 10 Self-Join rewritten as a Correlated Subquery (p. 449):
+-- 2) Ch. 10 Self-Join rewritten as a Correlated Subquery:
 SELECT c1.name AS clown,
        (SELECT name FROM clown_info WHERE c1.boss_id = id) AS boss
 FROM clown_info c1;`,
@@ -1128,7 +1128,7 @@ FROM clown_info c1;`,
               '**Where Joins Win**: When you need columns from **multiple tables** in your final `SELECT` results (a `WHERE` subquery only filters—it can’t return columns from the inner table!), and often when optimizing large multi-table lookups. **Where Subqueries Win**: When filtering against an **aggregate** like `AVG(salary)` (`WHERE jc.salary > (SELECT AVG(salary) FROM job_current)`—you can’t put `AVG()` directly in `WHERE` and you can’t fake it with `ORDER BY ... LIMIT`!), and inside `INSERT`, `UPDATE`, and `DELETE` statements.',
             ],
             tablePreview: {
-              title: 'Join vs. Subquery Scorecard (pp. 445–448)',
+              title: 'Join vs. Subquery Scorecard',
               columns: ['Task', 'Best Tool', 'Why?'],
               rows: [
                 ['Return columns from 2+ tables', 'JOIN', 'Subqueries in WHERE cannot expose inner-table columns'],
@@ -1158,7 +1158,7 @@ FROM clown_info c1;`,
         ],
         exercise: {
           prompt:
-            'Sharpen Your Pencil (p. 447–448): Look at `SELECT mc.first_name, mc.last_name FROM my_contacts mc NATURAL JOIN job_current jc WHERE jc.salary > (SELECT AVG(salary) FROM job_current);`. Are you better off keeping the subquery here, or replacing it with `ORDER BY ... LIMIT`?',
+            'Sharpen Your Pencil: Look at `SELECT mc.first_name, mc.last_name FROM my_contacts mc NATURAL JOIN job_current jc WHERE jc.salary > (SELECT AVG(salary) FROM job_current);`. Are you better off keeping the subquery here, or replacing it with `ORDER BY ... LIMIT`?',
           options: [
             'Better off keeping the subquery (LIMIT cannot compute or filter against AVG)',
             'Better off replacing it with ORDER BY jc.salary DESC LIMIT 1',
@@ -1191,7 +1191,7 @@ FROM clown_info c1;`,
         title: 'Jim’s Mistakes & `CHECK` Constraints',
         subtitle: 'Stopping mystery values like gender = "X" before they corrupt your tables',
         readTimeMinutes: 7,
-        pdfPages: '455–462 (PDF pp. 486–493)',
+        pdfPages: '455–462',
         storyHook:
           'Greg hires Jim to enter new clients into `my_contacts`. On day one, Jim gets a client named Pat Murphy—no gender listed! Remembering "avoid NULLs," Jim decides to invent his own value: `\'X\'`. Three months later, Greg runs demographic counts: 5,975 females + 6,982 males = 12,957... out of 12,970 total rows! Where did 13 mystery people go?!',
         sections: [
@@ -1202,7 +1202,7 @@ FROM clown_info c1;`,
               'How do you stop humans (and buggy app scripts) from inventing invalid values? With a **`CHECK` constraint**—a rule attached to a column that rejects any `INSERT` or `UPDATE` failing a `WHERE`-style condition.',
             ],
             tablePreview: {
-              title: 'Greg’s Missing Demographics Mystery (p. 459)',
+              title: 'Greg’s Missing Demographics Mystery',
               columns: ['Query', 'Result'],
               rows: [
                 ["SELECT COUNT(*) AS Females FROM my_contacts WHERE gender = 'F';", 5975],
@@ -1215,7 +1215,7 @@ FROM clown_info c1;`,
             },
             codeBlocks: [
               {
-                title: 'Creating and Altering tables with CHECK constraints (p. 460–461)',
+                title: 'Creating and Altering tables with CHECK constraints',
                 language: 'sql',
                 code: `-- Restrict piggy_bank coins to P, N, D, or Q:
 CREATE TABLE piggy_bank_checked (
@@ -1226,7 +1226,7 @@ CREATE TABLE piggy_bank_checked (
 -- Adding a CHECK constraint to an existing table (Standard SQL / MySQL 8+):
 -- ALTER TABLE my_contacts ADD CONSTRAINT chk_gender CHECK (gender IN ('M', 'F'));
 
--- Combining multiple CHECK conditions with SUBSTRING (p. 461):
+-- Combining multiple CHECK conditions with SUBSTRING:
 CREATE TABLE mystery_table (
   column1 INT CHECK (column1 > 200),
   column2 CHAR(1) CHECK (column2 NOT IN ('x', 'y', 'z')),
@@ -1243,7 +1243,7 @@ CREATE TABLE mystery_table (
             callout: {
               type: 'watch-out',
               title: 'Watch It! Historical MySQL 5.x Ignored `CHECK` Constraints',
-              text: '*Head First SQL* warns that MySQL 5.x parses `CHECK (...)` syntax without actually enforcing it! Good news if you run modern databases: **MySQL 8.0.16+**, **PostgreSQL**, and **SQLite** DO enforce `CHECK` constraints. On legacy MySQL 5 servers, DBAs enforced rules using `BEFORE INSERT` triggers or `VIEW ... WITH CHECK OPTION`.',
+              text: 'this SQL curriculum warns that MySQL 5.x parses `CHECK (...)` syntax without actually enforcing it! Good news if you run modern databases: **MySQL 8.0.16+**, **PostgreSQL**, and **SQLite** DO enforce `CHECK` constraints. On legacy MySQL 5 servers, DBAs enforced rules using `BEFORE INSERT` triggers or `VIEW ... WITH CHECK OPTION`.',
             },
           },
           {
@@ -1270,7 +1270,7 @@ CREATE TABLE mystery_table (
         ],
         exercise: {
           prompt:
-            'Sharpen Your Pencil (p. 461–462): Look at `column4 VARCHAR(3) CHECK (\'A\' = SUBSTRING(column4, 1, 1) AND \'9\' = SUBSTRING(column4, 2, 1))`. Which value would be ALLOWED in `column4`?',
+            'Sharpen Your Pencil: Look at `column4 VARCHAR(3) CHECK (\'A\' = SUBSTRING(column4, 1, 1) AND \'9\' = SUBSTRING(column4, 2, 1))`. Which value would be ALLOWED in `column4`?',
           options: [
             "'A9Z'",
             "'9A1'",
@@ -1292,7 +1292,7 @@ CREATE TABLE mystery_table (
         title: 'Views: `CREATE VIEW`, `WITH CHECK OPTION` & `DROP VIEW`',
         subtitle: 'Virtual tables that simplify complex queries, hide sensitive columns, and guard inserts',
         readTimeMinutes: 8,
-        pdfPages: '463–477, 491 (PDF pp. 494–508, 522)',
+        pdfPages: '463–477, 491',
         storyHook:
           'Every single morning, Frank types the exact same multi-line joins to pull Web Designers from `job_desired` and Technical Writer openings from `job_listings`. Saving queries in a `.txt` file risks accidental edits or deletion. Instead, why not save the query right *inside the database* as a **View**?',
         sections: [
@@ -1303,7 +1303,7 @@ CREATE TABLE mystery_table (
               'When you run `SELECT * FROM web_designers;`, the database executes your saved query on the fly (just like a subquery in `FROM (...) AS web_designers`), so you **always see fresh live data** whenever underlying tables are updated! Three huge wins: views hide query complexity, shield apps when base tables evolve, and hide sensitive columns (like credit cards or salaries) from users who don’t need them.',
             ],
             tablePreview: {
-              title: 'SELECT * FROM web_designers; Output (p. 466)',
+              title: 'SELECT * FROM web_designers; Output',
               columns: ['first_name', 'last_name', 'phone', 'email'],
               rows: [
                 ['John', 'Martinez', '5559872', 'jm@someemail.com'],
@@ -1316,7 +1316,7 @@ CREATE TABLE mystery_table (
             },
             codeBlocks: [
               {
-                title: 'Creating Frank’s views and the multi-join job_raises view (p. 465 & p. 470)',
+                title: 'Creating Frank’s views and the multi-join job_raises view',
                 language: 'sql',
                 code: `-- 1) View for Web Designer candidates:
 CREATE VIEW web_designers AS
@@ -1331,7 +1331,7 @@ SELECT title, salary, description, zip
 FROM job_listings
 WHERE title = 'Technical Writer';
 
--- 3) Frank's 3-table raise calculator view (p. 470):
+-- 3) Frank's 3-table raise calculator view:
 CREATE VIEW job_raises AS
 SELECT mc.first_name, mc.last_name, mc.email,
        jc.contact_id, jc.salary, jd.salary_low,
@@ -1361,7 +1361,7 @@ SELECT * FROM job_raises ORDER BY last_name;`,
               'Wait—look at the `piggy_bank` twist on page 473–474: if you create `pb_quarters` (`WHERE coin = \'Q\'`) *without* `CHECK OPTION`, `INSERT INTO pb_quarters VALUES (NULL, \'D\', 1942);` **succeeds**, sneaking a dime into `piggy_bank` through a quarters view! Add **`WITH CHECK OPTION`** (like on `pb_dimes`), and the RDBMS rejects any `INSERT` or `UPDATE` that violates the view’s `WHERE` clause!',
             ],
             tablePreview: {
-              title: 'Final piggy_bank After pb_quarters & pb_dimes Exercise (p. 474)',
+              title: 'Final piggy_bank After pb_quarters & pb_dimes Exercise',
               columns: ['id', 'coin', 'coin_year', 'Why?'],
               rows: [
                 [11, 'Q', 1993, "Inserted into pb_quarters — matches WHERE coin = 'Q'"],
@@ -1373,7 +1373,7 @@ SELECT * FROM job_raises ORDER BY last_name;`,
             },
             codeBlocks: [
               {
-                title: 'Live SQL Lab Sandbox: Creating, querying, and dropping pb_quarters (p. 472 & p. 477)',
+                title: 'Live SQL Lab Sandbox: Creating, querying, and dropping pb_quarters',
                 language: 'sql',
                 code: `CREATE VIEW pb_quarters AS
 SELECT * FROM piggy_bank WHERE coin = 'Q';
@@ -1388,7 +1388,7 @@ DROP VIEW pb_quarters;`,
                   'Returns rows 1 (Q, 1950) and 4 (Q, 1999) from piggy_bank, then drops pb_quarters.',
               },
               {
-                title: 'Updatable views & WITH CHECK OPTION in MySQL / PostgreSQL (p. 473–474)',
+                title: 'Updatable views & WITH CHECK OPTION in MySQL / PostgreSQL',
                 language: 'sql',
                 code: `-- Without CHECK OPTION, 'D' sneaks through pb_quarters into piggy_bank:
 CREATE VIEW pb_quarters AS
@@ -1437,7 +1437,7 @@ WITH CHECK OPTION;
         ],
         exercise: {
           prompt:
-            'Sharpen Your Pencil (p. 473–474): Given `CREATE VIEW pb_dimes AS SELECT * FROM piggy_bank WHERE coin = \'D\' WITH CHECK OPTION;`, what happens when you run `INSERT INTO pb_dimes VALUES (NULL, \'Q\', 2005);`?',
+            'Sharpen Your Pencil: Given `CREATE VIEW pb_dimes AS SELECT * FROM piggy_bank WHERE coin = \'D\' WITH CHECK OPTION;`, what happens when you run `INSERT INTO pb_dimes VALUES (NULL, \'Q\', 2005);`?',
           options: [
             'It fails with an error because \'Q\' violates the view’s WHERE coin = \'D\' clause',
             'It inserts \'Q\' into piggy_bank anyway because views don’t validate data',
@@ -1460,7 +1460,7 @@ WITH CHECK OPTION;
         title: 'Dataville Savings & Loan ATM Disasters & ACID Properties',
         subtitle: 'Why multi-step database operations need all-or-nothing ACID guarantees',
         readTimeMinutes: 7,
-        pdfPages: '478–483 (PDF pp. 509–514)',
+        pdfPages: '478–483',
         storyHook:
           'Mrs. Ethel P. Humphries walks up to the Dataville Savings & Loan ATM to transfer **1,000 samoleons** from checking (`1000`) to savings (`30`). She hits Transfer. Checking drops to `0`—then *BEEP*—the power goes out before savings is credited! When power returns, she has `0` in checking and `30` in savings. Where, oh where, did Mrs. Humphries’ samoleons go?!',
         sections: [
@@ -1471,7 +1471,7 @@ WITH CHECK OPTION;
               'Meanwhile across town, **John and Mary** share an account holding **350 samoleons** and visit two different ATMs at the exact same moment! Both ATMs check the balance (`350 >= 300`, plenty of money!), both dispense `300` cash while Mary fiddles for her phone, and both subtract `300`—leaving them with 600 samoleons in cash and **`-250` samoleons** in the bank!',
             ],
             tablePreview: {
-              title: 'Two Classic Database Failures at Dataville Savings & Loan (pp. 478–480)',
+              title: 'Two Classic Database Failures at Dataville Savings & Loan',
               columns: ['Incident', 'What Went Wrong', 'Result Without Transactions'],
               rows: [
                 ['Mrs. Humphries (Power Outage)', 'Step 1 (deduct checking) ran; power died before Step 2 (credit savings)', '1,000 samoleons vanished into thin air!'],
@@ -1545,7 +1545,7 @@ WITH CHECK OPTION;
         title: '`START TRANSACTION`, `COMMIT`, `ROLLBACK` & MySQL Storage Engines',
         subtitle: 'Hands-on transaction control and switching MySQL tables to InnoDB',
         readTimeMinutes: 8,
-        pdfPages: '484–492 (PDF pp. 515–523)',
+        pdfPages: '484–492',
         storyHook:
           'Now let’s rewind Mrs. Humphries’ ATM trip and watch what happens when we wrap her transfer inside SQL’s three safety keywords: `START TRANSACTION`, `COMMIT`, and `ROLLBACK`. Plus, how to make sure your MySQL table uses a storage engine that actually supports transactions!',
         sections: [
@@ -1557,7 +1557,7 @@ WITH CHECK OPTION;
             ],
             codeBlocks: [
               {
-                title: 'Testing ROLLBACK vs. COMMIT on piggy_bank (p. 487)',
+                title: 'Testing ROLLBACK vs. COMMIT on piggy_bank',
                 language: 'sql',
                 code: `-- MySQL uses START TRANSACTION; SQLite (Live SQL Lab) uses BEGIN TRANSACTION;
 -- Run this in Live SQL Lab to watch ROLLBACK undo an UPDATE on piggy_bank!
@@ -1595,12 +1595,12 @@ SELECT * FROM bank_accounts;`,
             ],
             codeBlocks: [
               {
-                title: 'Checking and switching MySQL storage engine (p. 486)',
+                title: 'Checking and switching MySQL storage engine',
                 language: 'sql',
                 code: `-- Inspect current storage engine in MySQL:
 SHOW CREATE TABLE my_contacts;
 
--- Head First SQL (MySQL 5.0 syntax):
+-- SQL Mastery (MySQL 5.0 syntax):
 ALTER TABLE my_contacts TYPE = InnoDB;
 
 -- Modern MySQL 5.5+ / 8.0+ syntax:
@@ -1625,7 +1625,7 @@ ALTER TABLE my_contacts ENGINE = InnoDB;`,
               '1. `START TRANSACTION; UPDATE ... SET coin=\'Q\' WHERE coin=\'P\' AND coin_year < 1970; COMMIT;` -> No penny before 1970, no change.\n2. `START TRANSACTION; UPDATE ... SET coin=\'N\' WHERE coin=\'Q\'; ROLLBACK;` -> Rolled back, no change!\n3. `START TRANSACTION; UPDATE ... SET coin=\'Q\' WHERE coin=\'N\' AND coin_year > 1950; ROLLBACK;` -> Rolled back, no change!\n4. `START TRANSACTION; UPDATE ... SET coin=\'D\' WHERE coin=\'Q\' AND coin_year > 1980; COMMIT;` -> **Row 4 (1999) becomes `\'D\'`!**\n5. `START TRANSACTION; UPDATE ... SET coin=\'P\' WHERE coin=\'N\' AND coin_year > 1970; COMMIT;` -> **Row 3 (2005) becomes `\'P\'`!**',
             ],
             tablePreview: {
-              title: 'Final piggy_bank Table After All 5 Transactions (p. 492)',
+              title: 'Final piggy_bank Table After All 5 Transactions',
               columns: ['id', 'coin', 'coin_year'],
               rows: [
                 [1, 'Q', 1950],
@@ -1650,7 +1650,7 @@ ALTER TABLE my_contacts ENGINE = InnoDB;`,
         ],
         exercise: {
           prompt:
-            'Sharpen Your Pencil (p. 488 & p. 492): Starting with `(1, Q, 1950)`, `(2, P, 1972)`, `(3, N, 2005)`, `(4, Q, 1999)`, what is the final `coin` value for rows 1, 2, 3, and 4 after: (a) `SET coin=\'N\' WHERE coin=\'Q\'; ROLLBACK;`, (b) `SET coin=\'D\' WHERE coin=\'Q\' AND coin_year > 1980; COMMIT;`, and (c) `SET coin=\'P\' WHERE coin=\'N\' AND coin_year > 1970; COMMIT;`?',
+            'Sharpen Your Pencil: Starting with `(1, Q, 1950)`, `(2, P, 1972)`, `(3, N, 2005)`, `(4, Q, 1999)`, what is the final `coin` value for rows 1, 2, 3, and 4 after: (a) `SET coin=\'N\' WHERE coin=\'Q\'; ROLLBACK;`, (b) `SET coin=\'D\' WHERE coin=\'Q\' AND coin_year > 1980; COMMIT;`, and (c) `SET coin=\'P\' WHERE coin=\'N\' AND coin_year > 1970; COMMIT;`?',
           options: [
             '1: Q, 2: P, 3: P, 4: D',
             '1: N, 2: P, 3: P, 4: D',
@@ -1684,7 +1684,7 @@ ALTER TABLE my_contacts ENGINE = InnoDB;`,
         title: 'Protecting `root`, `CREATE USER` & the Principle of Least Privilege',
         subtitle: 'Locking down admin access and giving newcomers zero permissions by default',
         readTimeMinutes: 7,
-        pdfPages: '493–499 (PDF pp. 524–530)',
+        pdfPages: '493–499',
         storyHook:
           'Clown tracking took off in Dataville, so the City Council hired a whole team to log sightings. Bad news: a clown disguised in plain clothes under the codename **"George"** infiltrated the team and vandalized `clown_info` and `activities`—creating duplicate rows (`Snuggles`, `Snugles`, `Snuggels`) and turning `juggler` into `juggeler`, `jugler`, and `jugular`! Time to take away everyone’s `root` keys.',
         sections: [
@@ -1692,13 +1692,13 @@ ALTER TABLE my_contacts ENGINE = InnoDB;`,
             heading: 'Step 1: Protect the `root` Account Immediately',
             body: [
               'By default, a fresh database starts with one omnipotent admin user—**`root`**—often with **no password at all**! Anyone reaching your terminal or GUI as `root` can `DROP DATABASE`, `DELETE` rows, or steal sensitive records.',
-              'We never restrict what `root` is allowed to do (you need one super-admin who can create users and assign grants), so the very first security step is setting a strong **`root` password**! Notice `@\'localhost\'` specifies connections coming from the same machine where the database runs (for remote clients, you specify a hostname or IP like `root@kumquats.oreilly.com`).',
+              'We never restrict what `root` is allowed to do (you need one super-admin who can create users and assign grants), so the very first security step is setting a strong **`root` password**! Notice `@\'localhost\'` specifies connections coming from the same machine where the database runs (for remote clients, you specify a hostname or IP like `root@db.cloudopssolution.site`).',
             ],
             codeBlocks: [
               {
                 title: 'Setting the root password (MySQL & Oracle syntax, p. 497)',
                 language: 'sql',
-                code: `-- Head First SQL (MySQL 5.x syntax):
+                code: `-- SQL Mastery (MySQL 5.x syntax):
 SET PASSWORD FOR 'root'@'localhost' = PASSWORD('b4dc10wnZ');
 
 -- Modern MySQL 8.0+ syntax:
@@ -1726,7 +1726,7 @@ ALTER USER 'root'@'localhost' IDENTIFIED BY 'b4dc10wnZ';
               'When you create a new account like Elsie using **`CREATE USER elsie IDENTIFIED BY \'c13v3rp4s5w0rd\';`**, she can log in, **and do absolutely nothing else**—she can’t even `SELECT` from `clown_info`! That default-deny baseline enforces the **Principle of Least Privilege**: give every user *only* the exact permissions their job requires, and nothing more.',
             ],
             tablePreview: {
-              title: 'woodland_cottage Least-Privilege Matrix (p. 499)',
+              title: 'woodland_cottage Least-Privilege Matrix',
               columns: ['Table / Column', 'Who Needs Access', 'Allowed Operations'],
               rows: [
                 ['chores', 'Person in charge only', 'INSERT, UPDATE, DELETE'],
@@ -1743,7 +1743,7 @@ ALTER USER 'root'@'localhost' IDENTIFIED BY 'b4dc10wnZ';
                 code: `-- Create Elsie with a strong password (zero privileges by default):
 CREATE USER elsie IDENTIFIED BY 'c13v3rp4s5w0rd';
 
--- Head First SQL (MySQL 5.x shortcut combining CREATE USER + GRANT):
+-- SQL Mastery (MySQL 5.x shortcut combining CREATE USER + GRANT):
 -- GRANT SELECT ON clown_info TO elsie IDENTIFIED BY 'c13v3rp4s5w0rd';`,
                 explanation:
                   'Note that MySQL 8 removed automatic user creation inside `GRANT`—always run `CREATE USER` first and `GRANT` second!',
@@ -1771,7 +1771,7 @@ CREATE USER elsie IDENTIFIED BY 'c13v3rp4s5w0rd';
         ],
         exercise: {
           prompt:
-            'Sharpen Your Pencil (p. 495–496): After George’s sabotage of the Dataville clown-tracking database, new hires must pass background checks before modifying data. What should new employees be allowed vs. blocked from doing?',
+            'Sharpen Your Pencil: After George’s sabotage of the Dataville clown-tracking database, new hires must pass background checks before modifying data. What should new employees be allowed vs. blocked from doing?',
           options: [
             'Allowed: SELECT on all 5 clown tables | Blocked: DROP TABLE, INSERT, UPDATE, ALTER, DELETE',
             'Allowed: SELECT and DELETE on clown_info | Blocked: DROP TABLE only',
@@ -1793,7 +1793,7 @@ CREATE USER elsie IDENTIFIED BY 'c13v3rp4s5w0rd';
         title: '`GRANT` Variations & `WITH GRANT OPTION`',
         subtitle: 'Mastering table, column, database-wide, multi-user, and delegatable grants',
         readTimeMinutes: 8,
-        pdfPages: '500–503, 509, 519 (PDF pp. 531–534, 540, 550)',
+        pdfPages: '500–503, 509, 519',
         storyHook:
           'Elsie’s account is ready—she can sign in, stare at an empty prompt, and do nothing! Let’s use **`GRANT`** to give Elsie read access across the clown-tracking tables, then jump into the `woodland_cottage` database (`doc`, `happy`, `sleepy`, `dopey`, `sneezy`, `bashful`) to learn every `GRANT` variation in SQL.',
         sections: [
@@ -1805,7 +1805,7 @@ CREATE USER elsie IDENTIFIED BY 'c13v3rp4s5w0rd';
             ],
             codeBlocks: [
               {
-                title: 'Granting Elsie read access across the clown-tracking tables (p. 500)',
+                title: 'Granting Elsie read access across the clown-tracking tables',
                 language: 'sql',
                 code: `GRANT SELECT ON clown_info TO elsie;
 GRANT SELECT ON activities TO elsie;
@@ -1832,7 +1832,7 @@ GRANT SELECT ON info_location TO elsie;`,
               '- **Multiple users**: `GRANT DELETE ON chores TO happy, sleepy;`\n- **`WITH GRANT OPTION`**: Allows the recipient to pass that exact privilege on to *other* users!\n- **Column-level privilege**: `GRANT SELECT (chore_name) ON chores TO dopey;` restricts Dopey to reading only `chore_name` (hiding `instructions`!).\n- **Multiple privileges**: `GRANT SELECT, INSERT ON talking_animals TO sneezy;`\n- **`GRANT ALL`**: Shorthand giving `SELECT`, `UPDATE`, `INSERT`, and `DELETE` (and more, depending on RDBMS) on that object.\n- **Wildcard scope (`db.*` / `*.*`)**: `GRANT SELECT ON woodland_cottage.* TO doc;` grants `SELECT` on every table in `woodland_cottage` at once (`*.*` covers every table in every database!).',
             ],
             tablePreview: {
-              title: 'GRANT Variations Cheat Sheet (pp. 501–503)',
+              title: 'GRANT Variations Cheat Sheet',
               columns: ['Syntax Example', 'Effect'],
               rows: [
                 ['GRANT INSERT ON magic_animals TO doc;', 'Single privilege on one table to one user'],
@@ -1848,7 +1848,7 @@ GRANT SELECT ON info_location TO elsie;`,
             },
             codeBlocks: [
               {
-                title: 'woodland_cottage GRANT examples (p. 502)',
+                title: 'woodland_cottage GRANT examples',
                 language: 'sql',
                 code: `GRANT SELECT (chore_name) ON chores TO dopey;
 GRANT SELECT, INSERT ON talking_animals TO sneezy;
@@ -1881,7 +1881,7 @@ GRANT SELECT ON woodland_cottage.* TO doc;`,
         ],
         exercise: {
           prompt:
-            'Sharpen Your Pencil (p. 501–502): Which `GRANT` statement gives `sleepy` permission to `DELETE` from `talking_animals` AND allows `sleepy` to give that `DELETE` permission to anyone else?',
+            'Sharpen Your Pencil: Which `GRANT` statement gives `sleepy` permission to `DELETE` from `talking_animals` AND allows `sleepy` to give that `DELETE` permission to anyone else?',
           options: [
             'GRANT DELETE ON talking_animals TO sleepy WITH GRANT OPTION;',
             'GRANT ALL ON talking_animals TO sleepy;',
@@ -1903,7 +1903,7 @@ GRANT SELECT ON woodland_cottage.* TO doc;`,
         title: '`REVOKE`, `GRANT OPTION`, `CASCADE` & `RESTRICT`',
         subtitle: 'Taking privileges back cleanly without breaking (or missing) downstream users',
         readTimeMinutes: 7,
-        pdfPages: '504–509 (PDF pp. 535–540)',
+        pdfPages: '504–509',
         storyHook:
           'Uh oh—someone accidentally gave Elsie `ALL` on `clown_info` and `DELETE` on `locations`! Worse: `root` gave `sleepy` `DELETE` on `chores` `WITH GRANT OPTION`, and `sleepy` passed `DELETE` along to `sneezy`. What happens to `sneezy` when `root` revokes `sleepy`’s privilege?',
         sections: [
@@ -1915,7 +1915,7 @@ GRANT SELECT ON woodland_cottage.* TO doc;`,
             ],
             codeBlocks: [
               {
-                title: 'Basic REVOKE and removing only GRANT OPTION (p. 504)',
+                title: 'Basic REVOKE and removing only GRANT OPTION',
                 language: 'sql',
                 code: `-- Remove Elsie's SELECT privilege completely:
 REVOKE SELECT ON clown_info FROM elsie;
@@ -1942,7 +1942,7 @@ REVOKE GRANT OPTION ON DELETE ON chores FROM happy, sleepy;`,
               '- **`CASCADE`**: Tears down the entire downstream chain—revoking `DELETE` from `sleepy` **AND** automatically revoking it from `sneezy` (and anyone `sneezy` gave it to).\n- **`RESTRICT`**: Acts as a safety brake! If `sleepy` has already delegated that privilege to someone else (`sneezy`), `REVOKE ... RESTRICT;` **aborts with an error** and changes *nothing*, warning `root` that another user would be affected.',
             ],
             tablePreview: {
-              title: 'CASCADE vs. RESTRICT Behavior (p. 506)',
+              title: 'CASCADE vs. RESTRICT Behavior',
               columns: ['Command', 'Effect on sleepy', 'Effect on sneezy', 'Result'],
               rows: [
                 ['REVOKE DELETE ON chores FROM sleepy CASCADE;', 'Loses DELETE', 'Loses DELETE too!', 'Succeeds across full chain'],
@@ -1953,7 +1953,7 @@ REVOKE GRANT OPTION ON DELETE ON chores FROM happy, sleepy;`,
             },
             codeBlocks: [
               {
-                title: 'CASCADE vs. RESTRICT & Fixing Elsie’s Over-Privileged Account (p. 506 & p. 508)',
+                title: 'CASCADE vs. RESTRICT & Fixing Elsie’s Over-Privileged Account',
                 language: 'sql',
                 code: `-- Chain revocation (removes from sleepy AND sneezy):
 REVOKE DELETE ON chores FROM sleepy CASCADE;
@@ -1961,7 +1961,7 @@ REVOKE DELETE ON chores FROM sleepy CASCADE;
 -- Safe revocation (throws error if sleepy passed privilege to sneezy):
 REVOKE DELETE ON chores FROM sleepy RESTRICT;
 
--- Returning Elsie to safe SELECT-only status (p. 508):
+-- Returning Elsie to safe SELECT-only status:
 REVOKE INSERT, UPDATE, DELETE ON locations FROM elsie;
 REVOKE INSERT, UPDATE, DELETE ON clown_info FROM elsie;
 REVOKE INSERT ON activities FROM elsie;
@@ -1992,7 +1992,7 @@ REVOKE DELETE ON info_location FROM elsie CASCADE;`,
         ],
         exercise: {
           prompt:
-            'Sharpen Your Pencil (p. 507–508): Someone accidentally ran `GRANT DELETE, SELECT ON info_location TO elsie WITH GRANT OPTION;`. Which statement safely strips `DELETE` (plus any downstream delegations) while leaving Elsie able to `SELECT`?',
+            'Sharpen Your Pencil: Someone accidentally ran `GRANT DELETE, SELECT ON info_location TO elsie WITH GRANT OPTION;`. Which statement safely strips `DELETE` (plus any downstream delegations) while leaving Elsie able to `SELECT`?',
           options: [
             'REVOKE DELETE ON info_location FROM elsie CASCADE;',
             'REVOKE ALL ON info_location FROM elsie;',
@@ -2014,7 +2014,7 @@ REVOKE DELETE ON info_location FROM elsie CASCADE;`,
         title: 'Shared Account Risks, `CREATE ROLE`, `DROP ROLE` & `WITH ADMIN OPTION`',
         subtitle: 'Why sharing logins fails, managing privilege groups with Roles, and securing Greg’s List',
         readTimeMinutes: 8,
-        pdfPages: '510–519 (PDF pp. 541–550)',
+        pdfPages: '510–519',
         storyHook:
           'When your company grows to 10 data-entry clerks, 3 power admins, and several web apps, typing 15 names into every `GRANT` gets exhausting. "Wait," asks a reader, "why not just create ONE shared login for all 10 data-entry people and pass the password around?" Meet Randy, Simon, and Paula—three walking disasters proving why shared accounts are a nightmare!',
         sections: [
@@ -2037,7 +2037,7 @@ REVOKE DELETE ON info_location FROM elsie CASCADE;`,
               'When your schema adds a new table tomorrow, you update the `data_entry` role ONCE and every clerk immediately inherits it. When a role is no longer needed, remove it with **`DROP ROLE data_entry;`** (be careful—dropping a role immediately removes those privileges from every user holding it!).',
             ],
             tablePreview: {
-              title: 'talking_animals Table Controlled by data_entry Role (p. 512)',
+              title: 'talking_animals Table Controlled by data_entry Role',
               columns: ['animal_id', 'animal_type', 'sings', 'dances'],
               rows: [
                 [1, 'blue bird', 'Y', 'Y'],
@@ -2050,7 +2050,7 @@ REVOKE DELETE ON info_location FROM elsie CASCADE;`,
             },
             codeBlocks: [
               {
-                title: 'Creating, granting, delegating (WITH ADMIN OPTION), revoking, and dropping roles (pp. 511–514)',
+                title: 'Creating, granting, delegating (WITH ADMIN OPTION), revoking, and dropping roles',
                 language: 'sql',
                 code: `-- 1) Create a role and bundle privileges into it:
 CREATE ROLE data_entry;
@@ -2069,7 +2069,7 @@ REVOKE data_entry FROM doc CASCADE;
 -- 5) Drop the role when retired:
 DROP ROLE data_entry;`,
                 explanation:
-                  '*Head First SQL* notes that MySQL 5.x did not have roles yet (`CREATE ROLE` arrived in **MySQL 8.0**!), while PostgreSQL, Oracle, and SQL Server supported roles natively. Notice roles use **`WITH ADMIN OPTION`** (instead of `WITH GRANT OPTION`) for delegating role membership!',
+                  'this SQL curriculum notes that MySQL 5.x did not have roles yet (`CREATE ROLE` arrived in **MySQL 8.0**!), while PostgreSQL, Oracle, and SQL Server supported roles natively. Notice roles use **`WITH ADMIN OPTION`** (instead of `WITH GRANT OPTION`) for delegating role membership!',
                 runnable: false,
                 expectedOutput:
                   'In MySQL 8.0+ / PostgreSQL: Creates role data_entry, grants privileges, delegates via WITH ADMIN OPTION, cascades revoke, and drops role.',
@@ -2088,7 +2088,7 @@ DROP ROLE data_entry;`,
             ],
             codeBlocks: [
               {
-                title: 'Be Greg Solution: Complete Least-Privilege Setup for gregs_list (p. 518)',
+                title: 'Be Greg Solution: Complete Least-Privilege Setup for gregs_list',
                 language: 'sql',
                 code: `-- 1) Protect root:
 SET PASSWORD FOR 'root'@'localhost' = PASSWORD('gr3GRulz');
@@ -2114,7 +2114,7 @@ GRANT SELECT ON interests TO joe;
 GRANT SELECT ON contact_seeking TO joe;
 GRANT SELECT ON seeking TO joe;`,
                 explanation:
-                  'Notice how Greg isolates salary/job tables from Joe, blocks `DELETE` from Jim, and scopes Frank strictly to `job_listings` deletions and `my_contacts` lookups! (In the book’s handwritten note on p. 518, Joe’s tables are listed comma-separated after `ON`—separate `GRANT` statements shown above work directly in MySQL.)',
+                  'Notice how Greg isolates salary/job tables from Joe, blocks `DELETE` from Jim, and scopes Frank strictly to `job_listings` deletions and `my_contacts` lookups! (In the full handwritten note on p. 518, Joe’s tables are listed comma-separated after `ON`—separate `GRANT` statements shown above work directly in MySQL.)',
                 runnable: false,
                 expectedOutput:
                   'In MySQL: Secures root and configures least-privilege permissions for frank, jim, and joe.',
@@ -2139,7 +2139,7 @@ GRANT SELECT ON seeking TO joe;`,
         ],
         exercise: {
           prompt:
-            'Be Greg Challenge (p. 516–518): Jim says, "I’m learning `DELETE`, so Greg tells me not to use it. Of course, what he doesn’t know..." Which `GRANT` protects `gregs_list` while letting Jim read and add contacts?',
+            'Be Greg Challenge: Jim says, "I’m learning `DELETE`, so Greg tells me not to use it. Of course, what he doesn’t know..." Which `GRANT` protects `gregs_list` while letting Jim read and add contacts?',
           options: [
             'GRANT SELECT, INSERT ON gregs_list.* TO jim;',
             'GRANT ALL ON gregs_list.* TO jim;',
@@ -2173,15 +2173,15 @@ GRANT SELECT ON seeking TO joe;`,
         title: '#1–#3 Leftovers: RDBMS GUIs, Reserved Words & `ALL`/`ANY`/`SOME`',
         subtitle: 'Visual database tools, naming traps to dodge, and multi-value subquery quantifiers',
         readTimeMinutes: 7,
-        pdfPages: '525–531 (PDF pp. 556–562)',
+        pdfPages: '525–531',
         storyHook:
-          'Before you put the book down, there are ten super-handy SQL leftovers you’ll bump into on real projects! Let’s kick off with the first three: visual GUIs so you aren’t stuck in a tiny black terminal forever, reserved words that blow up `CREATE TABLE`, and three magical subquery keywords—`ALL`, `ANY`, and `SOME`.',
+          'Here are ten super-handy SQL leftovers you’ll bump into on real projects! Let’s kick off with the first three: visual GUIs so you aren’t stuck in a tiny black terminal forever, reserved words that blow up `CREATE TABLE`, and three magical subquery keywords—`ALL`, `ANY`, and `SOME`.',
         sections: [
           {
             heading: '#1 GUI Tools for Your RDBMS',
             body: [
               'Typing SQL into a console proves you actually know the language—but day to day, a **Graphical User Interface (GUI)** makes browsing schemas, inspecting tables, and testing queries way faster.',
-              '*Head First SQL* highlights **MySQL Administrator** and **MySQL Query Browser** (evolved today into **MySQL Workbench**), **CocoaMySQL** (Mac; modern successor **Sequel Ace**), **phpMyAdmin** (browser-based for web hosts), **Navicat**, and **SQLyog**—plus modern cross-database favorites like **DBeaver** and **DataGrip**.',
+              'this SQL curriculum highlights **MySQL Administrator** and **MySQL Query Browser** (evolved today into **MySQL Workbench**), **CocoaMySQL** (Mac; modern successor **Sequel Ace**), **phpMyAdmin** (browser-based for web hosts), **Navicat**, and **SQLyog**—plus modern cross-database favorites like **DBeaver** and **DataGrip**.',
             ],
             callout: {
               type: 'brain-tip',
@@ -2196,7 +2196,7 @@ GRANT SELECT ON seeking TO joe;`,
               'Also keep special characters out of identifiers (letters and underscores only!): remember `*` (all columns / multiply), `()` (grouping / subqueries / functions), `;` (statement terminator), `.` (`table.column` / decimals), `_` & `%` (wildcards ONLY with `LIKE`), `!` (`NOT`), `\'...\'` (strings—prefer single quotes over double quotes), `\\` (escape apostrophes), and comparison operators (`=`, `<>`, `!=`, `<`, `>`, `<=`, `>=`).',
             ],
             tablePreview: {
-              title: 'Essential SQL Special Characters & Operators (p. 528)',
+              title: 'Essential SQL Special Characters & Operators',
               columns: ['Symbol', 'Primary Meaning in SQL'],
               rows: [
                 ['*', 'All columns in SELECT *, or multiplication between numbers'],
@@ -2223,7 +2223,7 @@ GRANT SELECT ON seeking TO joe;`,
               '- **`> ALL (5, 7)`**: Larger than the **biggest** value in the set (`> 7`) -> returns `Arthur\'s (9)`.\n- **`< ALL (5, 7)`**: Smaller than the **smallest** value (`< 3` -> `< 5`) -> returns `Pizza House (3)`.\n- **`>= ALL (5, 7)`**: Larger than or equal to the biggest (`>= 7`) -> `The Shack (7)` and `Arthur\'s (9)`.\n- **`> ANY (5, 7)`** (or **`> SOME (5, 7)`**, an identical alias): Larger than the **smallest** value (`> 5`) -> `The Shack (7)` and `Arthur\'s (9)`!',
             ],
             tablePreview: {
-              title: 'restaurant_ratings Data & Quantifier Cheat Sheet (pp. 530–531)',
+              title: 'restaurant_ratings Data & Quantifier Cheat Sheet',
               columns: ['name', 'rating', 'Quantifier', 'Meaning Against Set (5, 7)'],
               rows: [
                 ['Pizza House', 3, '> ALL', 'Greater than max(set): > 7 -> Arthur\'s'],
@@ -2236,7 +2236,7 @@ GRANT SELECT ON seeking TO joe;`,
             },
             codeBlocks: [
               {
-                title: 'ALL, ANY, and SOME with restaurant_ratings (pp. 530–531)',
+                title: 'ALL, ANY, and SOME with restaurant_ratings',
                 language: 'sql',
                 code: `-- Standard SQL / MySQL / PostgreSQL syntax:
 SELECT name, rating
@@ -2319,7 +2319,7 @@ WHERE rating > (SELECT MIN(rating) FROM restaurant_ratings WHERE rating > 3 AND 
         title: '#4–#6 Leftovers: More Data Types, Temporary Tables & `CAST()`',
         subtitle: 'Fine-tuning integers & dates, session-only tables, and on-the-fly type conversion',
         readTimeMinutes: 7,
-        pdfPages: '532–535 (PDF pp. 563–566)',
+        pdfPages: '532–535',
         storyHook:
           'Leftovers #4 through #6 sharpen your precision tools: picking the exact integer size and date formatter for your data, spinning up disposable **temporary tables** that vanish automatically when you sign out, and converting messy string dates or integers on the fly with **`CAST()`**.',
         sections: [
@@ -2331,7 +2331,7 @@ WHERE rating > (SELECT MIN(rating) FROM restaurant_ratings WHERE rating > 3 AND 
               '**Date & Time Formatting**: MySQL stores `DATE` (`YYYY-MM-DD`), `DATETIME` (`YYYY-MM-DD HH:MM:SS`), `TIMESTAMP` (`YYYYMMDDHHMMSS` / ISO), and `TIME` (`HH:MM:SS`)—and **`DATE_FORMAT(a_date, \'%M %Y\')`** turns `2007-08-25 22:10:00` into `August 2007`!',
             ],
             tablePreview: {
-              title: 'MySQL Integer Data Type Ranges (p. 532)',
+              title: 'MySQL Integer Data Type Ranges',
               columns: ['Type', 'Signed Range', 'Unsigned Range'],
               rows: [
                 ['TINYINT', '-128 to 127', '0 to 255'],
@@ -2357,7 +2357,7 @@ WHERE rating > (SELECT MIN(rating) FROM restaurant_ratings WHERE rating > 3 AND 
             ],
             codeBlocks: [
               {
-                title: 'Creating a temporary table manually and from a SELECT shortcut (p. 534)',
+                title: 'Creating a temporary table manually and from a SELECT shortcut',
                 language: 'sql',
                 code: `-- Explicit column definition:
 CREATE TEMPORARY TABLE my_temp_table (
@@ -2394,7 +2394,7 @@ SELECT * FROM ca_contacts_temp;`,
               {
                 title: 'Type conversion with CAST() (p. 535 + SQLite Live Lab demo)',
                 language: 'sql',
-                code: `-- MySQL / Standard SQL CAST examples (p. 535):
+                code: `-- MySQL / Standard SQL CAST examples:
 -- SELECT CAST('2005-01-01' AS DATE);
 -- SELECT CAST(2 AS DECIMAL);
 
@@ -2451,7 +2451,7 @@ SELECT CAST('42' AS INTEGER) + 8 AS converted_int,
         title: '#7–#10 Leftovers: Current Info, Numeric Functions, Indexing & PHP/MySQL',
         subtitle: 'Session diagnostics, SQL math functions, B-tree indexes, and connecting SQL to web code',
         readTimeMinutes: 8,
-        pdfPages: '536–542 (PDF pp. 567–573)',
+        pdfPages: '536–542',
         storyHook:
           'Time for the final four leftovers! Find out *who* you’re logged in as and *what time* your server thinks it is, grab a Swiss Army knife of numeric math functions, speed up 4-million-row queries with **indexes**, and peek at how a web language like PHP (or Python!) talks to MySQL from 10,000 feet.',
         sections: [
@@ -2487,7 +2487,7 @@ SELECT CURRENT_DATE AS today,
               'Why pull thousands of numbers into application code just to round prices or compute remainders? SQL ships with rich built-in numeric functions right inside `SELECT`!',
             ],
             tablePreview: {
-              title: 'Head First SQL Numeric Functions Reference (pp. 537–538)',
+              title: 'SQL Mastery Numeric Functions Reference',
               columns: ['Function & Example', 'Output', 'What It Does'],
               rows: [
                 ['ABS(-23)', 23, 'Absolute value'],
@@ -2529,9 +2529,9 @@ FROM cookie_sales;`,
             ],
             codeBlocks: [
               {
-                title: 'Adding an index to speed up WHERE lookups (p. 539)',
+                title: 'Adding an index to speed up WHERE lookups',
                 language: 'sql',
-                code: `-- MySQL syntax (p. 539):
+                code: `-- MySQL syntax:
 -- ALTER TABLE my_contacts ADD INDEX (last_name);
 
 -- Cross-RDBMS standard SQL syntax (works in SQLite, Postgres, & MySQL!):
@@ -2552,11 +2552,11 @@ CREATE INDEX idx_contacts_lastname ON my_contacts (last_name);`,
           {
             heading: '#10 2-Minute PHP / MySQL Integration (`gregsnames.php`)',
             body: [
-              'SQL doesn’t live in a vacuum—web apps written in PHP, Python, or Node connect to your RDBMS, run a query, loop over the returned rows, and close the connection. Look at the book’s 2-minute PHP script (`gregsnames.php`) on page 540–541:',
+              'SQL doesn’t live in a vacuum—web apps written in PHP, Python, or Node connect to your RDBMS, run a query, loop over the returned rows, and close the connection. Look at the full 2-minute PHP script (`gregsnames.php`) on page 540–541:',
             ],
             codeBlocks: [
               {
-                title: 'gregsnames.php from Head First SQL (pp. 540–541)',
+                title: 'gregsnames.php from SQL Mastery',
                 language: 'text',
                 code: `<?php
 $conn = mysql_connect("localhost", "greg", "gr3gzpAs");
@@ -2582,7 +2582,7 @@ mysql_close($conn);
             callout: {
               type: 'cloud-bridge',
               title: 'Cloud & Data Engineering Bridge: Modern Parameterized Queries (No Old `mysql_*`!)',
-              text: 'While `gregsnames.php` cleanly illustrates the 5-step DB lifecycle, PHP removed the legacy `mysql_*` functions in PHP 7! In modern PHP (**PDO** / **mysqli**) and Python (**`mysql-connector-python`** / **`psycopg`**—covered in *Head First Python* Ch. 7!), always use **prepared statements / parameterized queries** (`WHERE email = %s` or `?`) to stop **SQL Injection** attacks cold.',
+              text: 'While `gregsnames.php` cleanly illustrates the 5-step DB lifecycle, PHP removed the legacy `mysql_*` functions in PHP 7! In modern PHP (**PDO** / **mysqli**) and Python (**`mysql-connector-python`** / **`psycopg`**—covered in this Python curriculum Ch. 7!), always use **prepared statements / parameterized queries** (`WHERE email = %s` or `?`) to stop **SQL Injection** attacks cold.',
             },
           },
         ],
@@ -2621,27 +2621,27 @@ mysql_close($conn);
         title: 'Appendix II & III: MySQL Setup & Complete SQL Tools Roundup',
         subtitle: 'Installing MySQL locally or in containers—and surveying every SQL tool from Chapters 1–12',
         readTimeMinutes: 6,
-        pdfPages: '543–557 (PDF pp. 573–587)',
+        pdfPages: '543–557',
         storyHook:
           'You’ve journeyed from creating your very first table in Dataville all the way to transactions, views, self-joins, subqueries, and least-privilege security! Let’s wrap up with Appendix II’s MySQL installation guide (plus modern CloudOps equivalents) and Appendix III’s complete roundup of every single SQL weapon in your toolbox.',
         sections: [
           {
             heading: 'Appendix II: Installing MySQL Community Server (and Modern Dev Options)',
             body: [
-              'In Appendix II, *Head First SQL* walks through installing **MySQL Community Server** from `dev.mysql.com/downloads/mysql/` on **Windows** (downloading the Windows installer wizard and installing to `C:\\Program Files\\MySQL\\MySQL Server 5.0` using Typical setup) and **Mac OS X** (checking `/Applications` or downloading the Mac `.pkg`, then starting the daemon via `sudo ./bin/mysqld_safe` in `/usr/local/mysql`).',
+              'In Appendix II, this SQL curriculum walks through installing **MySQL Community Server** from `dev.mysql.com/downloads/mysql/` on **Windows** (downloading the Windows installer wizard and installing to `C:\\Program Files\\MySQL\\MySQL Server 5.0` using Typical setup) and **Mac OS X** (checking `/Applications` or downloading the Mac `.pkg`, then starting the daemon via `sudo ./bin/mysqld_safe` in `/usr/local/mysql`).',
               'Today you have two even faster ways to practice alongside your local installer: spin up an ephemeral MySQL 8 container in 5 seconds with Docker (`docker run --name hf-sql -e MYSQL_ROOT_PASSWORD=secret -p 3306:3306 -d mysql:8`), OR practice instantly right here in CloudOpsSolution’s **Live SQL Lab** (pre-loaded with Greg’s List, `clown_info`, `cookie_sales`, `drink_info`, `piggy_bank`, and `job_listings`)!',
             ],
             codeBlocks: [
               {
-                title: 'Classic Mac Terminal Startup (p. 549) vs. Modern Docker MySQL 8 Setup',
+                title: 'Classic Mac Terminal Startup vs. Modern Docker MySQL 8 Setup',
                 language: 'bash',
-                code: `# Classic Head First SQL Mac OS X Terminal startup (p. 549):
+                code: `# Classic SQL Mastery Mac OS X Terminal startup:
 cd /usr/local/mysql
 sudo ./bin/mysqld_safe
 
 # Modern CloudOps 1-line MySQL 8 container for local practice:
-docker run --name headfirst-mysql -e MYSQL_ROOT_PASSWORD=b4dc10wnZ -p 3306:3306 -d mysql:8
-docker exec -it headfirst-mysql mysql -uroot -pb4dc10wnZ`,
+docker run --name cloudops-mysql -e MYSQL_ROOT_PASSWORD=b4dc10wnZ -p 3306:3306 -d mysql:8
+docker exec -it cloudops-mysql mysql -uroot -pb4dc10wnZ`,
                 explanation:
                   'Using Docker avoids cluttering your laptop OS with background services and matches the exact Linux containers used in cloud CI/CD pipelines.',
               },
@@ -2653,9 +2653,9 @@ docker exec -it headfirst-mysql mysql -uroot -pb4dc10wnZ`,
             },
           },
           {
-            heading: 'Appendix III: Your Complete Head First SQL Tools Roundup',
+            heading: 'Appendix III: Your Complete SQL Mastery Tools Roundup',
             body: [
-              'Take a second to appreciate how much ground you’ve covered across all 12 chapters! Every tool in Appendix III (pp. 551–557) maps cleanly to one of six core mastery pillars:',
+              'Take a second to appreciate how much ground you’ve covered across all 12 chapters! Every tool in Appendix III maps cleanly to one of six core mastery pillars:',
             ],
             tablePreview: {
               title: 'Appendix III: Complete SQL Tools Roundup (Chapters 1–12)',
@@ -2669,7 +2669,7 @@ docker exec -it headfirst-mysql mysql -uroot -pb4dc10wnZ`,
                 ['Defensive DBs Pt. 2 (Ch. 12)', 'Root password protection, CREATE USER, GRANT (table, column, ALL, db.*, WITH GRANT OPTION), REVOKE (CASCADE & RESTRICT), CREATE ROLE / DROP ROLE / WITH ADMIN OPTION'],
               ],
               caption:
-                'Full alphabetical glossary of all 60+ Head First SQL terms spans pages 552–557.',
+                'Full alphabetical glossary of all 60+ SQL Mastery terms spans pages 552–557.',
             },
           },
           {
@@ -2705,7 +2705,7 @@ ORDER BY jc.salary DESC;`,
             callout: {
               type: 'brain-tip',
               title: 'What Next? Pair Your SQL With Python & Cloud Engineering!',
-              text: 'Now that you speak fluent SQL—from 3NF schemas and `OUTER JOIN`s to `ACID` transactions and `GRANT`/`ROLE` security—head over to the **Python Mastery** (*Head First Python*) and **Cloud & Data Engineering** tracks to connect your database skills to APIs, ETL pipelines, and cloud infrastructure!',
+              text: 'Now that you speak fluent SQL—from 3NF schemas and `OUTER JOIN`s to `ACID` transactions and `GRANT`/`ROLE` security—head over to the **Python Mastery** (this Python curriculum) and **Cloud & Data Engineering** tracks to connect your database skills to APIs, ETL pipelines, and cloud infrastructure!',
             },
           },
         ],

@@ -184,8 +184,8 @@ export function LiveLabs({ initialTab, initialSql, initialPython }: LiveLabsProp
           <div className="section-kicker">Interactive Browser Sandboxes</div>
           <h2>CloudOpsSolution Live SQL &amp; Python 3 Labs</h2>
           <p className="section-sub">
-            Practice queries directly on pre-seeded <em>Head First SQL</em> tables (SQLite WASM) or run{' '}
-            <em>Head First Python</em> code in real Python 3 (Pyodide WebAssembly).
+            Practice queries directly on pre-seeded relational SQL tables (SQLite WASM) or run Python 3 code in real
+            time (Pyodide WebAssembly).
           </p>
         </div>
 
@@ -399,7 +399,7 @@ export function LiveLabs({ initialTab, initialSql, initialPython }: LiveLabsProp
               <div>
                 <strong><code>buzzers.csv</code></strong>
                 <p style={{ margin: '0.2rem 0 0' }}>
-                  Flight times &amp; destinations dataset from <em>Head First Python</em> Chapter 12!
+                  Flight times &amp; destinations dataset for CSV parsing, comprehensions, and generator exercises!
                 </p>
               </div>
               <div>

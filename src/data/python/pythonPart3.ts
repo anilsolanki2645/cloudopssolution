@@ -16,7 +16,7 @@ export const pythonPart3Chapters: Chapter[] = [
         title: 'The Stateless Web & Flask Sessions',
         subtitle: 'Why global variables fail in production and how session cookies solve it',
         readTimeMinutes: 10,
-        pdfPages: 'Book pp. 364–381 (PDF pp. 404–421)',
+        pdfPages: 'Book pp. 364–381',
         storyHook:
           'You show off your shiny `vsearch4web.py` webapp to a colleague, and they immediately ask an awkward question: "Wait—can ANY random person on the internet open `/viewlog` and read everyone else’s searches?" Right now, every URL in your app is wide open. Tracking who is logged in sounds as easy as `logged_in = False`... until HTTP’s short-term memory loss ruins the plan.',
         sections: [
@@ -180,7 +180,7 @@ After pop, in session? False`,
         title: 'Functions Are Objects Too (Pass, Nest, Return)',
         subtitle: 'Three Python superpowers you need before building a decorator',
         readTimeMinutes: 9,
-        pdfPages: 'Book pp. 382–389 (PDF pp. 422–429)',
+        pdfPages: 'Book pp. 382–389',
         storyHook:
           'Frank, Joe, and Jim are staring at `simple_webapp.py`. Joe suggests copying and pasting the login check into `/page1`, `/page2`, and `/page3`. Frank suggests a helper function `check_logged_in()`. Jim shakes his head at both: "Why pollute every page handler with login logic that has nothing to do with what that page does? Use a decorator!"',
         sections: [
@@ -212,7 +212,7 @@ After pop, in session? False`,
                 title: 'Functions as First-Class Objects & apply()',
                 language: 'python',
                 runnable: true,
-                code: `msg = "Hello from Head First Python 2e"
+                code: `msg = "Hello from Python Mastery 2e"
 def hello():
     print(msg)
 
@@ -231,7 +231,7 @@ print('apply(type, apply):', apply(type, apply))`,
                 expectedOutput: `type(msg): <class 'str'>
 type(hello): <class 'function'>
 id(hello) is int? True
-Hello from Head First Python 2e
+Hello from Python Mastery 2e
 42
 apply(type, 42): <class 'int'>
 apply(len, 'Marvin'): 6
@@ -331,7 +331,7 @@ i()`,
         title: 'Handling Any Signature with *args and **kwargs',
         subtitle: 'Accepting arbitrary positional lists and keyword dictionaries',
         readTimeMinutes: 9,
-        pdfPages: 'Book pp. 390–395 (PDF pp. 430–435)',
+        pdfPages: 'Book pp. 390–395',
         storyHook:
           'When you write a decorator, you have no idea ahead of time whether the function you’re wrapping takes zero arguments (like `view_the_log()`), two positional strings, or five keyword options. You need a universal wrapper signature that catches—and forwards—everything!',
         sections: [
@@ -475,7 +475,7 @@ a->10 b->20 c->30 `,
         title: 'Building @check_logged_in with functools.wraps',
         subtitle: 'Putting checker.py together and locking down /viewlog',
         readTimeMinutes: 11,
-        pdfPages: 'Book pp. 396–411 (PDF pp. 436–451)',
+        pdfPages: 'Book pp. 396–411',
         storyHook:
           'All four ingredients are on the workbench. Now we build `checker.py`, patch a sneaky identity bug with `functools.wraps`, stack `@check_logged_in` onto `simple_webapp.py`, and finally lock the door on `vsearch4web.py`’s `/viewlog` URL!',
         sections: [
@@ -676,7 +676,7 @@ def view_the_log() -> 'html':
         title: 'When Production Bites Back: 4 Real-World Hazards',
         subtitle: 'Database outages, SQLi/XSS attacks, slow I/O, and failed function calls',
         readTimeMinutes: 9,
-        pdfPages: 'Book pp. 413–423 (PDF pp. 453–463)',
+        pdfPages: 'Book pp. 413–423',
         storyHook:
           'Up through Chapter 10, every line we wrote assumed the database is always online, files always exist, and the network is instantaneous. In the real world, that’s naive—and dangerous. Put on your production reviewer hat and inspect `vsearch4web.py` for everything that can go south!',
         sections: [
@@ -789,7 +789,7 @@ def log_request(req: 'flask_request', res: str) -> None:
         title: 'Catching Errors with try/except & sys.exc_info()',
         subtitle: 'From FileNotFoundError and PermissionError to inspecting live exception tuples',
         readTimeMinutes: 10,
-        pdfPages: 'Book pp. 424–431 (PDF pp. 464–471)',
+        pdfPages: 'Book pp. 424–431',
         storyHook:
           'Catching a runtime exception is only half the battle—you also have to decide what your program should do next! Let’s wrap risky file I/O in `try`/`except`, stack specific handlers, and peek inside Python’s active exception state.',
         sections: [
@@ -915,7 +915,7 @@ Caught via catch-all Exception: TypeError -> unsupported operand type(s) for /: 
         title: 'Specific vs. Catch-All Handlers & Avoiding Tight Coupling',
         subtitle: 'Silencing non-critical logging errors while keeping MySQL out of your webapp',
         readTimeMinutes: 9,
-        pdfPages: 'Book pp. 433–442 (PDF pp. 473–482)',
+        pdfPages: 'Book pp. 433–442',
         storyHook:
           'Now let’s apply `try/except` back inside `vsearch4web.py`. Search users don’t care if our backend log database hiccups, so `do_search` should absorb logging failures silently for the user while still alerting the admin. Meanwhile, `/viewlog` reveals a sneaky architectural trap!',
         sections: [
@@ -1019,7 +1019,7 @@ def view_the_log() -> 'html':
         title: 'Custom Exceptions in DBcm.py: ConnectionError, CredentialsError & SQLError',
         subtitle: 'Translating vendor errors inside __enter__ and __exit__',
         readTimeMinutes: 12,
-        pdfPages: 'Book pp. 443–459 (PDF pp. 483–499)',
+        pdfPages: 'Book pp. 443–459',
         storyHook:
           'Remember the three mysterious parameters on `UseDatabase.__exit__(self, exc_type, exc_value, exc_trace)` from Chapter 9? They’re the exact 3-tuple values you just saw from `sys.exc_info()`! Let’s use them—plus three custom exception classes—to make `DBcm.py` completely database-agnostic and bulletproof.',
         sections: [
@@ -1234,7 +1234,7 @@ Is your query correct? Error: 1146: Table 'vsearchlogdb.logwrong' doesn't exist`
         title: 'Write Wait vs. Read Wait: Blocking INSERTs vs. SELECTs',
         subtitle: 'Why log_request can run later while view_the_log must wait',
         readTimeMinutes: 7,
-        pdfPages: 'Book pp. 461–464 (PDF pp. 501–504)',
+        pdfPages: 'Book pp. 461–464',
         storyHook:
           'Remember Issue #3 from Chapter 11—when we dropped `sleep(15)` into `log_request`, clicking "Do it!" left the browser spinning for 15 excruciating seconds? Before reaching for concurrency, let’s ask a crucial question: is waiting on an SQL write the same as waiting on an SQL read?',
         sections: [
@@ -1304,7 +1304,7 @@ Is your query correct? Error: 1146: Table 'vsearchlogdb.logwrong' doesn't exist`
         title: 'Scheduling Concurrent Work with threading.Thread',
         subtitle: 'Creating and starting background threads without blocking the caller',
         readTimeMinutes: 8,
-        pdfPages: 'Book pp. 465–468 (PDF pp. 505–508)',
+        pdfPages: 'Book pp. 465–468',
         storyHook:
           'Python’s standard library ships with `threading`—a high-level interface to your OS’s threads. Instead of calling a slow 30-second function directly and freezing your program, you hand it to a `Thread` object and tell it to `.start()`!',
         sections: [
@@ -1389,7 +1389,7 @@ def do_search() -> 'html':
         title: 'Fixing Flask Threads with @copy_current_request_context',
         subtitle: 'Solving RuntimeError: Working outside of request context',
         readTimeMinutes: 10,
-        pdfPages: 'Book pp. 469–476 (PDF pp. 509–516)',
+        pdfPages: 'Book pp. 469–476',
         storyHook:
           'You fire up `vsearch4web.py`, submit a search, and—BAM!—results appear instantaneously instead of waiting 15 seconds! You’re reaching to pat yourself on the back when, 15 seconds later, your terminal explodes with `RuntimeError: Working outside of request context`! What on earth just died?!',
         sections: [
@@ -1514,7 +1514,7 @@ def do_search() -> 'html':
         title: 'Reading Flight Schedules from buzzers.csv',
         subtitle: 'Raw file reads vs. csv.reader vs. csv.DictReader',
         readTimeMinutes: 8,
-        pdfPages: 'Book pp. 477–480 (PDF pp. 517–520)',
+        pdfPages: 'Book pp. 477–480',
         storyHook:
           'Operating out of Nassau, Bahamas Buzzers generates tomorrow’s island-hopping schedule in `buzzers.csv`—24-hour departure times paired with SHOUTING UPPERCASE airport names. Let’s read that CSV three different ways, right inside the live Python sandbox!',
         sections: [
@@ -1655,7 +1655,7 @@ with open('buzzers.csv') as data:
         title: 'Method Chaining & Wrangling Flight Data',
         subtitle: 'Why .strip().split(",") works, .split(",").strip() crashes, and AM/PM conversion',
         readTimeMinutes: 10,
-        pdfPages: 'Book pp. 481–489 (PDF pp. 521–529)',
+        pdfPages: 'Book pp. 481–489',
         storyHook:
           'Head Office wants a raw `flights` dictionary (`{\'09:35\': \'FREEPORT\', ...}`) kept untouched for their legacy departures board, plus a converted `flights2` copy with friendly `05:00PM` times and `Titlecase` destinations. Watch what happens when you chain string methods in the wrong order!',
         sections: [
@@ -1764,7 +1764,7 @@ pprint.pprint(flights2)`,
             callout: {
               type: 'brain-tip',
               title: 'Note on Python 3.5 vs. Modern Python Dict Order',
-              text: 'When Head First Python 2e was written (Python 3.5), dictionaries did not preserve insertion order. Since Python 3.7+, standard dicts DO preserve insertion order—while `pprint.pprint()` still sorts keys alphabetically by default (`sort_dicts=True`).',
+              text: 'When Python Mastery 2e was written (Python 3.5), dictionaries did not preserve insertion order. Since Python 3.7+, standard dicts DO preserve insertion order—while `pprint.pprint()` still sorts keys alphabetically by default (`sort_dicts=True`).',
             },
           },
         ],
@@ -1805,7 +1805,7 @@ pprint.pprint(flights2)`,
         title: 'List, Dictionary & Set Comprehensions (+ Filters)',
         subtitle: 'Collapsing multi-line loops into fast, expressive one-liners',
         readTimeMinutes: 12,
-        pdfPages: 'Book pp. 490–506 (PDF pp. 530–546)',
+        pdfPages: 'Book pp. 490–506',
         storyHook:
           'Start with an empty container, write a `for` loop, append or assign transformed items inside. Sound familiar? Python’s designers saw programmers writing that exact 3-line pattern everywhere and gave it a blazingly fast one-line shorthand: comprehensions!',
         sections: [
@@ -1813,7 +1813,7 @@ pprint.pprint(flights2)`,
             heading: 'List Comprehensions (listcomps) & Practice Drills',
             body: [
               'Take `destinations = []`, `for dest in flights.values(): destinations.append(dest.title())`. Collapse it into `[dest.title() for dest in flights.values()]`: square brackets for the new list, transformation on the left, `for` clause on the right (no colon, no `.append()`!).',
-              'Need to filter items? Tack `if condition` onto the end—no colon there either! Let’s run the book’s three classic drill loops (`evens`, `words`, `title`) right now:',
+              'Need to filter items? Tack `if condition` onto the end—no colon there either! Let’s run the full three classic drill loops (`evens`, `words`, `title`) right now:',
             ],
             codeBlocks: [
               {
@@ -1986,7 +1986,7 @@ Equal? True`,
         title: 'Generators & yield: Lazy Iteration Without the Wait',
         subtitle: 'Why there is no tuple comprehension, () vs. [], and url_utils.py',
         readTimeMinutes: 11,
-        pdfPages: 'Book pp. 507–520 (PDF pp. 547–560)',
+        pdfPages: 'Book pp. 507–520',
         storyHook:
           'You’ve got `[...]` for lists and `{...}` for sets and dicts—so `(...)` must be a tuple comprehension, right? Wrong! Tuples are immutable, so you can’t dynamically append to one. Instead, parentheses create something far cooler: a generator that streams data one piece at a time without hogging RAM or making you wait!',
         sections: [
@@ -2029,7 +2029,7 @@ Is generator? generator
                 language: 'python',
                 code: `import requests
 
-urls = ('http://headfirstlabs.com', 'http://oreilly.com', 'http://twitter.com')
+urls = ('https://cloudopssolution.site', 'https://python.org', 'https://github.com')
 
 # Eager listcomp: waits until ALL requests finish, holding all responses in RAM
 for resp in [requests.get(url) for url in urls]:
@@ -2051,7 +2051,7 @@ for resp in (requests.get(url) for url in urls):
             ],
             codeBlocks: [
               {
-                title: 'url_utils.py — The Book’s gen_from_urls Generator Function',
+                title: 'url_utils.py — Complete gen_from_urls Generator Function',
                 language: 'python',
                 code: `# --- url_utils.py ---
 import requests
@@ -2157,7 +2157,7 @@ for ampm, _, title_dest in gen_flights('buzzers.csv'):
         title: 'Appendix A: Installing Python 3 (Windows, macOS & Linux)',
         subtitle: 'PATH configuration, IDLE, pyreadline, Homebrew, and apt-get',
         readTimeMinutes: 7,
-        pdfPages: 'Book pp. 521–527 (PDF pp. 561–567)',
+        pdfPages: 'Book pp. 521–527',
         storyHook:
           'Ready to run `vsearch4web.py` or `do_convert.py` locally outside your browser? Getting Python 3 installed cleanly takes two minutes—provided you don’t miss one infamous Windows checkbox!',
         sections: [
@@ -2203,7 +2203,7 @@ sudo apt-get install python3 idle3`,
         ],
         dumbQuestions: [
           {
-            q: 'What is IDLE and why does Head First Python mention it so much?',
+            q: 'What is IDLE and why does Python Mastery mention it so much?',
             a: 'IDLE is Python’s lightweight, cross-platform GUI environment (built with `tkinter`). It gives beginners an interactive `>>>` shell, a basic editor, debugger, and docs right out of the box with zero setup.',
           },
           {
@@ -2236,7 +2236,7 @@ sudo apt-get install python3 idle3`,
         title: 'Appendix B: Deploying to the Cloud with PythonAnywhere',
         subtitle: 'Going from localhost to a public live Flask URL in 6 steps',
         readTimeMinutes: 9,
-        pdfPages: 'Book pp. 529–537 (PDF pp. 569–577)',
+        pdfPages: 'Book pp. 529–537',
         storyHook:
           'Back in Chapter 5 we promised you could deploy your Flask webapp to the cloud in about 10 minutes—for free! Now let’s ship `vsearch4web.py` and your `vsearch` package to PythonAnywhere so anyone with a browser can hit it.',
         sections: [
@@ -2311,7 +2311,7 @@ mv webapp/* mysite`,
         subtitle:
           'venv, OOP decorators, string formatting, sorted(), stdlib gems, async, tkinter, unittest & pdb',
         readTimeMinutes: 12,
-        pdfPages: 'Book pp. 539–549 (PDF pp. 579–589)',
+        pdfPages: 'Book pp. 539–549',
         storyHook:
           'Python’s famous "batteries included" standard library still packs a treasure chest of built-in tools we couldn’t squeeze into 12 chapters. Let’s tour all 10—and run live demos of string formatting, `sorted()`, `collections`, `itertools`, and `functools.partial`!',
         sections: [
@@ -2337,21 +2337,21 @@ mv webapp/* mysite`,
                 code: `price = 49.99
 tag = 'is a real bargain!'
 
-msg1 = 'At ' + str(price) + ', Head First Python ' + tag
-msg2 = 'At %2.2f, Head First Python %s' % (price, tag)
-msg3 = 'At {}, Head First Python {}'.format(price, tag)
-msg4 = f'At {price:.2f}, Head First Python {tag}'
+msg1 = 'At ' + str(price) + ', Python Mastery ' + tag
+msg2 = 'At %2.2f, Python Mastery %s' % (price, tag)
+msg3 = 'At {}, Python Mastery {}'.format(price, tag)
+msg4 = f'At {price:.2f}, Python Mastery {tag}'
 
 print(msg1)
 print(msg2)
 print(msg3)
 print(msg4)`,
-                expectedOutput: `At 49.99, Head First Python is a real bargain!
-At 49.99, Head First Python is a real bargain!
-At 49.99, Head First Python is a real bargain!
-At 49.99, Head First Python is a real bargain!`,
+                expectedOutput: `At 49.99, Python Mastery is a real bargain!
+At 49.99, Python Mastery is a real bargain!
+At 49.99, Python Mastery is a real bargain!
+At 49.99, Python Mastery is a real bargain!`,
                 explanation:
-                  'The book highlights `+`, `%`, and `.format()`, and modern Python 3.6+ adds f-strings (`f"..."`) as the fastest, cleanest option of all.',
+                  'Classic formatting uses `+`, `%`, and `.format()`, and modern Python 3.6+ adds f-strings (`f"..."`) as the fastest, cleanest option of all.',
               },
               {
                 title: 'Sorting Dictionaries by Key & Value with sorted()',
@@ -2503,7 +2503,7 @@ done()
         subtitle:
           'Jupyter, pandas, NumPy, Django, Requests, SQLAlchemy, pytest, PyLint, Kivy & PyPy',
         readTimeMinutes: 10,
-        pdfPages: 'Book pp. 551–561 (PDF pp. 591–601)',
+        pdfPages: 'Book pp. 551–561',
         storyHook:
           'Built-in batteries are only the beginning. On PyPI (`pypi.org`), over hundreds of thousands of open-source Python packages power everything from rocket telemetry and machine learning to high-traffic web backends. Meet the 10 heavyweight projects every Python developer should know!',
         sections: [
@@ -2546,7 +2546,7 @@ done()
         ],
         dumbQuestions: [
           {
-            q: 'If Django is the most famous Python web framework, why did this book teach Flask?',
+            q: 'If Django is the most famous Python web framework, why did this track teach Flask?',
             a: 'Django expects you to learn a lot of framework conventions upfront before building your first page. Flask lets you start in 5 lines of plain Python so you focus on learning Python itself first—and then graduate to Django whenever you need its full admin/ORM stack.',
           },
           {
@@ -2581,9 +2581,9 @@ done()
         title: 'Appendix E: The Python Community & The Zen of Python',
         subtitle: 'Guido van Rossum, PSF, PyCon, PyLadies, and import this',
         readTimeMinutes: 8,
-        pdfPages: 'Book pp. 563–569 (PDF pp. 603–609)',
+        pdfPages: 'Book pp. 563–569',
         storyHook:
-          '"Come for the language, stay for the community." Before you close the book, discover the culture behind Python—and run the secret built-in Easter egg that captures Python’s entire design philosophy in 19 unforgettable lines!',
+          '"Come for the language, stay for the community." Before you close this track, discover the culture behind Python—and run the secret built-in Easter egg that captures Python’s entire design philosophy in 19 unforgettable lines!',
         sections: [
           {
             heading: 'BDFL, PSF, PyCon & an Inclusive Community',
@@ -2630,7 +2630,7 @@ Namespaces are one honking great idea -- let's do more of those!`,
             ],
             callout: {
               type: 'brain-tip',
-              title: 'You Made It to the End of Head First Python!',
+              title: 'You Made It to the End of Python Mastery!',
               text: 'You now know functions, modules, Flask webapps, MySQL context managers, custom decorators, exception handling, threads, comprehensions, and `yield` generators. Keep building real projects—and share what you learn with the Python community!',
             },
           },

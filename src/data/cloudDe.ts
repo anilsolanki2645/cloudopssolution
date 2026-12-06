@@ -16,7 +16,7 @@ export const cloudDeChapters: Chapter[] = [
         subtitle: 'Why teams moved from rack servers to elastic cloud infrastructure',
         readTimeMinutes: 7,
         storyHook:
-          'Imagine building a web app like the Flask vowel-search app from Head First Python—at first it runs on your laptop, then suddenly 50,000 users hit it at once. Buying physical servers takes weeks; the cloud gives you programmable infrastructure in seconds.',
+          'Imagine building a web app like the Flask vowel-search app from our Python track—at first it runs on your laptop, then suddenly 50,000 users hit it at once. Buying physical servers takes weeks; the cloud gives you programmable infrastructure in seconds.',
         sections: [
           {
             heading: 'What Cloud Computing Really Means',
@@ -43,8 +43,8 @@ export const cloudDeChapters: Chapter[] = [
             ],
             callout: {
               type: 'cloud-bridge',
-              title: 'Head First Python Appendix B Connection',
-              text: 'In Appendix B of Head First Python, you deploy your Flask app to PythonAnywhere (a PaaS). You upload code, install dependencies in a virtual environment, point a WSGI config to Flask, and let the platform manage OS updates and web servers!',
+              title: 'Cloud Deployment Connection',
+              text: 'In our Python Cloud Deployment module, you deploy your Flask app to PythonAnywhere (a PaaS). You upload code, install dependencies in a virtual environment, point a WSGI config to Flask, and let the platform manage OS updates and web servers!',
             },
           },
         ],
@@ -82,7 +82,7 @@ export const cloudDeChapters: Chapter[] = [
         subtitle: 'Buckets, least privilege, and managed SQL engines',
         readTimeMinutes: 8,
         storyHook:
-          'Remember Head First SQL Chapter 12 (Security) where sharing the root account or giving interns DROP TABLE privileges almost destroyed Greg\'s database? Cloud IAM applies that exact Principle of Least Privilege across every storage bucket, VM, and database.',
+          'Remember SQL Security (Ch. 12) where sharing the root account or giving interns DROP TABLE privileges almost destroyed Greg\'s database? Cloud IAM applies that exact Principle of Least Privilege across every storage bucket, VM, and database.',
         sections: [
           {
             heading: 'Object Storage vs. Block Storage vs. Managed Databases',
@@ -95,7 +95,7 @@ export const cloudDeChapters: Chapter[] = [
           {
             heading: 'Cloud IAM: Users, Roles, Policies & Least Privilege',
             body: [
-              'Just as SQL uses `CREATE USER`, `GRANT`, and `ROLE` (Head First SQL Ch. 12), Cloud **Identity and Access Management (IAM)** separates **Authentication** (who you are) from **Authorization** (what actions you can perform on which resources).',
+              'Just as SQL uses `CREATE USER`, `GRANT`, and `ROLE` (SQL Ch. 12), Cloud **Identity and Access Management (IAM)** separates **Authentication** (who you are) from **Authorization** (what actions you can perform on which resources).',
               'Never embed root credentials or database passwords inside Python scripts! Store secrets in **Secrets Manager / Key Vault** and attach temporary **IAM Roles** to compute instances or pipelines.',
             ],
             codeBlocks: [
@@ -152,7 +152,7 @@ export const cloudDeChapters: Chapter[] = [
           {
             heading: 'OLTP vs. OLAP: Two Different Jobs',
             body: [
-              '**OLTP (Online Transaction Processing)** databases (MySQL, PostgreSQL) handle thousands of fast, small `INSERT`, `UPDATE`, and point `SELECT` queries per second. Normalized schemas (**3NF** from *Head First SQL* Ch. 7) prevent duplicate updates and preserve integrity with **ACID transactions** (Ch. 11).',
+              '**OLTP (Online Transaction Processing)** databases (MySQL, PostgreSQL) handle thousands of fast, small `INSERT`, `UPDATE`, and point `SELECT` queries per second. Normalized schemas (**3NF** from SQL Ch. 7) prevent duplicate updates and preserve integrity with **ACID transactions** (Ch. 11).',
               '**OLAP (Online Analytical Processing)** Data Warehouses (Snowflake, BigQuery, Redshift, ClickHouse) use **columnar storage** and **Star/Snowflake Schemas** (Fact + Dimension tables) to scan billions of rows rapidly using `GROUP BY`, `SUM`, `AVG`, and window functions.',
             ],
             tablePreview: {
@@ -202,7 +202,7 @@ export const cloudDeChapters: Chapter[] = [
       {
         id: 'cloudops-trifecta-pipeline',
         title: 'End-to-End Pipeline: Python + SQL + Cloud in Action',
-        subtitle: 'Connecting every skill from both Head First books into production',
+        subtitle: 'Connecting every skill from Python and SQL into production',
         readTimeMinutes: 7,
         storyHook:
           'Let\'s trace how a single real-world Cloud Data Engineering pipeline uses almost every chapter you are about to master in SQL and Python!',
@@ -219,7 +219,7 @@ export const cloudDeChapters: Chapter[] = [
               {
                 title: 'Pipeline Pattern: Python Context Manager + Parameterized SQL',
                 language: 'python',
-                code: `# Bridging Head First Python (Ch 9, 11, 12) + Head First SQL (Ch 6, 11)
+                code: `# Bridging Python (Ch 9, 11, 12) + SQL (Ch 6, 11)
 def load_clean_records(raw_rows, db_config):
     # Comprehension filters out incomplete records before touching the DB
     valid = [

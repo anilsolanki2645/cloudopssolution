@@ -5,10 +5,10 @@ export const sqlPart1Chapters: Chapter[] = [
     id: 'sql-intro',
     track: 'sql',
     numberLabel: 'Intro',
-    title: 'How Head First SQL Works',
+    title: 'How SQL Mastery Works',
     tagline: "Who says an SQL book can't be stimulating dinner party conversation?",
     summary:
-      'Discover the cognitive science behind Head First SQL, how to trick your brain into treating SQL like a hungry tiger, and the exact roadmap from day-one queries to rock-solid table design.',
+      'Discover the cognitive science behind SQL Mastery, how to trick your brain into treating SQL like a hungry tiger, and the exact roadmap from day-one queries to rock-solid table design.',
     topics: [
       {
         id: 'sql-intro-brain-friendly',
@@ -34,7 +34,7 @@ export const sqlPart1Chapters: Chapter[] = [
           {
             heading: 'Five Principles That Turn Your Brain On',
             body: [
-              'Learning SQL is not about cramming disconnected keywords into short-term memory. Based on cognitive science, neurobiology, and educational psychology, Head First SQL wires concepts into multiple brain regions at once:',
+              'Learning SQL is not about cramming disconnected keywords into short-term memory. Based on cognitive science, neurobiology, and educational psychology, SQL Mastery wires concepts into multiple brain regions at once:',
               '1. Make it visual: Images are far more memorable than walls of text (producing up to an 89% improvement in transfer studies), especially when explanations sit directly beside the diagrams and tables they describe.',
               '2. Use a conversational style: Stories about dating sticky notes, doughnuts, and runaway clowns beat dry abstractions every time.',
               '3. Think more deeply: Unless you actively flex your neurons on puzzles and exercises, nothing much sticks.',
@@ -55,7 +55,7 @@ export const sqlPart1Chapters: Chapter[] = [
         ],
         exercise: {
           prompt:
-            'Why does Head First SQL pair sticky-note stories, annotated table previews, and puzzles instead of giving you a 500-page keyword encyclopedia?',
+            'Why does SQL Mastery pair sticky-note stories, annotated table previews, and puzzles instead of giving you a 500-page keyword encyclopedia?',
           options: [
             'Because SQL only has about five commands total.',
             'Because visual, emotional, and active problem-solving tasks trigger multiple brain pathways so your brain stores SQL like a real-world event instead of filtering it out as background noise.',
@@ -118,7 +118,7 @@ export const sqlPart1Chapters: Chapter[] = [
         ],
         exercise: {
           prompt:
-            'You are partway through Chapter 2 and notice you have read the same paragraph about LIKE wildcards three times without absorbing it. According to Head First metacognition principles, what is the smartest next move?',
+            'You are partway through Chapter 2 and notice you have read the same paragraph about LIKE wildcards three times without absorbing it. According to Brain-Friendly metacognition principles, what is the smartest next move?',
           options: [
             'Push through faster without stopping so you finish the chapter tonight.',
             'Skip all exercises and "There are no Dumb Questions" boxes to save mental energy.',
@@ -149,7 +149,7 @@ export const sqlPart1Chapters: Chapter[] = [
           {
             heading: 'Start at the Beginning and Follow the Three-Act Arc',
             body: [
-              'Head First SQL intentionally unfolds in three phases. First, you learn core SQL syntax right away (CREATE, INSERT, SELECT, DELETE, UPDATE) so you can get your hands dirty inside a real database immediately.',
+              'SQL Mastery intentionally unfolds in three phases. First, you learn core SQL syntax right away (CREATE, INSERT, SELECT, DELETE, UPDATE) so you can get your hands dirty inside a real database immediately.',
               'Second, once syntax feels natural, you dive into smart table design—atomicity, First Normal Form, Primary Keys, and table transformations—because now you can see firsthand why sloppy schemas make queries painful.',
               'Third, you scale up to multi-table joins, subqueries, constraints, views, and security.',
             ],
@@ -169,7 +169,7 @@ export const sqlPart1Chapters: Chapter[] = [
             heading: 'Standard SQL, MySQL, and Your Interactive Sandbox',
             body: [
               'Every RDBMS—Standard SQL, MySQL, Oracle, MS SQL Server, PostgreSQL, and SQLite—shares the same 95% daily core, with small dialect quirks around the edges.',
-              'The original Head First SQL book uses Standard SQL with a nod toward MySQL. In this interactive CloudOpsSolution workspace, runnable SQL code blocks execute live right in your browser via SQLite (sql.js), and we will clearly flag the handful of places where MySQL syntax (like CREATE DATABASE, DESC, or AUTO_INCREMENT) differs from SQLite or cloud warehouses.',
+              'The original SQL Mastery book uses Standard SQL with a nod toward MySQL. In this interactive CloudOpsSolution workspace, runnable SQL code blocks execute live right in your browser via SQLite (sql.js), and we will clearly flag the handful of places where MySQL syntax (like CREATE DATABASE, DESC, or AUTO_INCREMENT) differs from SQLite or cloud warehouses.',
             ],
             callout: {
               type: 'cloud-bridge',
@@ -190,7 +190,7 @@ export const sqlPart1Chapters: Chapter[] = [
         ],
         exercise: {
           prompt:
-            'Why does Head First SQL teach basic INSERT and SELECT statements in Chapters 1–2 BEFORE teaching formal database normalization in Chapter 4?',
+            'Why does SQL Mastery teach basic INSERT and SELECT statements in Chapters 1–2 BEFORE teaching formal database normalization in Chapter 4?',
           options: [
             'Because normalization is an outdated concept nobody uses anymore.',
             'Because you need hands-on fluency with SQL syntax first—and experiencing messy queries makes the value of smart table design crystal clear.',
@@ -342,7 +342,7 @@ export const sqlPart1Chapters: Chapter[] = [
           ],
           answer: 'product_id, customer_id, quantity, total_cost',
           explanation:
-            'Just like the book solution on page 16, product_info holds catalog attributes (name, size, cost), whereas shopping_cart connects a customer to chosen products with quantities and totals.',
+            'Just like this track solution on page 16, product_info holds catalog attributes (name, size, cost), whereas shopping_cart connects a customer to chosen products with quantities and totals.',
         },
         toolbox: ['Database Container', 'Table', 'Column (Field)', 'Row (Record)'],
       },
@@ -493,7 +493,7 @@ PRAGMA table_info(my_contacts);`,
             },
           },
           {
-            heading: 'Which Data Type Fits Best? (Head First Solutions)',
+            heading: 'Which Data Type Fits Best? (Brain-Friendly Solutions)',
             body: [
               'Choosing the right data type shrinks disk storage and unlocks fast math and string operations. Notice a classic beginner trap below: why is phone_number stored as CHAR(10) instead of INT? Because you will never add or divide phone numbers, and numeric types drop leading zeros!',
             ],
@@ -507,7 +507,7 @@ PRAGMA table_info(my_contacts);`,
                 ['comments', 'Large block of text, > 255 chars', 'Long meeting note...', 'BLOB (or TEXT)'],
                 ['quantity', 'How many items in stock', '239', 'INT'],
                 ['tax_rate', 'A percentage', '3.755', 'DEC(4,3)'],
-                ['book_title', 'A text string', 'Head First SQL', 'VARCHAR(50)'],
+                ['book_title', 'A text string', 'SQL Mastery', 'VARCHAR(50)'],
                 ['gender', 'One character, either M or F', 'M', 'CHAR(1)'],
                 ['phone_number', 'Ten digits, no punctuation', '2105552367', 'CHAR(10)'],
                 ['state', 'Two-character state abbreviation', 'TX, CA', 'CHAR(2)'],
@@ -531,13 +531,13 @@ CREATE TABLE store_item
   state CHAR(2),
   release_date DATE
 );
-INSERT INTO store_item VALUES ('Head First SQL', 44.95, 239, 'CA', '2007-08-01');
+INSERT INTO store_item VALUES ('SQL Mastery', 44.95, 239, 'CA', '2007-08-01');
 SELECT book_title, price, quantity, price * quantity AS inventory_value FROM store_item;`,
                 runnable: true,
                 explanation:
                   'Because price is DEC and quantity is INT, SQL can multiply price * quantity directly inside a SELECT query!',
                 expectedOutput:
-                  'book_title: Head First SQL | price: 44.95 | quantity: 239 | inventory_value: 10743.05',
+                  'book_title: SQL Mastery | price: 44.95 | quantity: 239 | inventory_value: 10743.05',
               },
             ],
           },
@@ -964,11 +964,11 @@ SELECT * FROM doughnut_list;`,
           {
             heading: 'Name That Drink: Building and Querying easy_drinks',
             body: [
-              'The Head First Lounge needs bartenders to query two-ingredient recipes quickly from the easy_drinks table inside the drinks database.',
+              'The CloudOps Lounge needs bartenders to query two-ingredient recipes quickly from the easy_drinks table inside the drinks database.',
               'Notice the golden WHERE quoting rule demonstrated by "Name That Drink": text columns (VARCHAR, CHAR, DATE, BLOB) MUST use single quotes (\'Sprite\'), while numeric columns (DEC, INT) NEVER use quotes (amount2 = 6). Never use unquoted text (main = soda throws an error!) or double quotes ("orange juice").',
             ],
             tablePreview: {
-              title: 'easy_drinks (Head First Lounge)',
+              title: 'easy_drinks (CloudOps Lounge)',
               columns: ['drink_name', 'main', 'amount1', 'second', 'amount2', 'directions'],
               rows: [
                 ['Blackthorn', 'tonic water', 1.5, 'pineapple juice', 1, 'stir with ice, strain into cocktail glass with lemon twist'],
@@ -1084,8 +1084,8 @@ INSERT INTO easy_drinks VALUES
           {
             heading: 'Two Ways to Escape an Apostrophe',
             body: [
-              'You tell SQL "this apostrophe is part of the text, not the end of the string" by escaping it. Head First SQL teaches two methods, and both work inside INSERT and WHERE clauses:',
-              '1. Backslash escape (\\\' — MySQL style): \'Grover\\\'s Mill, NJ\' (the book authors find this easier to spot visually).',
+              'You tell SQL "this apostrophe is part of the text, not the end of the string" by escaping it. SQL Mastery teaches two methods, and both work inside INSERT and WHERE clauses:',
+              '1. Backslash escape (\\\' — MySQL style): \'Grover\\\'s Mill, NJ\' (many developers find this easier to spot visually).',
               '2. Doubled single quote (\'\' — ANSI Standard SQL): \'Grover\'\'s Mill, NJ\' (portable across MySQL, PostgreSQL, SQL Server, Oracle, and SQLite!).',
             ],
             codeBlocks: [
@@ -1255,7 +1255,7 @@ WHERE type = 'plain glazed'
         readTimeMinutes: 7,
         pdfPages: '83–91',
         storyHook:
-          'The Head First Lounge wants to push high-margin, low-calorie drinks to boost profits—anything costing at least $3.50 with fewer than 50 calories. Using = alone would force you to guess every exact price and calorie count by hand. Enter SQL\'s six comparison operators!',
+          'The CloudOps Lounge wants to push high-margin, low-calorie drinks to boost profits—anything costing at least $3.50 with fewer than 50 calories. Using = alone would force you to guess every exact price and calorie count by hand. Enter SQL\'s six comparison operators!',
         sections: [
           {
             heading: 'Six Comparison Operators on Numeric Data (drink_info)',

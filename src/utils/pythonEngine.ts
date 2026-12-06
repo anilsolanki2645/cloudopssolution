@@ -1,5 +1,5 @@
 // Browser Python 3 execution powered by Pyodide WebAssembly
-// Lazy-loaded on demand and pre-populated with Head First Python sample data files!
+// Lazy-loaded on demand and pre-populated with Python practice sample data files!
 
 export interface PythonExecutionResult {
   stdout: string;

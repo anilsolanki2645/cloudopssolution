@@ -232,9 +232,9 @@ export function TutorialReader({
 
   const trackTitle =
     track === 'sql'
-      ? 'SQL Mastery · Head First SQL'
+      ? 'SQL Mastery Track'
       : track === 'python'
-        ? 'Python Mastery · Head First Python 2e'
+        ? 'Python 3 Mastery Track'
         : track === 'linux'
           ? 'Linux, Bash & Automation Scripting'
           : 'Cloud & Data Engineering';
@@ -374,11 +374,6 @@ export function TutorialReader({
             <span className="meta-chip">
               <Clock size={13} /> {activeTopic.readTimeMinutes} min read
             </span>
-            {activeTopic.pdfPages && (
-              <span className="meta-chip">
-                <BookOpen size={13} /> Book ref: {activeTopic.pdfPages}
-              </span>
-            )}
             <button
               type="button"
               className={`complete-toggle-btn ${isDone ? 'completed' : ''}`}

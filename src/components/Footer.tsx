@@ -40,8 +40,7 @@ export function Footer({ onNavigateHome, onSelectTrack, onOpenLabs, onOpenLegal 
             <span>CloudOpsSolution</span>
           </div>
           <p style={{ margin: '0.35rem 0 0', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-            Interactive Cloud, Data Engineering, SQL (<em>Head First SQL</em>) &amp; Python (
-            <em>Head First Python 2e</em>) Learning Platform.
+            Interactive Cloud, Data Engineering, SQL, Python &amp; Linux Learning Platform.
           </p>
         </div>
 

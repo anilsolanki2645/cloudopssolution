@@ -828,7 +828,7 @@ button {
   color: var(--success);
 }
 
-/* Head First Story Hook */
+/* Story Hook */
 .story-hook {
   border-left: 4px solid var(--brand);
   background: var(--brand-soft);

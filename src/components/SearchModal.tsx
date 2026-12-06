@@ -72,9 +72,9 @@ export function SearchModal({ onClose, chapters, onSelectTopic }: SearchModalPro
 
   const trackLabel = (t: TrackId) =>
     t === 'sql'
-      ? 'SQL (Head First SQL)'
+      ? 'SQL Mastery'
       : t === 'python'
-        ? 'Python (Head First Python)'
+        ? 'Python Mastery'
         : t === 'linux'
           ? 'Linux & Bash'
           : 'Cloud & Data Eng';

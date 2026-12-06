@@ -938,7 +938,7 @@ print('First 8 public string attributes:', sample_attrs[:8])`,
             heading: "One Line Per Request with print(..., sep='|')",
             body: [
               'Logging `req.form`, `req.remote_addr`, `req.user_agent`, and `res` on four separate lines forces any reader to read four lines per request. Packing all four onto a single line with a **delimiter** makes each line one self-contained record.',
-              'Spaces, commas, colons, and semicolons all appear naturally inside phrases or browser user-agent strings—so Head First Labs picked the vertical bar (`|`). Even better, instead of four `print(..., end=\'|\')` calls, pass `sep=\'|\'` to one `print()` call: `print(req.form, req.remote_addr, req.user_agent, res, file=log, sep=\'|\')`. (Yes, it is 80 characters vs. PEP 8’s 79-character guideline—a pragmatic trade-off!)',
+              'Spaces, commas, colons, and semicolons all appear naturally inside phrases or browser user-agent strings—so CloudOps Labs picked the vertical bar (`|`). Even better, instead of four `print(..., end=\'|\')` calls, pass `sep=\'|\'` to one `print()` call: `print(req.form, req.remote_addr, req.user_agent, res, file=log, sep=\'|\')`. (Yes, it is 80 characters vs. PEP 8’s 79-character guideline—a pragmatic trade-off!)',
             ],
             callout: {
               type: 'brain-tip',
@@ -1156,7 +1156,7 @@ def view_the_log() -> 'html':
           {
             heading: 'Installing the MySQL-Connector/Python Driver',
             body: [
-              'Every major database vendor provides a DB-API driver for Python. For MySQL, Oracle maintains the official **MySQL-Connector/Python** driver (installed via `setup.py install` from Oracle’s Platform Independent archive in the book, or via `pip install mysql-connector-python` in modern Python environments).',
+              'Every major database vendor provides a DB-API driver for Python. For MySQL, Oracle maintains the official **MySQL-Connector/Python** driver (installed via `setup.py install` from Oracle’s Platform Independent archive in this lesson, or via `pip install mysql-connector-python` in modern Python environments).',
               'Do not worry if you see `"Not Installing C Extension"` during setup—that just means you installed the pure-Python driver, which runs everywhere without needing a C compiler.',
             ],
             codeBlocks: [
@@ -1183,7 +1183,7 @@ running install_lib`,
         dumbQuestions: [
           {
             q: 'Can I use MariaDB, PostgreSQL, or SQLite instead of MySQL?',
-            a: 'MariaDB is a drop-in clone of MySQL (even the Head First Labs DevOps team loves MariaDB!) and works identically with `mysql.connector`. PostgreSQL and built-in single-user SQLite also speak SQL through Python’s DB-API, though driver names and minor SQL syntax details (like `%s` vs `?` placeholders or `auto_increment`) vary slightly.',
+            a: 'MariaDB is a drop-in clone of MySQL (even the CloudOps Labs DevOps team loves MariaDB!) and works identically with `mysql.connector`. PostgreSQL and built-in single-user SQLite also speak SQL through Python’s DB-API, though driver names and minor SQL syntax details (like `%s` vs `?` placeholders or `auto_increment`) vary slightly.',
           },
           {
             q: 'Wait—is adding two layers (DB-API + driver) between Python and MySQL slow?',
@@ -1593,7 +1593,7 @@ def log_request(req: 'flask_request', res: str) -> None:
         readTimeMinutes: 7,
         pdfPages: 'PDF pp. 349–355',
         storyHook:
-          'You made it well past the halfway mark of this book without creating a single class! Now we need one to hook into Python’s `with` statement—and once you realize a class simply packages functions and variables together, all the OOP buzzwords become crystal clear.',
+          'You made it well past the halfway mark of this track without creating a single class! Now we need one to hook into Python’s `with` statement—and once you realize a class simply packages functions and variables together, all the OOP buzzwords become crystal clear.',
         sections: [
           {
             heading: 'Classes Bundle Behavior (Methods) and State (Attributes)',
@@ -2335,7 +2335,7 @@ if __name__ == '__main__':
           },
           {
             q: 'Wait—in `view_the_log`, we stopped calling `escape()` explicitly. What if a user types `<script>` as a phrase?',
-            a: 'Good eye! In `view_the_log`, we moved from returning raw text to rendering `viewlog.html` via `render_template()`, and Jinja2 automatically HTML-escapes every `{{item}}` when rendering `.html` templates! (Note `escape` remains in the top import list in the book’s Chapter 9 listing.)',
+            a: 'Good eye! In `view_the_log`, we moved from returning raw text to rendering `viewlog.html` via `render_template()`, and Jinja2 automatically HTML-escapes every `{{item}}` when rendering `.html` templates! (Note `escape` remains in the top import list in the full Chapter 9 listing.)',
           },
         ],
         exercise: {

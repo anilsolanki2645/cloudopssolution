@@ -1,5 +1,5 @@
 // Client-side SQLite WebAssembly engine powered by sql.js
-// Pre-seeded with Head First SQL tables so every chapter's queries work immediately!
+// Pre-seeded with relational SQL practice tables so every chapter's queries work immediately!
 
 export interface SqlResultSet {
   columns: string[];
@@ -34,8 +34,8 @@ let dbInstance: SqlJsDatabase | null = null;
 
 export const HEAD_FIRST_SQL_SEED = `
 -- ============================================================
--- HEAD FIRST SQL PRACTICE SANDBOX DATABASE (CloudOpsSolution)
--- Includes authentic datasets from Chapters 1 through 12!
+-- SQL PRACTICE SANDBOX DATABASE (CloudOpsSolution)
+-- Includes relational datasets across Chapters 1 through 12!
 -- ============================================================
 
 -- Chapter 1, 2, 4, 5, 9: Greg's List my_contacts

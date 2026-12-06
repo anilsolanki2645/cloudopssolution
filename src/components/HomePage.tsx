@@ -63,9 +63,9 @@ export function HomePage({
         </h1>
         <p className="hero-lead">
           Welcome to <strong>CloudOpsSolution</strong>—your complete interactive academy uniting modern{' '}
-          <strong>Cloud Infrastructure &amp; Data Engineering</strong> with faithful, topic-by-topic tutorials
-          from <em>Head First SQL</em> and <em>Head First Python (2nd Edition)</em>. Learn every concept
-          through real stories, annotated code, Q&amp;As, and live in-browser SQL &amp; Python sandboxes.
+          <strong>Cloud Infrastructure, Data Engineering, SQL, Python &amp; Linux Automation</strong>. Learn every
+          concept through real-world scenarios, annotated code, Q&amp;As, and live in-browser SQL &amp; Python
+          sandboxes.
         </p>
 
         <div className="hero-cta-row">
@@ -234,12 +234,12 @@ export function HomePage({
               className="pillar-tag"
               style={{ background: 'var(--accent-sql-soft)', color: 'var(--accent-sql)' }}
             >
-              Head First SQL
+              SQL &amp; Databases
             </span>
           </div>
           <h3>SQL Mastery Track</h3>
           <p>
-            Every chapter and topic from <em>Head First SQL</em> explained faithfully—from{' '}
+            Complete step-by-step relational SQL curriculum—from{' '}
             <code>CREATE TABLE</code> and <code>SELECT</code> through Normalization, Joins, Subqueries, Views, ACID
             Transactions, and User Security.
           </p>
@@ -286,13 +286,13 @@ export function HomePage({
               className="pillar-tag"
               style={{ background: 'var(--accent-py-soft)', color: 'var(--accent-py)' }}
             >
-              Head First Python 2e
+              Python 3
             </span>
           </div>
           <h3>Python Programming Track</h3>
           <p>
-            Every chapter from <em>Head First Python</em>—from lists, dicts, sets, and tuples to Flask webapps,
-            DB-API databases, OOP classes, context managers, decorators, exceptions, threading, and generators.
+            Complete Python 3 mastery—from lists, dicts, sets, and tuples to Flask webapps, DB-API databases, OOP
+            classes, context managers, decorators, exceptions, threading, and generators.
           </p>
           <ul className="pillar-list">
             <li>
@@ -427,7 +427,7 @@ export function HomePage({
           <div className="section-kicker">Complete Curriculum Explorer</div>
           <h2>Browse Every Chapter &amp; Topic</h2>
           <p className="section-sub">
-            Select any track below and jump straight into any Head First chapter or CloudOps module.
+            Select any track below and jump straight into any module, chapter, or hands-on topic.
           </p>
         </div>
 

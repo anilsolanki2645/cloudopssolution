@@ -16,7 +16,7 @@ export const sqlPart2Chapters: Chapter[] = [
         title: 'Adding & Positioning Columns (ADD, FIRST, AFTER)',
         subtitle: 'Giving Greg’s my_contacts a phone number without losing existing contacts',
         readTimeMinutes: 7,
-        pdfPages: '197–202 (PDF pp. 229–234)',
+        pdfPages: '197–202',
         storyHook:
           'Ever wished you could fix a design mistake you made six months ago without dropping the whole table and re-typing every contact? Greg wants to add a phone column to my_contacts—and keep Jillian, Amanda, Ed, and Jo-Ann safely intact.',
         sections: [
@@ -40,7 +40,7 @@ export const sqlPart2Chapters: Chapter[] = [
             },
             codeBlocks: [
               {
-                title: 'MySQL (Head First SQL): Add phone at the end of my_contacts',
+                title: 'MySQL (SQL Mastery): Add phone at the end of my_contacts',
                 language: 'sql',
                 code: `ALTER TABLE my_contacts
 ADD COLUMN phone VARCHAR(10);`,
@@ -170,7 +170,7 @@ ADD PRIMARY KEY (contact_id);`,
         title: 'Extreme Table Makeover: RENAME, CHANGE, MODIFY & DROP',
         subtitle: 'Turning the broken-down projekts table into a clean project_list',
         readTimeMinutes: 9,
-        pdfPages: '203–216 (PDF pp. 235–248)',
+        pdfPages: '203–216',
         storyHook:
           'Welcome to Extreme Table Makeover! Today’s fixer-upper is a sorry little table called projekts with a misspelled name, a meaningless number column, jammed-together column names like descriptionofproj and contractoronjob, and a contractor column only 10 characters wide. Can we transform it without losing Murphy, Valdez, Keller, or Jackson?',
         sections: [
@@ -194,7 +194,7 @@ ADD PRIMARY KEY (contact_id);`,
             },
             codeBlocks: [
               {
-                title: 'MySQL (Head First SQL): Inspect projekts and rename to project_list',
+                title: 'MySQL (SQL Mastery): Inspect projekts and rename to project_list',
                 language: 'sql',
                 code: `DESCRIBE projekts;
 
@@ -306,7 +306,7 @@ SELECT * FROM project_list;`,
           {
             heading: 'DDL across MySQL, PostgreSQL, and Cloud Warehouses',
             body: [
-              'Notice the subtle dialect divide: Head First SQL teaches MySQL’s CHANGE COLUMN and MODIFY COLUMN, whereas Standard SQL / PostgreSQL / SQLite separate renaming (ALTER TABLE ... RENAME COLUMN a TO b) from retyping (ALTER TABLE ... ALTER COLUMN a TYPE ...).',
+              'Notice the subtle dialect divide: SQL Mastery teaches MySQL’s CHANGE COLUMN and MODIFY COLUMN, whereas Standard SQL / PostgreSQL / SQLite separate renaming (ALTER TABLE ... RENAME COLUMN a TO b) from retyping (ALTER TABLE ... ALTER COLUMN a TYPE ...).',
             ],
             callout: {
               type: 'cloud-bridge',
@@ -318,7 +318,7 @@ SELECT * FROM project_list;`,
         dumbQuestions: [
           {
             q: 'What if I want to reorder an existing column with MODIFY COLUMN—can I run ALTER TABLE project_list MODIFY COLUMN proj_desc AFTER con_name?',
-            a: 'In Standard SQL (and older rules discussed in the book), you generally shouldn’t rely on MODIFY to shuffle existing columns around—adding a new column in the target spot and dropping the old one loses data unless handled carefully. And remember: you can always SELECT columns in any order you like!',
+            a: 'In Standard SQL (and older rules discussed in this lesson), you generally shouldn’t rely on MODIFY to shuffle existing columns around—adding a new column in the target spot and dropping the old one loses data unless handled carefully. And remember: you can always SELECT columns in any order you like!',
           },
           {
             q: 'Can I use CHANGE COLUMN to just change a data type by repeating the same column name twice?',
@@ -350,7 +350,7 @@ SELECT * FROM project_list;`,
         title: 'Pimp My Table: Multi-Clause ALTER on hooptie',
         subtitle: 'Turning a sad used-car table into a sleek car_table without disturbing a single row',
         readTimeMinutes: 7,
-        pdfPages: '217–220 (PDF pp. 249–252)',
+        pdfPages: '217–220',
         storyHook:
           'It’s time to turn your tired old hooptie table into a date magnet and take it to a level of table pimpification you never knew existed! We’re turning hooptie(color, year, make, mo, howmuch) into car_table(car_id, VIN, make, model, color, year, price) while preserving every Porsche Boxter, Jaguar XJ, and Cadillac Escalade.',
         sections: [
@@ -373,7 +373,7 @@ SELECT * FROM project_list;`,
             },
             codeBlocks: [
               {
-                title: 'MySQL (Head First SQL): Pimp hooptie into car_table',
+                title: 'MySQL (SQL Mastery): Pimp hooptie into car_table',
                 language: 'sql',
                 code: `ALTER TABLE hooptie
 RENAME TO car_table;
@@ -511,7 +511,7 @@ DROP PRIMARY KEY;`,
         title: 'String Functions & UPDATE: Splitting location into city & state',
         subtitle: 'Using RIGHT, SUBSTRING_INDEX, UPPER, LOWER, TRIM, and LENGTH to make non-atomic data atomic',
         readTimeMinutes: 9,
-        pdfPages: '221–233 (PDF pp. 253–265)',
+        pdfPages: '221–233',
         storyHook:
           'Greg’s my_contacts table has a primary key and a phone number now, so he’s feeling pretty good—until someone asks for everyone living in Texas. Looking at location ("Seattle, WA", "Natchez, MS", "Palo Alto, CA"), Greg realizes city and state are crammed into one non-atomic column!',
         sections: [
@@ -536,7 +536,7 @@ DROP PRIMARY KEY;`,
             },
             codeBlocks: [
               {
-                title: 'MySQL (Head First SQL): Add city/state and extract with RIGHT & SUBSTRING_INDEX',
+                title: 'MySQL (SQL Mastery): Add city/state and extract with RIGHT & SUBSTRING_INDEX',
                 language: 'sql',
                 code: `ALTER TABLE my_contacts
 ADD COLUMN city VARCHAR(50),
@@ -706,7 +706,7 @@ SELECT contact_id, first_name, location, city, state FROM contacts_loc;`,
         title: 'Categorizing Data with UPDATE & CASE Expressions',
         subtitle: 'Fixing Dataville Video’s chaotic True/False shelf nightmare with CASE WHEN ... THEN ... END',
         readTimeMinutes: 9,
-        pdfPages: '235–248 (PDF pp. 266–279)',
+        pdfPages: '235–248',
         storyHook:
           'The owner of Dataville Video just bought brand-new shelves and sent a memo: categorize all 3,000+ movies into Action & Adventure, Drama, Comedy, Family, Horror, SciFi & Fantasy, or Misc. Right now movie_table uses seven separate T/F columns (drama, comedy, action, gore, scifi, for_kids, cartoon)—and a movie like Paraskavedekatriaphobia has T in FOUR of them!',
         sections: [
@@ -882,7 +882,7 @@ END;`,
         title: 'Sorting Results with ORDER BY and DESC',
         subtitle: 'Alphabetizing 3,000 Dataville Video titles—and decoding SQL’s exact Rules of Order',
         readTimeMinutes: 8,
-        pdfPages: '249–261 (PDF pp. 280–292)',
+        pdfPages: '249–261',
         storyHook:
           'Each new shelf at Dataville Video holds 20 movies, and they have to be shelved alphabetically by title inside each category. Writing 182 separate SELECT ... WHERE title LIKE \'A%\' queries and sorting titles by hand? No way—we’ve got ORDER BY!',
         sections: [
@@ -1016,7 +1016,7 @@ ORDER BY purchased DESC, title ASC;`,
         title: 'Aggregate Math & GROUP BY: SUM, AVG, MIN, MAX',
         subtitle: 'Crowning Edwina’s Girl Sprout cookie sales champion without a calculator',
         readTimeMinutes: 9,
-        pdfPages: '262–268 (PDF pp. 293–299)',
+        pdfPages: '262–268',
         storyHook:
           'Forget video shelves for a minute—Edwina, troop leader of the local Girl Sprouts, has an emergency! She needs to crown the top cookie seller (who wins free horseback riding lessons) from 28 daily sales rows in cookie_sales before the girls revolt.',
         sections: [
@@ -1027,7 +1027,7 @@ ORDER BY purchased DESC, title ASC;`,
               'We need SQL to DO THE MATH for us using aggregate functions: SUM(), AVG(), MAX(), and MIN().',
             ],
             tablePreview: {
-              title: 'cookie_sales (sample of the book’s 28 daily rows, March 6–12, 2007)',
+              title: 'cookie_sales (sample of the full 28 daily rows, March 6–12, 2007)',
               columns: ['id', 'first_name', 'sales', 'sale_date'],
               rows: [
                 [1, 'Lindsay', 32.02, '2007-03-06'],
@@ -1060,7 +1060,7 @@ WHERE first_name = 'Nicole';`,
             heading: 'SUM all the girls in one query with GROUP BY',
             body: [
               'Running four separate WHERE queries is tedious—what if the troop had 40 girls? Add GROUP BY first_name! GROUP BY gathers all rows that share the same first_name into a bucket and computes SUM(sales) once per bucket.',
-              'Tack on ORDER BY SUM(sales) DESC; and the champion jumps right to row 1: in the book’s full 7-day dataset, Britney takes first at $107.91 ahead of Paris ($98.23), Nicole ($96.03), and Lindsay ($81.08)!',
+              'Tack on ORDER BY SUM(sales) DESC; and the champion jumps right to row 1: in the full full 7-day dataset, Britney takes first at $107.91 ahead of Paris ($98.23), Nicole ($96.03), and Lindsay ($81.08)!',
             ],
             tablePreview: {
               title: 'Total sales by Girl Sprout (Book 7-day dataset)',
@@ -1093,7 +1093,7 @@ ORDER BY SUM(sales) DESC;`,
           {
             heading: 'Going further with AVG, MAX, and MIN',
             body: [
-              'To hand out a second prize for highest daily average, swap SUM(sales) for AVG(sales). SQL adds each girl’s daily amounts and divides by the count of non-NULL days—putting Britney on top again in the book at ~15.42/day.',
+              'To hand out a second prize for highest daily average, swap SUM(sales) for AVG(sales). SQL adds each girl’s daily amounts and divides by the count of non-NULL days—putting Britney on top again in this lesson at ~15.42/day.',
               'Curious about each girl’s single best and worst day? MAX(sales) returns the largest value per group (Britney: 43.21), while MIN(sales) reveals in the full 7-day dataset that everyone else had at least one $0.00 day while Britney earned at least $2.58 every single day!',
             ],
             codeBlocks: [
@@ -1159,7 +1159,7 @@ ORDER BY best_day DESC;`,
         title: 'Counting, Deduplicating & Slicing: COUNT, DISTINCT, LIMIT',
         subtitle: 'Counting unique cookie-selling days and pinpointing 2nd place with LIMIT offset, count',
         readTimeMinutes: 8,
-        pdfPages: '269–280 (PDF pp. 300–311)',
+        pdfPages: '269–280',
         storyHook:
           'Edwina still wants to know which Girl Sprout sold cookies on the most days—and she wants to announce ONLY second-place winner Paris (since Nicole has already stopped speaking to her!). Let’s add COUNT, DISTINCT, and two-parameter LIMIT to your toolkit.',
         sections: [
@@ -1262,7 +1262,7 @@ LIMIT 1, 1;`,
         ],
         dumbQuestions: [
           {
-            q: 'In the "Who am I?" party game from the book, which attendees are FUNCTIONS and which are KEYWORDS?',
+            q: 'In the "Who am I?" party game from this lesson, which attendees are FUNCTIONS and which are KEYWORDS?',
             a: 'MIN, SUM, COUNT, MAX, and AVG are all FUNCTIONS (they take parentheses like SUM(sales)), while DISTINCT and GROUP BY are KEYWORDS (clauses/modifiers without their own parentheses).',
           },
           {
@@ -1309,7 +1309,7 @@ ORDER BY plays DESC
         title: 'Outgrowing Your Single Table & Visual Schemas',
         subtitle: 'Finding Nigel (and Regis!) a date reveals why single-table hacks fail',
         readTimeMinutes: 9,
-        pdfPages: '281–302 (PDF pp. 312–333)',
+        pdfPages: '281–302',
         storyHook:
           'Greg’s lonely friend Nigel wants a date in Texas who shares ALL three of his interests: animals, horseback riding, and movies. Greg pulls it off with ugly LIKE \'%...%\' queries and finds Carla Fiore—and suddenly ALL his single friends want matchmaking! Then Regis shows up, and Greg’s single-table shortcuts explode.',
         sections: [
@@ -1434,7 +1434,7 @@ WHERE gender = 'F'
         title: 'Connecting Tables with FOREIGN KEY Constraints',
         subtitle: 'Enforcing parent-child links and preventing orphan rows with REFERENCES',
         readTimeMinutes: 8,
-        pdfPages: '303–308 (PDF pp. 334–339)',
+        pdfPages: '303–308',
         storyHook:
           'You know my_contacts needs contact_id to stay unique. Now let’s put contact_id inside the child interests table as a FOREIGN KEY—and lock it down with a CONSTRAINT so nobody can accidentally insert interests for a contact who doesn’t exist!',
         sections: [
@@ -1469,7 +1469,7 @@ WHERE gender = 'F'
             },
             codeBlocks: [
               {
-                title: 'MySQL (Head First SQL): Create interests with a FOREIGN KEY constraint',
+                title: 'MySQL (SQL Mastery): Create interests with a FOREIGN KEY constraint',
                 language: 'sql',
                 code: `CREATE TABLE interests (
   int_id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -1565,7 +1565,7 @@ SELECT * FROM interests_fk_demo;`,
         title: 'Table Relationship Patterns: 1-to-1, 1-to-Many, and Many-to-Many',
         subtitle: 'From confidential salaries to Carrie’s shoe closet: modeling every relationship with junction tables',
         readTimeMinutes: 9,
-        pdfPages: '309–318 (PDF pp. 340–349)',
+        pdfPages: '309–318',
         storyHook:
           'Once you recognize the three relationship patterns—One-to-One, One-to-Many, and Many-to-Many—designing multi-table schemas gets dramatically simpler. Just ask Carrie, Samantha, Charlotte, and Miranda about their shoe collections!',
         sections: [
@@ -1692,7 +1692,7 @@ ORDER BY w.woman, s.shoe_name;`,
         title: 'Composite Keys, Dependencies & Normalization (1NF → 2NF → 3NF)',
         subtitle: 'Using super_heroes and toy_inventory to banish partial and transitive dependencies',
         readTimeMinutes: 10,
-        pdfPages: '319–342 (PDF pp. 350–373)',
+        pdfPages: '319–342',
         storyHook:
           'Sure, gregs_list is in First Normal Form once interests and seeking move out—but we aren’t stopping at 1NF! Meet Super Trashman, Super Guy, Stick Man, and a toy store inventory to conquer Composite Keys, Functional Dependencies, 2NF, and 3NF once and for all.',
         sections: [
@@ -1829,7 +1829,7 @@ SELECT * FROM store_inventory;`,
         title: 'Prepopulating Lookup Tables & CREATE TABLE ... AS SELECT',
         subtitle: 'Extracting status, profession, seeking, and split interests in one automated SQL move',
         readTimeMinutes: 9,
-        pdfPages: '343–354, 378 (PDF pp. 374–385, 409)',
+        pdfPages: '343–354, 378',
         storyHook:
           'Greg’s old my_contacts table has the same professions, statuses, and interests repeating hundreds of times. Should he type every unique profession by hand into his shiny new 3NF tables? No way—let SQL deduplicate, sort, and prepopulate the new tables automatically!',
         sections: [
@@ -1865,7 +1865,7 @@ SELECT status FROM my_contacts GROUP BY status ORDER BY status;`,
                   'Sorted unique professions (Artist, Baker, Data Analyst, ...) and statuses (divorced, married, single).',
               },
               {
-                title: 'MySQL (Head First SQL): Peel comma-separated interests into 4 columns',
+                title: 'MySQL (SQL Mastery): Peel comma-separated interests into 4 columns',
                 language: 'sql',
                 code: `UPDATE my_contacts SET
   interest1 = SUBSTRING_INDEX(interests, ',', 1),
@@ -1968,7 +1968,7 @@ ORDER BY profession;`,
           answer:
             'To skip past the first interest PLUS the 2 extra characters after it (the comma and the space).',
           explanation:
-            'If interests starts with "first, second", Head First SQL skips the length of interest1 plus the 2 characters (", ")—and on page 341 notes you can also pair RIGHT(..., LENGTH(interests) - LENGTH(interest1) - 1) with TRIM() so no leading space lingers!',
+            'If interests starts with "first, second", SQL Mastery skips the length of interest1 plus the 2 characters (", ")—and on page 341 notes you can also pair RIGHT(..., LENGTH(interests) - LENGTH(interest1) - 1) with TRIM() so no leading space lingers!',
         },
         toolbox: [
           'GROUP BY + ORDER BY: Extracts unique, alphabetically sorted lookup values (ORDER BY always goes last).',
@@ -1981,7 +1981,7 @@ ORDER BY profession;`,
         title: 'Column & Table Aliases (AS and Shorthand)',
         subtitle: 'Meeting CA and TA in SQL Exposed—so you stop drowning in duplicate names',
         readTimeMinutes: 6,
-        pdfPages: '354–356, 376 (PDF pp. 385–387, 407)',
+        pdfPages: '354–356, 376',
         storyHook:
           '"I’m confused! The word profession appears FIVE times in that one query!" Meet Column Alias (CA) and Table Alias (TA)—two temporary nicknames that keep multi-table SQL clean, readable, and easy on your typing fingers.',
         sections: [
@@ -2092,7 +2092,7 @@ ORDER BY mc_prof;`,
         title: 'Cartesian (CROSS) Joins & INNER JOIN Equijoins',
         subtitle: '...and that’s where little result tables really come from!',
         readTimeMinutes: 9,
-        pdfPages: '357–366 (PDF pp. 388–397)',
+        pdfPages: '357–366',
         storyHook:
           'You’ve split my_contacts into seven clean 3NF tables—now how do you put the pieces back together in a single query? Let’s start with two tiny tables, toys (5 rows) and boys (4–5 rows), to see how CROSS JOIN multiplies rows and how an Equijoin filters them down to real matches!',
         sections: [
@@ -2248,7 +2248,7 @@ INNER JOIN zip_code_3nf z ON mc.zip_code = z.zip_code;`,
         title: 'Non-Equijoins, NATURAL JOIN & Multi-Table Mastery',
         subtitle: 'Finding every toy Beaver DOESN’T own—and letting SQL match identical column names automatically',
         readTimeMinutes: 8,
-        pdfPages: '367–377 (PDF pp. 398–408)',
+        pdfPages: '367–377',
         storyHook:
           'Beaver’s birthday is coming up! Instead of listing the one toy each boy already owns, flip = to <> in your INNER JOIN to find every toy he DOESN’T own—or drop the ON clause completely with NATURAL JOIN when both tables share the exact same key name!',
         sections: [
@@ -2323,7 +2323,7 @@ NATURAL JOIN toys;`,
                   'Davey -> toy soldiers | Bobby -> baseball cards | Beaver -> balsa glider | Richie -> hula hoop.',
               },
               {
-                title: 'Natural join + GROUP BY on Greg’s 3NF schema (Head First SQL reference)',
+                title: 'Natural join + GROUP BY on Greg’s 3NF schema (SQL Mastery reference)',
                 language: 'sql',
                 code: `SELECT mc.first_name, mc.last_name, ci.interest_id
 FROM my_contacts mc
