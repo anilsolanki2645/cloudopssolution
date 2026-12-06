@@ -12,6 +12,7 @@ import {
   Sparkles,
   Server,
   HardDrive,
+  Layers,
 } from 'lucide-react';
 import type { Chapter, TrackId } from '../types/curriculum';
 
