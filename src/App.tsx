@@ -26,6 +26,7 @@ import {
 import type { TrackId } from './types/curriculum';
 
 const STORAGE_PROGRESS_KEY = 'cloudopssolution_progress_v1';
+const STORAGE_BOOKMARKS_KEY = 'cloudopssolution_bookmarks_v1';
 const STORAGE_THEME_KEY = 'cloudopssolution_theme_v1';
 
 export function App() {
@@ -41,6 +42,14 @@ export function App() {
   const [completedTopics, setCompletedTopics] = useState<Record<string, boolean>>(() => {
     try {
       const raw = localStorage.getItem(STORAGE_PROGRESS_KEY);
+      return raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [bookmarks, setBookmarks] = useState<Record<string, boolean>>(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_BOOKMARKS_KEY);
       return raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
     } catch {
       return {};
@@ -96,6 +105,14 @@ export function App() {
       // ignore storage errors
     }
   }, [completedTopics]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_BOOKMARKS_KEY, JSON.stringify(bookmarks));
+    } catch {
+      // ignore storage errors
+    }
+  }, [bookmarks]);
 
   useEffect(() => {
     saveGamificationState(gamification);
@@ -304,6 +321,13 @@ export function App() {
     });
   };
 
+  const toggleBookmark = (key: string) => {
+    setBookmarks((prev) => ({
+      ...prev,
+      [key]: !prev[key],
+    }));
+  };
+
   const handleSelectCareerPath = (pathId: CareerPathId) => {
     setGamification((g) => ({ ...g, selectedCareerPath: pathId }));
   };
@@ -318,6 +342,7 @@ export function App() {
 
   const handleRestoreBackup = (payload: ProgressBackupPayload) => {
     setCompletedTopics(payload.completedTopics);
+    if (payload.bookmarks) setBookmarks(payload.bookmarks);
     setGamification(payload.gamification);
     setCompletedTutorials(payload.completedTutorials);
     setSolvedPractice(payload.solvedPractice);
@@ -355,6 +380,8 @@ export function App() {
           <HomePage
             chapters={allChapters}
             completedTopics={completedTopics}
+            bookmarks={bookmarks}
+            onToggleBookmark={toggleBookmark}
             gamification={gamification}
             totalXp={totalXp}
             onSelectCareerPath={handleSelectCareerPath}
@@ -375,8 +402,10 @@ export function App() {
             activeChapterId={activeChapterId}
             activeTopicId={activeTopicId}
             completedTopics={completedTopics}
+            bookmarks={bookmarks}
             onSelectTopic={(chId, tpId) => openTopic(activeTrack, chId, tpId)}
             onToggleComplete={toggleTopicComplete}
+            onToggleBookmark={toggleBookmark}
             onRunInLab={handleRunInLab}
           />
         )}
@@ -462,6 +491,7 @@ export function App() {
             onClose={() => setProgressSyncOpen(false)}
             chapters={allChapters}
             completedTopics={completedTopics}
+            bookmarks={bookmarks}
             gamification={gamification}
             completedTutorials={completedTutorials}
             solvedPractice={solvedPractice}

@@ -16,6 +16,7 @@ import {
   Flame,
   Trophy,
   Compass,
+  Bookmark,
 } from 'lucide-react';
 import {
   CAREER_PATHS,
@@ -83,6 +84,8 @@ const TODAY_CHALLENGE =
 interface HomePageProps {
   chapters: Chapter[];
   completedTopics: Record<string, boolean>;
+  bookmarks: Record<string, boolean>;
+  onToggleBookmark: (key: string) => void;
   gamification: GamificationState;
   totalXp: number;
   onSelectCareerPath: (id: CareerPathId) => void;
@@ -98,6 +101,8 @@ interface HomePageProps {
 export function HomePage({
   chapters,
   completedTopics,
+  bookmarks,
+  onToggleBookmark,
   gamification,
   totalXp,
   onSelectCareerPath,
@@ -129,6 +134,12 @@ export function HomePage({
 
   const totalTopics = chapters.reduce((acc, c) => acc + c.topics.length, 0);
   const completedCount = Object.values(completedTopics).filter(Boolean).length;
+
+  const savedTopicsList = chapters.flatMap((ch) =>
+    ch.topics
+      .filter((t) => bookmarks[`${ch.id}:${t.id}`])
+      .map((t) => ({ key: `${ch.id}:${t.id}`, track: ch.track, chapterId: ch.id, topicId: t.id, title: t.title }))
+  );
 
   const levelInfo = getLevelInfo(totalXp);
   const badges = getEarnedBadges(chapters, completedTopics, gamification, totalXp);
@@ -507,6 +518,36 @@ export function HomePage({
           {TODAY_CHALLENGE.cta} <ArrowRight size={15} />
         </button>
       </section>
+
+      {savedTopicsList.length > 0 && (
+        <section className="pipeline-box" style={{ marginTop: '1.15rem', padding: '1rem 1.25rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.84rem', fontWeight: 700, color: 'var(--accent-py)', marginBottom: '0.6rem' }}>
+            <Bookmark size={14} /> Saved Study List ({savedTopicsList.length})
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+            {savedTopicsList.map((item) => (
+              <div key={item.key} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <button
+                  type="button"
+                  className="preset-chip"
+                  onClick={() => onOpenTopic(item.track, item.chapterId, item.topicId)}
+                >
+                  ★ {item.title}
+                </button>
+                <button
+                  type="button"
+                  className="preset-chip"
+                  aria-label={`Remove ${item.title} from saved list`}
+                  onClick={() => onToggleBookmark(item.key)}
+                  style={{ padding: '0.2rem 0.45rem', color: 'var(--text-muted)' }}
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Four Core Pillars */}
       <div className="section-header">

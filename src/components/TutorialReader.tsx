@@ -18,6 +18,7 @@ import {
   Wrench,
   Menu,
   X,
+  Bookmark,
   Table as TableIcon,
 } from 'lucide-react';
 import type { Chapter, CodeBlock, PencilQuiz, TrackId } from '../types/curriculum';
@@ -28,8 +29,10 @@ interface TutorialReaderProps {
   activeChapterId: string;
   activeTopicId: string;
   completedTopics: Record<string, boolean>;
+  bookmarks?: Record<string, boolean>;
   onSelectTopic: (chapterId: string, topicId: string) => void;
   onToggleComplete: (key: string) => void;
+  onToggleBookmark?: (key: string) => void;
   onRunInLab: (lang: 'sql' | 'python', code: string) => void;
 }
 
@@ -189,8 +192,10 @@ export function TutorialReader({
   activeChapterId,
   activeTopicId,
   completedTopics,
+  bookmarks = {},
   onSelectTopic,
   onToggleComplete,
+  onToggleBookmark,
   onRunInLab,
 }: TutorialReaderProps) {
   const [expandedChapters, setExpandedChapters] = useState<Record<string, boolean>>({});
@@ -224,6 +229,7 @@ export function TutorialReader({
 
   const topicKey = `${activeChapter.id}:${activeTopic.id}`;
   const isDone = Boolean(completedTopics[topicKey]);
+  const isSaved = Boolean(bookmarks[topicKey]);
   const trackCompletedCount = flatList.filter(
     (item) => completedTopics[`${item.chapterId}:${item.topic.id}`]
   ).length;
@@ -404,6 +410,21 @@ export function TutorialReader({
               {isDone ? <CheckCircle2 size={15} /> : <Circle size={15} />}
               {isDone ? 'Completed' : 'Mark Complete'}
             </button>
+            {onToggleBookmark && (
+              <button
+                type="button"
+                className="preset-chip"
+                style={
+                  isSaved
+                    ? { background: 'var(--accent-py-soft)', color: 'var(--accent-py)', borderColor: 'var(--accent-py)', fontWeight: 700 }
+                    : undefined
+                }
+                onClick={() => onToggleBookmark(topicKey)}
+              >
+                <Bookmark size={14} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+                {isSaved ? 'Saved' : 'Save for Review'}
+              </button>
+            )}
           </div>
         </header>
 

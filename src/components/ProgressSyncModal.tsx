@@ -6,6 +6,7 @@ import type { GamificationState } from '../utils/gamification';
 export interface ProgressBackupPayload {
   v: 1;
   completedTopics: Record<string, boolean>;
+  bookmarks?: Record<string, boolean>;
   gamification: GamificationState;
   completedTutorials: Record<string, boolean>;
   solvedPractice: Record<string, boolean>;
@@ -15,6 +16,7 @@ interface ProgressSyncModalProps {
   onClose: () => void;
   chapters: Chapter[];
   completedTopics: Record<string, boolean>;
+  bookmarks?: Record<string, boolean>;
   gamification: GamificationState;
   completedTutorials: Record<string, boolean>;
   solvedPractice: Record<string, boolean>;
@@ -44,6 +46,7 @@ export function ProgressSyncModal({
   onClose,
   chapters,
   completedTopics,
+  bookmarks = {},
   gamification,
   completedTutorials,
   solvedPractice,
@@ -65,6 +68,7 @@ export function ProgressSyncModal({
   const makePayload = (): ProgressBackupPayload => ({
     v: 1,
     completedTopics,
+    bookmarks,
     gamification,
     completedTutorials,
     solvedPractice,
@@ -105,6 +109,7 @@ export function ProgressSyncModal({
       onRestoreBackup({
         v: 1,
         completedTopics: parsed.completedTopics ?? {},
+        bookmarks: parsed.bookmarks ?? bookmarks,
         gamification: parsed.gamification ?? gamification,
         completedTutorials: parsed.completedTutorials ?? {},
         solvedPractice: parsed.solvedPractice ?? {},
