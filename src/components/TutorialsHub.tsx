@@ -173,7 +173,7 @@ export function TutorialsHub({
         </article>
 
         {/* Numbered Hands-On Steps */}
-        <div style={{ display: 'grid', gap: '1.15rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '1.15rem' }}>
           {activeTutorial.steps.map((step) => {
             const stepKey = `${activeTutorial.id}:step-${step.stepNumber}`;
             const checked = Boolean(doneSteps[stepKey]);
@@ -367,7 +367,9 @@ export function TutorialsHub({
               borderRadius: 10,
               border: '1px solid var(--border)',
               background: 'var(--bg-elevated)',
-              minWidth: 230,
+              flex: '1 1 220px',
+              minWidth: 0,
+              maxWidth: '100%',
             }}
           >
             <Search size={15} style={{ color: 'var(--text-muted)' }} />

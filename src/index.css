@@ -607,6 +607,8 @@ button {
   border-radius: 20px;
   padding: 1.75rem;
   box-shadow: var(--shadow-sm);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .pipeline-stages {
@@ -1009,6 +1011,8 @@ button {
   overflow: hidden;
   margin: 1rem 0 1.25rem;
   box-shadow: var(--shadow-sm);
+  max-width: 100%;
+  min-width: 0;
 }
 
 .code-card-head {
@@ -1063,6 +1067,7 @@ button {
   margin: 0;
   padding: 1rem 1.1rem;
   overflow-x: auto;
+  max-width: 100%;
   color: #e2e8f0;
   font-size: 0.87rem;
   line-height: 1.55;
