@@ -265,7 +265,7 @@ RUN --mount=type=cache,target=/root/.cache/pip \\
 
 # Pass a private PyPI or NPM token at build time WITHOUT leaking it to image history!
 RUN --mount=type=secret,id=pip_token \\
-    PIP_EXTRA_INDEX_URL="https://token:\$(cat /run/secrets/pip_token)@pypi.internal/simple" \\
+    PIP_EXTRA_INDEX_URL="https://token:$(cat /run/secrets/pip_token)@pypi.internal/simple" \\
     pip install my-private-sdk
 
 COPY . .

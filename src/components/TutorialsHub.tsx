@@ -43,6 +43,11 @@ export function TutorialsHub({
   const [difficultyFilter, setDifficultyFilter] = useState<'All' | 'Beginner' | 'Intermediate' | 'Advanced'>('All');
   const [query, setQuery] = useState('');
   const [activeId, setActiveId] = useState<string | null>(initialTutorialId ?? null);
+  const [prevInitialId, setPrevInitialId] = useState(initialTutorialId);
+  if (initialTutorialId !== prevInitialId) {
+    setPrevInitialId(initialTutorialId);
+    setActiveId(initialTutorialId ?? null);
+  }
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [doneSteps, setDoneSteps] = useState<Record<string, boolean>>(() => {
     try {
@@ -52,12 +57,6 @@ export function TutorialsHub({
       return {};
     }
   });
-
-  useEffect(() => {
-    if (initialTutorialId) {
-      setActiveId(initialTutorialId);
-    }
-  }, [initialTutorialId]);
 
   useEffect(() => {
     try {

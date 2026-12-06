@@ -475,7 +475,7 @@ FORMAT AS PARQUET;`,
           {
             heading: '1. AWS Lambda (Serverless Event Compute)',
             body: [
-              '**Real-life analogy:** An **automatic motion-sensor light**—it sits idle costing \$0, turns on the instant an event arrives (S3 upload, Kinesis batch, API Gateway, EventBridge), runs your Python/Node code, and turns right back off!',
+              '**Real-life analogy:** An **automatic motion-sensor light**—it sits idle costing $0, turns on the instant an event arrives (S3 upload, Kinesis batch, API Gateway, EventBridge), runs your Python/Node code, and turns right back off!',
               '• **Core Purpose:** Serverless Function-as-a-Service (FaaS) triggered by events—zero servers to provision or patch.',
               '• **Limits to Know:** Max **15-minute execution timeout** and up to **10 GB RAM** (plus 10 GB `/tmp` ephemeral storage). Great for lightweight ETL, file validation, APIs, and glue triggers—**not** for multi-hour heavy Spark joins!',
               '• **Data Engineering Role:** Validate incoming S3 files, transform small Firehose records, or kick off Step Functions / Glue jobs on arrival.',
@@ -615,7 +615,7 @@ job.commit()  # Saves bookmark state only after successful write!`,
           {
             heading: '1. Amazon Athena',
             body: [
-              '**Real-life analogy:** A **pop-up SQL engine**—point it at an S3 bucket, run standard SQL immediately, and pay **only for the data scanned** (\$5 per TB scanned, with **zero servers** to manage)!',
+              '**Real-life analogy:** A **pop-up SQL engine**—point it at an S3 bucket, run standard SQL immediately, and pay **only for the data scanned** ($5 per TB scanned, with **zero servers** to manage)!',
               '• **Core Purpose:** Serverless interactive query service (powered by **Trino/Presto** and **Apache Spark**) for querying S3 data directly via the **AWS Glue Data Catalog**.',
               '• **How to Cut Costs 90%+:** Store files in **Parquet/ORC** (columnar), compress with **Snappy/Gzip**, and **partition** S3 folders by `year=/month=/day=` so Athena skips irrelevant folders!',
               '• **Federated Queries:** Can even join S3 data with RDS, DynamoDB, or Redshift using Lambda connectors.',
@@ -834,7 +834,7 @@ COMPOUND SORTKEY (order_date, customer_id); -- Fast date-range zone-map pruning`
             heading: '1. The Three Roles in Plain English',
             body: [
               '**Amazon EventBridge (The Doorbell / Trigger):** Listens for *events* ("a file landed in S3", "a Glue job failed") or *cron schedules* ("every day at 02:00 UTC") and fires a single target. It does **not** track multi-step retries or complex branching.',
-              '**AWS Step Functions (The Serverless Flowchart):** Coordinates multi-step **AWS-native** workflows—wait for Glue, branch on success/failure, run 50 Lambdas in parallel (`Map` state), retry with exponential backoff—paying **only per state transition** (\$0 when idle!).',
+              '**AWS Step Functions (The Serverless Flowchart):** Coordinates multi-step **AWS-native** workflows—wait for Glue, branch on success/failure, run 50 Lambdas in parallel (`Map` state), retry with exponential backoff—paying **only per state transition** ($0 when idle!).',
               '**Amazon MWAA / Apache Airflow (The Python DAG Powerhouse):** Runs a managed Airflow environment 24/7. Best when you have **complex Python DAGs**, need **backfills across historical dates**, or orchestrate **multi-cloud / dbt / Snowflake / Databricks** tools.',
             ],
             tablePreview: {
@@ -842,7 +842,7 @@ COMPOUND SORTKEY (order_date, customer_id); -- Fast date-range zone-map pruning`
               columns: ['Criteria', 'Amazon EventBridge', 'AWS Step Functions', 'Amazon MWAA (Airflow)'],
               rows: [
                 ['Primary Role', 'Event router & cron trigger', 'Multi-step serverless state machine', 'Full Python DAG orchestrator'],
-                ['Pricing Model', 'Per event / \$0 when idle', 'Per state transition / \$0 when idle', 'Always-on environment (hourly)'],
+                ['Pricing Model', 'Per event / $0 when idle', 'Per state transition / $0 when idle', 'Always-on environment (hourly)'],
                 ['Best Strength', 'Decoupling event producers/consumers', 'Native AWS SDK calls, Map loops, retries', 'Backfills, Python ecosystem, multi-cloud'],
                 ['Sweet Spot', 'Triggering pipelines on S3/Glue events', 'Event-driven AWS ETL (Glue + Lambda + SNS)', '20+ complex scheduled DAGs & dbt'],
               ],

@@ -1989,7 +1989,7 @@ class CreditCardPayment(Payment):
 
 class UPIPayment(Payment):
     def pay(self, amount: float) -> str:
-        return f"Instant UPI transfer of \${amount:.2f} with \$0 fee"
+        return f"Instant UPI transfer of \${amount:.2f} with $0 fee"
 
 # Polymorphism: the same loop calls .pay() without caring which subtype it has!
 checkout_methods = [CreditCardPayment(), UPIPayment()]

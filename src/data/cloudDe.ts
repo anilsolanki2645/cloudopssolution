@@ -405,12 +405,12 @@ print("SQL:", stmt)`,
         subtitle: 'Why re-running a failed job must never double-count revenue',
         readTimeMinutes: 9,
         storyHook:
-          'It is 2:00 AM and your daily sales pipeline fails halfway through. You click "Re-run." If your pipeline blindly runs `INSERT INTO daily_revenue`, yesterday’s \$100,000 in sales suddenly becomes \$200,000 on the CEO’s dashboard! Production pipelines must be safe to re-run.',
+          'It is 2:00 AM and your daily sales pipeline fails halfway through. You click "Re-run." If your pipeline blindly runs `INSERT INTO daily_revenue`, yesterday’s $100,000 in sales suddenly becomes $200,000 on the CEO’s dashboard! Production pipelines must be safe to re-run.',
         sections: [
           {
             heading: '1. What Is Idempotency? (The Elevator Button Rule)',
             body: [
-              '**Real-life analogy:** An **elevator call button** is idempotent—pressing it once calls the elevator; pressing it 10 times produces the exact same outcome (one elevator arrives). A **vending machine coin slot** is NOT idempotent—inserting \$1 twice charges you \$2!',
+              '**Real-life analogy:** An **elevator call button** is idempotent—pressing it once calls the elevator; pressing it 10 times produces the exact same outcome (one elevator arrives). A **vending machine coin slot** is NOT idempotent—inserting $1 twice charges you $2!',
               'In Data Engineering, an **idempotent pipeline** guarantees that running the same job for `2026-05-01` **once, twice, or ten times** produces the **exact same final rows** with zero duplicates.',
             ],
             callout: {

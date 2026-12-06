@@ -301,7 +301,7 @@ aws emr-serverless start-job-run --application-id 00f123abc \\
         language: 'bash',
         code: `aws lakeformation create-data-cells-filter --table-data '{
   "TableCatalogId":"123456789012","DatabaseName":"retail_db","TableName":"customers",
-  "Name":"us_only_no_pii","RowFilter":{"FilterExpression":"region = '\''US'\''"},
+  "Name":"us_only_no_pii","RowFilter":{"FilterExpression":"region = 'US'"},
   "ColumnNames":["customer_id","name","region"]
 }'`,
       },

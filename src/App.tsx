@@ -11,6 +11,9 @@ const TutorialsHub = lazy(() => import('./components/TutorialsHub').then((m) => 
 const PracticeHub = lazy(() => import('./components/PracticeHub').then((m) => ({ default: m.PracticeHub })));
 const FlashcardsModal = lazy(() => import('./components/FlashcardsModal').then((m) => ({ default: m.FlashcardsModal })));
 const CheatSheetsModal = lazy(() => import('./components/CheatSheetsModal').then((m) => ({ default: m.CheatSheetsModal })));
+const ProgressSyncModal = lazy(() => import('./components/ProgressSyncModal').then((m) => ({ default: m.ProgressSyncModal })));
+import type { ProgressBackupPayload } from './components/ProgressSyncModal';
+import { trackPageView } from './utils/analytics';
 import { allChapters } from './data/curriculum';
 import {
   calculateTotalXp,
@@ -51,6 +54,7 @@ export function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [flashcardsOpen, setFlashcardsOpen] = useState(false);
   const [cheatSheetsOpen, setCheatSheetsOpen] = useState(false);
+  const [progressSyncOpen, setProgressSyncOpen] = useState(false);
   const [tutorialId, setTutorialId] = useState<string | undefined>(undefined);
   const [completedTutorials, setCompletedTutorials] = useState<Record<string, boolean>>(() => {
     try {
@@ -96,6 +100,10 @@ export function App() {
   useEffect(() => {
     saveGamificationState(gamification);
   }, [gamification]);
+
+  useEffect(() => {
+    trackPageView(`/${activeView}/${activeTrack}/${activeTopicId}`);
+  }, [activeView, activeTrack, activeTopicId]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -308,6 +316,19 @@ export function App() {
     setGamification((g) => recordLearningActivity(g, 5, 'flashcard'));
   };
 
+  const handleRestoreBackup = (payload: ProgressBackupPayload) => {
+    setCompletedTopics(payload.completedTopics);
+    setGamification(payload.gamification);
+    setCompletedTutorials(payload.completedTutorials);
+    setSolvedPractice(payload.solvedPractice);
+    try {
+      localStorage.setItem('cloudopssolution_tutorials_v1', JSON.stringify(payload.completedTutorials));
+      localStorage.setItem('cloudopssolution_practice_v1', JSON.stringify(payload.solvedPractice));
+    } catch {
+      // ignore storage errors
+    }
+  };
+
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       <Navbar
@@ -320,6 +341,7 @@ export function App() {
         onOpenPractice={openPractice}
         onOpenSearch={() => setSearchOpen(true)}
         onOpenFlashcards={() => setFlashcardsOpen(true)}
+        onOpenProgressSync={() => setProgressSyncOpen(true)}
         theme={theme}
         onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
         completedCount={completedCount}
@@ -430,6 +452,21 @@ export function App() {
       {cheatSheetsOpen && (
         <Suspense fallback={null}>
           <CheatSheetsModal onClose={() => setCheatSheetsOpen(false)} />
+        </Suspense>
+      )}
+
+      {progressSyncOpen && (
+        <Suspense fallback={null}>
+          <ProgressSyncModal
+            onClose={() => setProgressSyncOpen(false)}
+            chapters={allChapters}
+            completedTopics={completedTopics}
+            gamification={gamification}
+            completedTutorials={completedTutorials}
+            solvedPractice={solvedPractice}
+            totalXp={totalXp}
+            onRestoreBackup={handleRestoreBackup}
+          />
         </Suspense>
       )}
     </div>

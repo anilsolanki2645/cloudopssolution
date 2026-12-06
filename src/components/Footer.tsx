@@ -12,6 +12,8 @@ interface FooterProps {
   onOpenPractice?: () => void;
 }
 
+const CURRENT_YEAR = new Date().getFullYear();
+
 export function Footer({
   onNavigateHome,
   onSelectTrack,
@@ -21,7 +23,7 @@ export function Footer({
   onOpenTutorials,
   onOpenPractice,
 }: FooterProps) {
-  const year = new Date().getFullYear();
+  const year = CURRENT_YEAR;
 
   return (
     <footer

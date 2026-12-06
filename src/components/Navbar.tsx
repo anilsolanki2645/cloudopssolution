@@ -44,6 +44,7 @@ interface NavbarProps {
   onOpenPractice: () => void;
   onOpenSearch: () => void;
   onOpenFlashcards: () => void;
+  onOpenProgressSync: () => void;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
   completedCount: number;
@@ -62,6 +63,7 @@ export function Navbar({
   onOpenPractice,
   onOpenSearch,
   onOpenFlashcards,
+  onOpenProgressSync,
   theme,
   onToggleTheme,
   completedCount,
@@ -208,10 +210,16 @@ export function Navbar({
             {streakDays}d · {totalXp} XP
           </span>
 
-          <span className="progress-pill" title="Completed topics">
+          <button
+            type="button"
+            className="progress-pill"
+            onClick={onOpenProgressSync}
+            title="View Learning Analytics & Sync Progress"
+            style={{ border: 'none', cursor: 'pointer' }}
+          >
             <CheckCircle2 size={14} />
             {completedCount}/{totalTopics}
-          </span>
+          </button>
 
           <button
             type="button"

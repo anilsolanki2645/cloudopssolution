@@ -1008,7 +1008,7 @@ ALTER COLUMN email SET MASK retail.security.mask_email;`,
         code: `cat <<'EOF' > finops-policy.json
 {
   "name": "Analytics Engineering Guardrail",
-  "definition": "{\"autotermination_minutes\":{\"type\":\"range\",\"minValue\":10,\"maxValue\":45,\"defaultValue\":30},\"autoscale.min_workers\":{\"type\":\"fixed\",\"value\":1},\"autoscale.max_workers\":{\"type\":\"range\",\"minValue\":1,\"maxValue\":8,\"defaultValue\":4},\"node_type_id\":{\"type\":\"allowlist\",\"values\":[\"i3.xlarge\",\"i3.2xlarge\"],\"defaultValue\":\"i3.xlarge\"},\"aws_attributes.availability\":{\"type\":\"fixed\",\"value\":\"SPOT_WITH_FALLBACK\"}}"
+  "definition": "{\\"autotermination_minutes\\":{\\"type\\":\\"range\\",\\"minValue\\":10,\\"maxValue\\":45,\\"defaultValue\\":30},\\"autoscale.min_workers\\":{\\"type\\":\\"fixed\\",\\"value\\":1},\\"autoscale.max_workers\\":{\\"type\\":\\"range\\",\\"minValue\\":1,\\"maxValue\\":8,\\"defaultValue\\":4},\\"node_type_id\\":{\\"type\\":\\"allowlist\\",\\"values\\":[\\"i3.xlarge\\",\\"i3.2xlarge\\"],\\"defaultValue\\":\\"i3.xlarge\\"},\\"aws_attributes.availability\\":{\\"type\\":\\"fixed\\",\\"value\\":\\"SPOT_WITH_FALLBACK\\"}}"
 }
 EOF`,
       },
