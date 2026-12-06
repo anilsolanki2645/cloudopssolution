@@ -8,6 +8,8 @@ import {
   CheckCircle2,
   Layers,
   Home,
+  Sparkles,
+  Flame,
 } from 'lucide-react';
 import type { TrackId } from '../types/curriculum';
 
@@ -20,10 +22,13 @@ interface NavbarProps {
   onSelectTrack: (track: TrackId) => void;
   onOpenLabs: (tab?: 'sql' | 'python') => void;
   onOpenSearch: () => void;
+  onOpenFlashcards: () => void;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
   completedCount: number;
   totalTopics: number;
+  streakDays: number;
+  totalXp: number;
 }
 
 export function Navbar({
@@ -33,10 +38,13 @@ export function Navbar({
   onSelectTrack,
   onOpenLabs,
   onOpenSearch,
+  onOpenFlashcards,
   theme,
   onToggleTheme,
   completedCount,
   totalTopics,
+  streakDays,
+  totalXp,
 }: NavbarProps) {
   return (
     <header className="navbar">
@@ -186,6 +194,26 @@ export function Navbar({
             <span className="search-label">Search</span>
             <span className="kbd-hint">Ctrl K</span>
           </button>
+
+          <button
+            type="button"
+            className="search-trigger"
+            onClick={onOpenFlashcards}
+            title="2-Minute Interview Flashcards"
+            aria-label="Open interview flashcards"
+          >
+            <Sparkles size={15} />
+            <span className="search-label">Revise</span>
+          </button>
+
+          <span
+            className="progress-pill"
+            title="Daily learning streak & XP"
+            style={{ background: 'var(--accent-py-soft)', color: 'var(--accent-py)' }}
+          >
+            <Flame size={14} />
+            {streakDays}d · {totalXp} XP
+          </span>
 
           <span className="progress-pill" title="Completed topics">
             <CheckCircle2 size={14} />

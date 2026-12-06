@@ -13,12 +13,42 @@ import {
   Server,
   HardDrive,
   Layers,
+  Flame,
+  Trophy,
+  Compass,
 } from 'lucide-react';
+import {
+  CAREER_PATHS,
+  getEarnedBadges,
+  getLevelInfo,
+  type CareerPathId,
+  type GamificationState,
+} from '../utils/gamification';
 import type { Chapter, TrackId } from '../types/curriculum';
+
+const TRACK_SHORT_LABEL: Record<TrackId, string> = {
+  sql: 'SQL',
+  python: 'Python',
+  linux: 'Linux',
+  'cloud-de': 'Cloud & DE',
+  'aws-de': 'AWS Data Eng',
+  'data-stack': 'Spark / Airflow / dbt',
+  'py-data': 'pandas & FastAPI',
+  'cloud-net-ai': 'VPC & AI RAG',
+  'projects-multicloud': 'Projects & Azure/GCP',
+  'terraform-sre': 'Terraform & SRE',
+  'interview-design': 'System Design',
+  docker: 'Docker',
+  k8s: 'Kubernetes',
+};
 
 interface HomePageProps {
   chapters: Chapter[];
   completedTopics: Record<string, boolean>;
+  gamification: GamificationState;
+  totalXp: number;
+  onSelectCareerPath: (id: CareerPathId) => void;
+  onOpenFlashcards: () => void;
   onOpenTopic: (track: TrackId, chapterId: string, topicId: string) => void;
   onOpenTrack: (track: TrackId) => void;
   onOpenLabs: (tab: 'sql' | 'python') => void;
@@ -27,6 +57,10 @@ interface HomePageProps {
 export function HomePage({
   chapters,
   completedTopics,
+  gamification,
+  totalXp,
+  onSelectCareerPath,
+  onOpenFlashcards,
   onOpenTopic,
   onOpenTrack,
   onOpenLabs,
@@ -49,6 +83,38 @@ export function HomePage({
 
   const totalTopics = chapters.reduce((acc, c) => acc + c.topics.length, 0);
   const completedCount = Object.values(completedTopics).filter(Boolean).length;
+
+  const levelInfo = getLevelInfo(totalXp);
+  const badges = getEarnedBadges(chapters, completedTopics, gamification, totalXp);
+  const activePath =
+    CAREER_PATHS.find((p) => p.id === gamification.selectedCareerPath) ?? CAREER_PATHS[0];
+
+  const pathChapters = activePath.tracks.flatMap((tr) => chapters.filter((c) => c.track === tr));
+  const pathTotalTopics = pathChapters.reduce((sum, c) => sum + c.topics.length, 0);
+  const pathDoneTopics = pathChapters.reduce(
+    (sum, c) => sum + c.topics.filter((t) => completedTopics[`${c.id}:${t.id}`]).length,
+    0
+  );
+  const pathPct = pathTotalTopics > 0 ? Math.round((pathDoneTopics / pathTotalTopics) * 100) : 0;
+
+  let nextTopicTarget: { track: TrackId; chapterId: string; topicId: string; title: string } | null = null;
+  for (const ch of pathChapters) {
+    for (const tp of ch.topics) {
+      if (!completedTopics[`${ch.id}:${tp.id}`]) {
+        nextTopicTarget = { track: ch.track, chapterId: ch.id, topicId: tp.id, title: tp.title };
+        break;
+      }
+    }
+    if (nextTopicTarget) break;
+  }
+  if (!nextTopicTarget && pathChapters[0]?.topics[0]) {
+    nextTopicTarget = {
+      track: pathChapters[0].track,
+      chapterId: pathChapters[0].id,
+      topicId: pathChapters[0].topics[0].id,
+      title: pathChapters[0].topics[0].title,
+    };
+  }
 
   const visibleDirectoryChapters =
     directoryTrack === 'sql'
@@ -133,6 +199,214 @@ export function HomePage({
               {completedCount}/{totalTopics}
             </strong>
             <span>Topics completed by you</span>
+          </div>
+        </div>
+      </section>
+
+      {/* Guided Career Roadmaps + Student XP & Badges */}
+      <section
+        className="pipeline-box"
+        style={{
+          marginTop: '1.75rem',
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))',
+          gap: '1.25rem',
+          alignItems: 'start',
+        }}
+      >
+        {/* Career Roadmap Selector */}
+        <div>
+          <div className="section-kicker" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <Compass size={14} /> Guided Career Roadmap
+          </div>
+          <h2 style={{ fontSize: '1.3rem', margin: '0.25rem 0 0.4rem' }}>
+            Choose Your Learning Goal
+          </h2>
+          <p style={{ margin: '0 0 0.75rem', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+            {activePath.tagline}
+          </p>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', marginBottom: '0.85rem' }}>
+            {CAREER_PATHS.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className={`track-tab-btn ${activePath.id === p.id ? 'active' : ''}`}
+                style={{ fontSize: '0.8rem', padding: '0.4rem 0.75rem' }}
+                onClick={() => onSelectCareerPath(p.id)}
+              >
+                {p.title}
+              </button>
+            ))}
+          </div>
+
+          {/* Progress Bar */}
+          <div style={{ marginBottom: '0.75rem' }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                fontSize: '0.8rem',
+                color: 'var(--text-muted)',
+                marginBottom: 4,
+              }}
+            >
+              <span>
+                Path Progress: <strong>{pathDoneTopics}/{pathTotalTopics}</strong> topics
+              </span>
+              <strong>{pathPct}%</strong>
+            </div>
+            <div
+              style={{
+                height: 8,
+                borderRadius: 999,
+                background: 'var(--bg-subtle)',
+                overflow: 'hidden',
+                border: '1px solid var(--border)',
+              }}
+            >
+              <div
+                style={{
+                  width: `${pathPct}%`,
+                  height: '100%',
+                  background: 'var(--brand)',
+                  transition: 'width 0.3s ease',
+                }}
+              />
+            </div>
+          </div>
+
+          {/* Track Steps */}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginBottom: '0.95rem' }}>
+            {activePath.tracks.map((tr, i) => {
+              const trChapters = chapters.filter((c) => c.track === tr);
+              const trTotal = trChapters.reduce((s, c) => s + c.topics.length, 0);
+              const trDone = trChapters.reduce(
+                (s, c) => s + c.topics.filter((t) => completedTopics[`${c.id}:${t.id}`]).length,
+                0
+              );
+              const done = trTotal > 0 && trDone === trTotal;
+              return (
+                <button
+                  key={tr}
+                  type="button"
+                  className="preset-chip"
+                  style={
+                    done
+                      ? { background: 'var(--success-soft)', color: 'var(--success)', borderColor: 'var(--success)' }
+                      : undefined
+                  }
+                  onClick={() => onOpenTrack(tr)}
+                  title={`${trDone}/${trTotal} topics completed`}
+                >
+                  {i + 1}. {TRACK_SHORT_LABEL[tr]} ({trDone}/{trTotal})
+                </button>
+              );
+            })}
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
+            {nextTopicTarget && (
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() =>
+                  onOpenTopic(nextTopicTarget.track, nextTopicTarget.chapterId, nextTopicTarget.topicId)
+                }
+              >
+                Continue: {nextTopicTarget.title.slice(0, 34)}
+                {nextTopicTarget.title.length > 34 ? '…' : ''} <ArrowRight size={15} />
+              </button>
+            )}
+            <button type="button" className="btn-secondary" onClick={onOpenFlashcards}>
+              <Sparkles size={15} />
+              2-Min Flashcards
+            </button>
+          </div>
+        </div>
+
+        {/* Streak, XP & Skill Badges */}
+        <div
+          style={{
+            background: 'var(--bg-elevated)',
+            border: '1px solid var(--border)',
+            borderRadius: 'var(--radius-md)',
+            padding: '1rem 1.15rem',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontWeight: 700 }}>
+              <Trophy size={17} style={{ color: 'var(--accent-py)' }} />
+              <span>
+                Level {levelInfo.level}: {levelInfo.title}
+              </span>
+            </div>
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                fontSize: '0.8rem',
+                fontWeight: 700,
+                padding: '0.2rem 0.55rem',
+                borderRadius: 999,
+                background: 'var(--accent-py-soft)',
+                color: 'var(--accent-py)',
+              }}
+            >
+              <Flame size={13} /> {gamification.streakDays}d Streak · {totalXp} XP
+            </span>
+          </div>
+
+          <div
+            style={{
+              height: 7,
+              borderRadius: 999,
+              background: 'var(--bg-subtle)',
+              overflow: 'hidden',
+              marginBottom: '0.4rem',
+            }}
+          >
+            <div
+              style={{
+                width: `${levelInfo.pct}%`,
+                height: '100%',
+                background: 'var(--accent-py)',
+              }}
+            />
+          </div>
+          <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginBottom: '0.85rem' }}>
+            +20 XP per topic · +10 XP per Live Lab run · +5 XP per Flashcard ({totalXp}/{levelInfo.nextThreshold} XP to next level)
+          </div>
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(145px, 1fr))',
+              gap: '0.5rem',
+            }}
+          >
+            {badges.map((b) => (
+              <div
+                key={b.id}
+                title={b.description}
+                style={{
+                  border: '1px solid var(--border)',
+                  borderRadius: 'var(--radius-sm)',
+                  padding: '0.5rem 0.6rem',
+                  opacity: b.unlocked ? 1 : 0.52,
+                  background: b.unlocked ? 'var(--brand-soft)' : 'var(--bg-subtle)',
+                  fontSize: '0.8rem',
+                }}
+              >
+                <div style={{ fontWeight: 700 }}>
+                  {b.emoji} {b.title}
+                </div>
+                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                  {b.unlocked ? 'Unlocked!' : b.description}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </section>

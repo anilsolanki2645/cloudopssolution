@@ -4,9 +4,18 @@ import { HomePage } from './components/HomePage';
 import { TutorialReader } from './components/TutorialReader';
 import { LiveLabs } from './components/LiveLabs';
 import { SearchModal } from './components/SearchModal';
+import { FlashcardsModal } from './components/FlashcardsModal';
 import { Footer } from './components/Footer';
 import { LegalPages, type LegalPageId } from './components/LegalPages';
 import { allChapters } from './data/curriculum';
+import {
+  calculateTotalXp,
+  loadGamificationState,
+  recordLearningActivity,
+  saveGamificationState,
+  type CareerPathId,
+  type GamificationState,
+} from './utils/gamification';
 import type { TrackId } from './types/curriculum';
 
 const STORAGE_PROGRESS_KEY = 'cloudopssolution_progress_v1';
@@ -36,6 +45,8 @@ export function App() {
   const [activeChapterId, setActiveChapterId] = useState<string>('sql-intro');
   const [activeTopicId, setActiveTopicId] = useState<string>('');
   const [searchOpen, setSearchOpen] = useState(false);
+  const [flashcardsOpen, setFlashcardsOpen] = useState(false);
+  const [gamification, setGamification] = useState<GamificationState>(() => loadGamificationState());
 
   const [labTab, setLabTab] = useState<'sql' | 'python'>('sql');
   const [labSqlCode, setLabSqlCode] = useState('');
@@ -59,6 +70,10 @@ export function App() {
       // ignore storage errors
     }
   }, [completedTopics]);
+
+  useEffect(() => {
+    saveGamificationState(gamification);
+  }, [gamification]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -132,6 +147,10 @@ export function App() {
     () => Object.values(completedTopics).filter(Boolean).length,
     [completedTopics]
   );
+  const totalXp = useMemo(
+    () => calculateTotalXp(completedCount, gamification),
+    [completedCount, gamification]
+  );
 
   const trackChapters = useMemo(
     () => allChapters.filter((ch) => ch.track === activeTrack),
@@ -190,10 +209,28 @@ export function App() {
   };
 
   const toggleTopicComplete = (key: string) => {
-    setCompletedTopics((prev) => ({
-      ...prev,
-      [key]: !prev[key],
-    }));
+    setCompletedTopics((prev) => {
+      const nextDone = !prev[key];
+      if (nextDone) {
+        setGamification((g) => recordLearningActivity(g, 0));
+      }
+      return {
+        ...prev,
+        [key]: nextDone,
+      };
+    });
+  };
+
+  const handleSelectCareerPath = (pathId: CareerPathId) => {
+    setGamification((g) => ({ ...g, selectedCareerPath: pathId }));
+  };
+
+  const handleLabRun = () => {
+    setGamification((g) => recordLearningActivity(g, 10, 'lab'));
+  };
+
+  const handleFlashcardMastered = () => {
+    setGamification((g) => recordLearningActivity(g, 5, 'flashcard'));
   };
 
   return (
@@ -205,10 +242,13 @@ export function App() {
         onSelectTrack={openTrack}
         onOpenLabs={openLabs}
         onOpenSearch={() => setSearchOpen(true)}
+        onOpenFlashcards={() => setFlashcardsOpen(true)}
         theme={theme}
         onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
         completedCount={completedCount}
         totalTopics={totalTopics}
+        streakDays={gamification.streakDays}
+        totalXp={totalXp}
       />
 
       <div style={{ flex: 1 }}>
@@ -216,6 +256,10 @@ export function App() {
           <HomePage
             chapters={allChapters}
             completedTopics={completedTopics}
+            gamification={gamification}
+            totalXp={totalXp}
+            onSelectCareerPath={handleSelectCareerPath}
+            onOpenFlashcards={() => setFlashcardsOpen(true)}
             onOpenTopic={openTopic}
             onOpenTrack={openTrack}
             onOpenLabs={openLabs}
@@ -241,6 +285,7 @@ export function App() {
             initialTab={labTab}
             initialSql={labSqlCode}
             initialPython={labPythonCode}
+            onLabRun={handleLabRun}
           />
         )}
 
@@ -265,6 +310,15 @@ export function App() {
           onClose={() => setSearchOpen(false)}
           chapters={allChapters}
           onSelectTopic={openTopic}
+        />
+      )}
+
+      {flashcardsOpen && (
+        <FlashcardsModal
+          onClose={() => setFlashcardsOpen(false)}
+          chapters={allChapters}
+          completedTopics={completedTopics}
+          onCardMastered={handleFlashcardMastered}
         />
       )}
     </div>

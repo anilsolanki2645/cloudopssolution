@@ -12,6 +12,7 @@ interface LiveLabsProps {
   initialTab: 'sql' | 'python';
   initialSql: string;
   initialPython: string;
+  onLabRun?: () => void;
 }
 
 const SQL_PRESETS: { label: string; sql: string }[] = [
@@ -125,7 +126,7 @@ print("Grouped by destination:", when)`,
   },
 ];
 
-export function LiveLabs({ initialTab, initialSql, initialPython }: LiveLabsProps) {
+export function LiveLabs({ initialTab, initialSql, initialPython, onLabRun }: LiveLabsProps) {
   const [activeTab, setActiveTab] = useState<'sql' | 'python'>(initialTab);
   const [sqlText, setSqlText] = useState(initialSql || SQL_PRESETS[0].sql);
   const [pyText, setPyText] = useState(initialPython || PYTHON_PRESETS[0].code);
@@ -158,6 +159,7 @@ export function LiveLabs({ initialTab, initialSql, initialPython }: LiveLabsProp
     setSqlLoading(true);
     const res = await executeSqlQuery(queryOverride ?? sqlText);
     setSqlResult(res);
+    if (!res.error) onLabRun?.();
     await refreshTables();
     setSqlLoading(false);
   };
@@ -174,6 +176,7 @@ export function LiveLabs({ initialTab, initialSql, initialPython }: LiveLabsProp
     setPyLoading(true);
     const res = await executePythonCode(pyText);
     setPyResult(res);
+    if (!res.error) onLabRun?.();
     setPyLoading(false);
   };
 
