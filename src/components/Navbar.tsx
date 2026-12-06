@@ -204,7 +204,7 @@ export function Navbar({
           </button>
 
           <span
-            className="progress-pill"
+            className="progress-pill nav-xp-pill"
             title="Daily learning streak & XP"
             style={{ background: 'var(--accent-py-soft)', color: 'var(--accent-py)' }}
           >

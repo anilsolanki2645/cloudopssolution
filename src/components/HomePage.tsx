@@ -213,7 +213,7 @@ export function HomePage({
         style={{
           marginTop: '1.75rem',
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))',
           gap: '1.25rem',
           alignItems: 'start',
         }}
@@ -386,7 +386,7 @@ export function HomePage({
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(145px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(125px, 1fr))',
               gap: '0.5rem',
             }}
           >
