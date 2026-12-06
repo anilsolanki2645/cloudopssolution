@@ -21,8 +21,8 @@ export const cloudDeChapters: Chapter[] = [
           {
             heading: 'What Cloud Computing Really Means',
             body: [
-              'Cloud computing is the on-demand delivery of compute, storage, databases, networking, and analytics over the internet with pay-as-you-go pricing.',
-              'Instead of guessing peak capacity two years ahead and overbuying servers that sit idle, **CloudOps** teams provision resources programmatically using APIs and Infrastructure as Code (IaC) like Terraform or CloudFormation.',
+              'Cloud computing is like **electricity from the power grid** instead of buying and maintaining your own backyard generator—you rent compute, storage, and databases over the internet and pay only for what you use.',
+              'Think of the three main cloud models like getting around town: **IaaS** is leasing a car (you drive and maintain it), **PaaS** is taking a taxi (you just pick the destination), and **Serverless** is an on-demand scooter for quick trips (you only pay for the exact minutes you ride).',
             ],
             tablePreview: {
               title: 'Cloud Service Models Compared',
@@ -95,8 +95,8 @@ export const cloudDeChapters: Chapter[] = [
           {
             heading: 'Cloud IAM: Users, Roles, Policies & Least Privilege',
             body: [
-              'Just as SQL uses `CREATE USER`, `GRANT`, and `ROLE` (SQL Ch. 12), Cloud **Identity and Access Management (IAM)** separates **Authentication** (who you are) from **Authorization** (what actions you can perform on which resources).',
-              'Never embed root credentials or database passwords inside Python scripts! Store secrets in **Secrets Manager / Key Vault** and attach temporary **IAM Roles** to compute instances or pipelines.',
+              'Think of **Least Privilege** like a **hotel keycard**: your card opens the front lobby and *your* room—never the manager’s office or every other guest’s door. In Cloud **IAM (Identity and Access Management)**, we separate **who you are** (Authentication) from **what you are allowed to touch** (Authorization), matching SQL’s `CREATE USER`, `GRANT`, and `ROLE`.',
+              'Never paste database passwords or root keys inside Python code! Store secrets in **Secrets Manager / Key Vault** and give your app a temporary **IAM Role** with only the exact permissions it needs.',
             ],
             codeBlocks: [
               {

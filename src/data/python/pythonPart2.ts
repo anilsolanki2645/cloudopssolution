@@ -1955,6 +1955,119 @@ print(m)`,
           'Independent instance state verification',
         ],
       },
+      {
+        id: 'py-ch8-t5',
+        title: 'Inheritance & Polymorphism: Overriding vs. Overloading',
+        subtitle: 'Plain-English OOP with real-life Vehicle & Payment examples (and interview traps to avoid)',
+        readTimeMinutes: 7,
+        storyHook:
+          'Think of a universal "Pay" button at checkout: whether you tap Credit Card, UPI, or Cash, you click the same "Pay" action, yet each payment method handles it differently under the hood. That everyday idea—one shared action name, different behaviors—is Polymorphism!',
+        sections: [
+          {
+            heading: 'Inheritance & Method Overriding (`Vehicle -> Car`, `Payment -> CreditCardPayment`)',
+            body: [
+              '**Inheritance** means a specific child class reuses and customizes a general parent class—only when the child truly **"is a"** permanent type of the parent (for example, a `Car` **is a** `Vehicle`, or a `CreditCardPayment` **is a** `Payment`).',
+              '**Method Overriding** happens when the child class keeps the exact same method name from the parent (`pay(amount)` or `start()`), but writes its own version of what happens inside.',
+            ],
+            callout: {
+              type: 'watch-out',
+              title: 'Real-Life Design & Interview Tip: Avoid Role-Switching Inheritance!',
+              text: 'Making `SpiderMan` inherit from `PeterParker` can get tricky because one person **switches between roles** rather than being a permanent subtype. In interviews and production code, stick to clean, permanent "is-a" examples like `Vehicle -> Car` or `Payment -> CreditCardPayment` when writing code on a whiteboard.',
+            },
+            codeBlocks: [
+              {
+                title: 'Method Overriding in Action: Payment -> CreditCardPayment & UPIPayment',
+                language: 'python',
+                code: `class Payment:
+    def pay(self, amount: float) -> str:
+        return f"Processing generic payment of \${amount:.2f}"
+
+class CreditCardPayment(Payment):
+    def pay(self, amount: float) -> str:
+        fee = amount * 0.02
+        return f"Charged \${amount + fee:.2f} to Credit Card (includes 2% fee)"
+
+class UPIPayment(Payment):
+    def pay(self, amount: float) -> str:
+        return f"Instant UPI transfer of \${amount:.2f} with \$0 fee"
+
+# Polymorphism: the same loop calls .pay() without caring which subtype it has!
+checkout_methods = [CreditCardPayment(), UPIPayment()]
+for method in checkout_methods:
+    print(method.pay(100))`,
+                explanation:
+                  'Notice how the `for` loop simply calls `method.pay(100)`. Each object runs its own overridden `pay()` method—no messy `if/elif` chains needed!',
+                runnable: true,
+                expectedOutput:
+                  'Charged $102.00 to Credit Card (includes 2% fee)\nInstant UPI transfer of $100.00 with $0 fee',
+              },
+            ],
+          },
+          {
+            heading: 'Method Overloading: Same Name, Different Inputs',
+            body: [
+              '**Method Overloading** means calling the same method name with different numbers or types of inputs—like ordering coffee with `brew("latte")` or `brew("latte", extra_shot=True)`.',
+              'In languages like Java or C++, you write two separate methods with the same name and different parameter lists. In **Python**, writing a second `def` with the same name overwrites the first one—so Python achieves clean overloading using **default arguments** (`extra_shot: bool = False`) or **`*args`**!',
+            ],
+            tablePreview: {
+              title: 'Method Overriding vs. Method Overloading',
+              columns: ['Feature', 'Method Overriding', 'Method Overloading'],
+              rows: [
+                ['Where it happens', 'Parent class -> Child class', 'Inside the same class'],
+                ['Real-life analogy', 'TV vs. Speaker both have a "Play" button', 'Coffee machine "Brew" with 1 option or 3 options'],
+                ['Parameters', 'Same method name and parameters', 'Same name, different parameter count/defaults'],
+                ['Python style', 'Redefine method in subclass', 'Use default values (x=0) or *args / **kwargs'],
+              ],
+            },
+            codeBlocks: [
+              {
+                title: 'Python-Style Overloading with Default Arguments (`Vehicle -> Car`)',
+                language: 'python',
+                code: `class Vehicle:
+    def move(self, speed: int = 40, mode: str = 'normal') -> str:
+        return f"Moving at {speed} km/h in {mode} mode"
+
+class Car(Vehicle):
+    # Overrides move() AND supports flexible arguments!
+    def move(self, speed: int = 60, mode: str = 'eco') -> str:
+        return f"Car cruising at {speed} km/h ({mode} mode)"
+
+car = Car()
+print(car.move())
+print(car.move(110, 'sport'))`,
+                explanation:
+                  'One `move()` method handles both `car.move()` (zero args) and `car.move(110, "sport")` (two args), while overriding `Vehicle.move()`.',
+                runnable: true,
+                expectedOutput: 'Car cruising at 60 km/h (eco mode)\nCar cruising at 110 km/h (sport mode)',
+              },
+            ],
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'Why is `Vehicle -> Car` better than `PeterParker -> SpiderMan`?',
+            a: 'Because a `Car` is *always* a `Vehicle`, whereas Peter Parker *takes on* the Spider-Man role temporarily (better modeled as composition or a role/state attribute rather than inheritance).',
+          },
+        ],
+        exercise: {
+          prompt:
+            'In Python, if `CreditCardPayment` inherits from `Payment` and defines its own `pay(self, amount)` method, what is this called?',
+          options: [
+            'Method Overriding',
+            'Method Overloading',
+            'Variable Shadowing',
+            'Infinite Recursion',
+          ],
+          answer: 'Method Overriding',
+          explanation:
+            'Redefining an inherited parent method (`pay`) inside a child class (`CreditCardPayment`) is **Method Overriding**.',
+        },
+        toolbox: [
+          'Polymorphism: one interface/method name (`pay()`), different behaviors per object type.',
+          'Method Overriding: a child class replaces a parent method (`Vehicle -> Car`, `Payment -> CreditCardPayment`).',
+          'Method Overloading in Python: handled cleanly with default arguments or `*args`/`**kwargs`.',
+        ],
+      },
     ],
   },
   {
