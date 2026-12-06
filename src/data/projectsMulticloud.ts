@@ -111,6 +111,83 @@ export const projectsMulticloudChapters: Chapter[] = [
           'Add Glue Job Bookmarks, dbt quality tests, and Lake Formation governance for production readiness.',
         ],
       },
+      {
+        id: 'pm-capstone-dbt-snowflake',
+        title: 'Capstone 6: End-to-End Snowflake + dbt + Airflow + GitHub Actions',
+        subtitle: 'The most in-demand Modern Data Stack portfolio project for Analytics & Data Engineers',
+        readTimeMinutes: 9,
+        storyHook:
+          'If you look at 100 Data & Analytics Engineering job postings, **Snowflake + dbt + Airflow + GitHub Actions** appears more than almost any other combo. Here is the exact step-by-step blueprint to build it cleanly on a free/low-cost trial and explain every piece in interviews.',
+        sections: [
+          {
+            heading: '1. Architecture Overview (Raw -> Staging -> Marts)',
+            body: [
+              '• **Extract & Load:** A Python script (or Airbyte/Fivetran) pulls daily e-commerce orders & clickstream JSON into **S3** and loads them into Snowflake `RAW` schema via **`COPY INTO`** (or **Snowpipe**).',
+              '• **Transform & Test (dbt Core):** **dbt** transforms `RAW` -> `STAGING` (views: type casting, renaming, deduplication) -> `MARTS` (incremental tables: `fct_orders`, `dim_customers` via `dbt snapshot` SCD Type 2).',
+              '• **Orchestrate (Airflow):** An **Apache Airflow DAG** runs daily at 02:00 UTC: `load_s3_to_snowflake >> dbt_run >> dbt_test >> slack_notify`.',
+              '• **CI/CD (GitHub Actions):** Every Pull Request runs `sqlfluff lint` and `dbt build --select state:modified+` against a temporary PR schema in Snowflake before merging to `main`.',
+            ],
+          },
+          {
+            heading: '2. Step-by-Step Build Checklist',
+            body: [
+              '**Step 1 — Snowflake RBAC & Warehouses:** Create separate roles (`LOADER_ROLE`, `TRANSFORMER_ROLE`, `BI_READER_ROLE`) and a `TRANSFORM_WH` (`X-SMALL` with `AUTO_SUSPEND = 60` seconds so you never burn trial credits!).',
+              "**Step 2 — Incremental Fact Model:** Configure `fct_orders` with `materialized='incremental'` and `unique_key='order_id'` so dbt runs `MERGE` on new/updated orders instead of rebuilding 5 years of history nightly.",
+              '**Step 3 — Automated Data Contracts:** Add `not_null`, `unique`, `accepted_values`, and `relationships` tests in `schema.yml`, plus **dbt source freshness** checks so Airflow alerts you if upstream S3 files are late.',
+            ],
+            codeBlocks: [
+              {
+                title: 'GitHub Actions CI Workflow for dbt + Snowflake (.github/workflows/dbt_ci.yml)',
+                language: 'bash',
+                code: `name: dbt CI
+on: [pull_request]
+jobs:
+  dbt-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install dbt-snowflake sqlfluff
+      - run: sqlfluff lint models/ --dialect snowflake
+      - run: dbt deps && dbt build --target ci
+        env:
+          SNOWFLAKE_ACCOUNT: \${{ secrets.SNOWFLAKE_ACCOUNT }}
+          SNOWFLAKE_USER: \${{ secrets.SNOWFLAKE_USER }}
+          SNOWFLAKE_PASSWORD: \${{ secrets.SNOWFLAKE_PASSWORD }}`,
+                explanation:
+                  'Slim CI (`dbt build --target ci`) catches broken SQL, failing `not_null`/`unique` tests, and style issues on every Pull Request before bad models reach production.',
+              },
+            ],
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'Why use BOTH Airflow and dbt? Doesn’t dbt already run SQL?',
+            a: '**dbt** is great at SQL transformations, snapshots, and tests *inside* Snowflake—but dbt does not extract APIs, copy S3 files, or coordinate Python ML jobs. **Airflow** orchestrates the whole end-to-end pipeline (Extract -> Load -> dbt -> BI refresh).',
+          },
+        ],
+        exercise: {
+          prompt:
+            'Your `fct_orders` table in Snowflake has 800 million rows, and each day only 200,000 rows are added or updated. How should you configure the dbt model to keep nightly runs fast and cheap?',
+          options: [
+            'Use `materialized="incremental"` with `unique_key="order_id"` and a lookback filter on `updated_at`',
+            'Use `materialized="table"` to drop and rebuild all 800M rows every night',
+            'Use `materialized="view"` and scan 800M raw JSON rows on every BI dashboard click',
+            'Set Snowflake warehouse size to 4X-Large with `AUTO_SUSPEND = 0`',
+          ],
+          answer:
+            'Use `materialized="incremental"` with `unique_key="order_id"` and a lookback filter on `updated_at`',
+          explanation:
+            'Incremental materialization with `unique_key` runs a `MERGE` on only recent rows, slashing compute time and Snowflake credits.',
+        },
+        toolbox: [
+          'Snowflake (`AUTO_SUSPEND=60`, separate RBAC roles) + dbt (staging -> incremental marts + snapshots + tests).',
+          'Airflow orchestrates Extract/Load -> `dbt run` -> `dbt test` -> alerting.',
+          'GitHub Actions runs `sqlfluff` and `dbt build --target ci` on every PR.',
+        ],
+      },
     ],
   },
   {
@@ -215,6 +292,71 @@ export const projectsMulticloudChapters: Chapter[] = [
         toolbox: [
           'Combine FastAPI + Postgres + pytest + Multi-Stage Docker + GitHub Actions + Terraform + K8s.',
           'Tag images immutably (Git SHA / semver) and protect production with probes, non-root users, and monitoring.',
+        ],
+      },
+      {
+        id: 'pm-capstone-terraform-eks',
+        title: 'Capstone 7: Multi-Env Terraform + ArgoCD GitOps + Prometheus/Grafana',
+        subtitle: 'Enterprise-grade DevOps & Platform Engineering blueprint with zero manual kubectl apply',
+        readTimeMinutes: 9,
+        storyHook:
+          'Running `kubectl apply` from your laptop works for a demo—until two engineers overwrite each other’s changes or nobody knows what is actually running in `prod`. In this capstone, **Terraform** builds isolated `dev`/`prod` EKS clusters, **ArgoCD** syncs Kubernetes manifests automatically from Git (GitOps), and **Prometheus + Grafana** watch your Golden Signals!',
+        sections: [
+          {
+            heading: '1. Two-Repo Separation: Infra (Terraform) vs. App/GitOps (Helm/Kustomize)',
+            body: [
+              '• **Step 1 — Terraform Infra (`environments/dev` & `environments/prod`):** Reusable Terraform modules provision VPC, private subnets, EKS cluster, ECR, and IAM OIDC roles. Remote state lives in **S3 + DynamoDB state locking**.',
+              '• **Step 2 — CI Builds & Updates GitOps Repo:** GitHub Actions runs tests, builds the Docker image tagged `sha-9a2f1c`, pushes to ECR, and opens a PR (or commits) updating `image.tag` in your **GitOps manifests repo**.',
+              '• **Step 3 — ArgoCD Pull-Based Sync:** **ArgoCD** runs *inside* EKS, watches the GitOps repo, detects the new tag, and performs a zero-downtime rolling update—with one-click `git revert` rollbacks!',
+              '• **Step 4 — Observability Stack:** **kube-prometheus-stack** (Helm) deploys Prometheus + Grafana + Alertmanager, giving you CPU/memory, pod restarts, HTTP latency (`p95`), and error rate dashboards out of the box.',
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Why Pull-Based GitOps Beats Push-Based CI',
+              text: 'With **ArgoCD**, GitHub Actions never needs admin `kubeconfig` credentials to your production EKS cluster! ArgoCD pulls from Git from inside the cluster and automatically heals manual drift.',
+            },
+          },
+          {
+            heading: '2. Multi-Env Promotion Flow (`dev` -> `staging` -> `prod`)',
+            body: [
+              'Use **Kustomize overlays** (or Helm `values-dev.yaml` / `values-prod.yaml`) so `dev` runs `1` replica with small resource requests, while `prod` runs `3+` replicas with **HPA (Horizontal Pod Autoscaler)** and **PodDisruptionBudgets**.',
+              'Require a GitHub Pull Request approval to promote an image tag from `overlays/dev` to `overlays/prod`—giving you a complete audit trail of who deployed what and when.',
+            ],
+            tablePreview: {
+              title: 'Capstone 7 Stack Responsibilities',
+              columns: ['Tool', 'Owns', 'Key Production Practice'],
+              rows: [
+                ['Terraform', 'VPC, EKS, RDS, IAM (AWS Infra)', 'Remote S3 state + DynamoDB lock + `plan` on PR'],
+                ['GitHub Actions', 'Build, test, scan, push ECR image', 'Tag by Git SHA; never store long-lived AWS keys (use OIDC)'],
+                ['ArgoCD', 'Syncing K8s manifests from Git', 'Auto-sync `dev`; PR-gated sync for `prod`'],
+                ['Prometheus + Grafana', 'Metrics, dashboards, alerts', 'Track Latency, Traffic, Errors, Saturation (Golden Signals)'],
+              ],
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'If Terraform can deploy Kubernetes Helm charts too, why use ArgoCD at all?',
+            a: 'Terraform is ideal for **cloud infrastructure** (VPCs, EKS, RDS) that changes weekly, while **ArgoCD** is purpose-built for **continuous Kubernetes app delivery** (fast image tag rollouts, drift detection, pod health visualization, and instant Git rollbacks).',
+          },
+        ],
+        exercise: {
+          prompt:
+            'In a GitOps workflow using ArgoCD, someone manually runs `kubectl edit deployment api` in production and changes replicas from 3 to 1. What happens when ArgoCD `selfHeal` is enabled?',
+          options: [
+            'ArgoCD detects the cluster drifted from Git and automatically restores replicas back to 3',
+            'ArgoCD deletes the entire EKS cluster',
+            'ArgoCD overwrites the Git repository with 1 replica',
+            'Nothing happens until someone runs `terraform apply`',
+          ],
+          answer: 'ArgoCD detects the cluster drifted from Git and automatically restores replicas back to 3',
+          explanation:
+            'With `selfHeal: true`, Git is the single source of truth—ArgoCD reconciles manual out-of-band cluster changes back to the declared Git state.',
+        },
+        toolbox: [
+          'Separate **Terraform** (AWS VPC/EKS/RDS with S3 remote state) from **ArgoCD** (K8s app GitOps sync).',
+          'Use **GitHub Actions OIDC -> ECR (Git SHA tags)** -> **GitOps PR** -> **ArgoCD** for secure, auditable deployments.',
+          'Monitor clusters with **Prometheus + Grafana** tracking the 4 Golden Signals.',
         ],
       },
     ],

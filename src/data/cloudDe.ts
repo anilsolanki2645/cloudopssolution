@@ -206,6 +206,79 @@ export const cloudDeChapters: Chapter[] = [
           'RPO = max acceptable data loss (past); RTO = max acceptable downtime (recovery time).',
         ],
       },
+      {
+        id: 'cloud-dns-cdn-edge',
+        title: 'DNS, CDNs, Edge Caching & Latency Explained Simply',
+        subtitle: 'How browsers find servers in milliseconds and serve assets from around the corner',
+        readTimeMinutes: 8,
+        storyHook:
+          'Imagine your web app lives in Virginia (`us-east-1`), and a user in Tokyo opens your homepage. Without a CDN, every logo, JavaScript bundle, and video frame has to cross the Pacific Ocean and back—adding 180+ ms per round trip. With **DNS + a CDN (Content Delivery Network)**, the user gets cached files from a Tokyo edge server in **12 ms**!',
+        sections: [
+          {
+            heading: '1. Step-by-Step: What Happens When You Type a URL (DNS Resolution)',
+            body: [
+              '**Step 1 — Browser & OS Cache:** Your browser first checks if it already remembers the IP address for `cloudopssolution.site`.',
+              '**Step 2 — Recursive Resolver (ISP / 1.1.1.1 / 8.8.8.8):** If not cached, your laptop asks a nearby recursive DNS resolver to track down the answer.',
+              '**Step 3 — Root -> TLD -> Authoritative Nameserver:** The resolver asks the **Root** server where `.site` lives, asks the `.site` **TLD** server who owns `cloudopssolution.site`, and finally asks your **Authoritative DNS** (Route 53 / Cloudflare) for the IP.',
+              '**Step 4 — TTL (Time To Live):** Every DNS record includes a **TTL** (e.g., `300` seconds). Resolvers cache the IP for that many seconds so they do not repeat the whole lookup on every click.',
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Lower TTL Before a Migration!',
+              text: 'If you are moving servers this weekend, drop your DNS TTL from `3600` (1 hour) to `60` (1 minute) **a day before** the cutover so users switch to the new IP within 60 seconds instead of waiting an hour.',
+            },
+          },
+          {
+            heading: '2. How a CDN & Edge Caching Slash Latency',
+            body: [
+              'A **CDN** (CloudFront, Cloudflare, Fastly) places hundreds of **Edge Locations (PoPs)** in cities worldwide.',
+              '**Cache Hit (Fast Path):** User in London requests `/logo.png` -> London Edge already has a copy -> served in **~10 ms** without touching your origin server!',
+              '**Cache Miss (Origin Fetch):** First user in London requests `/app.js` -> London Edge fetches it once from your origin (S3 or ALB), saves a copy according to `Cache-Control` headers, and serves all future London users from edge.',
+            ],
+            tablePreview: {
+              title: 'Cache-Control Headers You Actually Use',
+              columns: ['Asset Type', 'Recommended Header', 'Why'],
+              rows: [
+                ['Versioned JS/CSS (`app.a8f3c.js`)', 'public, max-age=31536000, immutable', 'Filename hash changes on every deploy, so cache for 1 year safely'],
+                ['HTML pages (`index.html`)', 'public, max-age=0, must-revalidate', 'Users always get the latest HTML pointing to new JS/CSS hashes'],
+                ['Private user API (`/api/me`)', 'private, no-store', 'Never cache personal data on shared CDN edge servers!'],
+              ],
+            },
+          },
+          {
+            heading: '3. Latency vs. Bandwidth & Cache Invalidation',
+            body: [
+              '**Latency** is how long *one* packet takes to travel (speed of light in fiber + hops, measured in `ms`). **Bandwidth** is how wide the pipe is (`Mbps` / `Gbps`). A CDN mainly fixes **latency** by moving content physically closer to users.',
+              '**Cache Invalidation:** Need to remove a stale file before `max-age` expires? Either **version the filename** (best: `bundle.v2.js`) or run a **CDN Invalidation** (`/*`)—just remember wildcard invalidations can temporarily spike origin traffic.',
+            ],
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'If I put Cloudflare or CloudFront in front of my site, does it cache my `POST /login` or user dashboard API?',
+            a: 'Not by default! CDNs cache `GET`/`HEAD` requests for static assets or explicitly cacheable responses. `POST` requests and responses with `Cache-Control: private, no-store` or `Set-Cookie` bypass edge caching and go straight to your origin.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'Your React app deploys a new version (`index.html` now references `app.9b21d.js`), but users still see the old UI because the CDN cached `index.html` for 24 hours. Which `Cache-Control` header prevents stale `index.html` while keeping hashed JS bundles fast?',
+          options: [
+            'Set `max-age=0, must-revalidate` on `index.html` and `max-age=31536000, immutable` on hashed JS/CSS files',
+            'Set `no-store` on every image and JS file',
+            'Increase DNS TTL to 86400 seconds',
+            'Disable HTTPS on the CDN',
+          ],
+          answer:
+            'Set `max-age=0, must-revalidate` on `index.html` and `max-age=31536000, immutable` on hashed JS/CSS files',
+          explanation:
+            'Revalidating `index.html` ensures users immediately discover new asset filenames, while immutable 1-year caching keeps versioned JS/CSS bundles blazing fast at the edge.',
+        },
+        toolbox: [
+          'DNS translates domains -> IPs via Root -> TLD -> Authoritative nameserver, cached for `TTL` seconds.',
+          'CDNs cache static assets at nearby Edge PoPs to cut round-trip latency and offload your origin.',
+          'Versioned assets get `max-age=31536000, immutable`; `index.html` gets `max-age=0, must-revalidate`; private APIs get `private, no-store`.',
+        ],
+      },
     ],
   },
   {
@@ -420,6 +493,106 @@ WHEN NOT MATCHED THEN
           'Idempotency = re-running a pipeline for the same date/input produces the exact same output, zero duplicates.',
           'Use Delete+Insert (for full date partitions) or SQL MERGE (for row-level updates/upserts).',
           'Parameterize execution_date for easy backfills and use a lookback window for late-arriving data.',
+        ],
+      },
+      {
+        id: 'de-scd-types-1-2-3',
+        title: 'Slowly Changing Dimensions (SCD Type 1, 2 & 3) With Real Examples',
+        subtitle: 'How data warehouses handle changing customer cities, prices, and job titles without breaking history',
+        readTimeMinutes: 8,
+        storyHook:
+          'Suppose customer **Maya** lived in **Austin** when she placed a $500 order in January, and then moved to **Seattle** in March. When your VP of Sales runs a Q1 report for "Austin revenue", should Maya’s January $500 order count toward Austin or Seattle? **Slowly Changing Dimensions (SCD)** let you choose—and prove it in interviews!',
+        sections: [
+          {
+            heading: '1. The 3 Classic SCD Types at a Glance',
+            body: [
+              '**SCD Type 1 (Overwrite):** Just replace `Austin` with `Seattle` in place. Zero history kept—simple, small table, great for fixing typos (`emial` -> `email`).',
+              '**SCD Type 2 (Add New Historical Row):** Keep the old `Austin` row marked inactive (`is_current = FALSE`, `valid_to = 2026-03-01`) and insert a brand-new `Seattle` row (`is_current = TRUE`). **Gold standard** for accurate historical analytics!',
+              '**SCD Type 3 (Add a Previous Column):** Keep one row per customer, and add a `previous_city` column alongside `current_city`. Tracks only the *most recent* change.',
+            ],
+            tablePreview: {
+              title: 'SCD Type 1 vs. Type 2 vs. Type 3 Compared',
+              columns: ['Type', 'How It Stores Change', 'History Kept', 'Best Use Case'],
+              rows: [
+                ['SCD Type 1', 'Overwrite existing column', 'None', 'Typo fixes, non-historical attributes (phone number)'],
+                ['SCD Type 2', 'Insert new row with valid_from / valid_to / is_current', 'Full timeline', 'Customer city, subscription tier, rep territory'],
+                ['SCD Type 3', 'Add previous_value column', 'Current + 1 prior value', 'Before/after territory realignment comparisons'],
+              ],
+            },
+          },
+          {
+            heading: '2. Step-by-Step: How SCD Type 2 Works With Surrogate Keys',
+            body: [
+              'Notice that in **SCD Type 2**, Maya (`customer_id = 101`) now has **two rows** in `dim_customers`. So `customer_id` is no longer unique!',
+              '**Step 1 — Surrogate Key (`customer_sk`):** Assign a unique warehouse ID per version: `customer_sk = 1` (Maya in Austin) and `customer_sk = 2` (Maya in Seattle).',
+              '**Step 2 — Fact Table Join:** Maya’s January order in `fct_orders` points to `customer_sk = 1` (Austin). Her April order points to `customer_sk = 2` (Seattle).',
+              '**Step 3 — Querying Today vs. History:** Want Maya’s current city? Filter `WHERE is_current = TRUE`. Want exact point-in-time attribution? Join `fct_orders` directly on `customer_sk`!',
+            ],
+            codeBlocks: [
+              {
+                title: 'SCD Type 2 Table & Merge Pattern in SQL',
+                language: 'sql',
+                code: `-- 1. Example dim_customers rows after Maya moves from Austin -> Seattle
+-- customer_sk | customer_id | city    | valid_from | valid_to   | is_current
+-- 1           | 101         | Austin  | 2025-06-01 | 2026-03-01 | FALSE
+-- 2           | 101         | Seattle | 2026-03-01 | 9999-12-31 | TRUE
+
+-- 2. Step A: Expire changed current rows
+UPDATE dim_customers d
+SET valid_to = s.updated_at,
+    is_current = FALSE
+FROM stg_customers s
+WHERE d.customer_id = s.customer_id
+  AND d.is_current = TRUE
+  AND d.city <> s.city;
+
+-- 3. Step B: Insert new active version for changed or brand-new customers
+INSERT INTO dim_customers (customer_id, city, valid_from, valid_to, is_current)
+SELECT s.customer_id, s.city, s.updated_at, DATE '9999-12-31', TRUE
+FROM stg_customers s
+LEFT JOIN dim_customers d
+  ON s.customer_id = d.customer_id AND d.is_current = TRUE
+WHERE d.customer_id IS NULL;`,
+                explanation:
+                  'First expire the old active row when an attribute changes, then insert the new active row. In dbt, `dbt snapshot` automates this entire pattern for you!',
+              },
+            ],
+          },
+          {
+            heading: '3. Pro Tip: Use dbt Snapshots Instead of Hand-Rolling SCD2',
+            body: [
+              'In modern analytics engineering, **dbt Snapshots** (`check` or `timestamp` strategy) automatically generate `dbt_valid_from`, `dbt_valid_to`, and `dbt_scd_id` columns on every run—saving you from subtle edge cases in manual `UPDATE + INSERT` scripts.',
+            ],
+            callout: {
+              type: 'watch-out',
+              title: 'Watch Out for Duplicate Active Rows',
+              text: 'Always test your SCD Type 2 table for **at most one `is_current = TRUE` row per business key** (`customer_id`). Two active rows for the same customer will double-count every order in downstream joins!',
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'Why do people put `9999-12-31` in `valid_to` instead of `NULL`?',
+            a: 'Both work, but `9999-12-31` lets analysts write simple range joins (`WHERE order_date BETWEEN valid_from AND valid_to`) without needing `COALESCE(valid_to, CURRENT_DATE)` on every query.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'Your SaaS company wants to know how much revenue came from "Pro Plan" users in January, even if many of those users upgraded to "Enterprise Plan" in March. Which SCD type should you use for `dim_accounts`?',
+          options: [
+            'SCD Type 2 (historical rows with valid_from, valid_to, and is_current)',
+            'SCD Type 1 (overwrite the plan column in place)',
+            'SCD Type 0 (reject all plan changes)',
+            'Drop the dimension table and store only JSON strings',
+          ],
+          answer: 'SCD Type 2 (historical rows with valid_from, valid_to, and is_current)',
+          explanation:
+            'SCD Type 2 preserves each account’s historical plan version so January invoices still attribute accurately to Pro Plan.',
+        },
+        toolbox: [
+          'SCD Type 1 = overwrite in place (no history); SCD Type 2 = new row with `valid_from`/`valid_to`/`is_current` (full history); SCD Type 3 = `previous_col` (1 step).',
+          'Use a surrogate key (`customer_sk`) in SCD Type 2 so fact tables link to the exact point-in-time version.',
+          'In production, `dbt snapshot` automates SCD Type 2 tracking cleanly.',
         ],
       },
     ],

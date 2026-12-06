@@ -237,6 +237,45 @@ Lock Info: Who=ci-runner-84, Created=45m ago, Operation=OperationTypeApply`,
       },
     ],
   },
+  {
+    id: 'inc-airflow-stuck-queued',
+    severity: 'SEV-2',
+    title: 'Airflow Daily DAG Stuck in "Queued" State for 2 Hours',
+    alertText:
+      '08:30 AM Alert: `daily_revenue_mart` has 40 tasks stuck in `queued` (light blue) in Airflow, and BI dashboards are stale.',
+    diagnostics: [
+      {
+        id: 'airflow-pools',
+        cmd: 'airflow pools list && kubectl get pods -n airflow',
+        isHelpful: true,
+        output: `pool_name       | slots | running | queued
+default_pool    | 128   | 8       | 40
+--- K8s Worker Pods ---
+airflow-worker-0   0/1   Pending   (0/3 nodes available: Insufficient memory)`,
+      },
+      {
+        id: 'airflow-version',
+        cmd: 'airflow version',
+        isHelpful: false,
+        output: `2.10.2 (Version check does not explain queued tasks.)`,
+      },
+    ],
+    fixes: [
+      {
+        id: 'scale-workers-mem',
+        label: 'Right-size worker memory requests or scale out worker nodes so Pending pods can schedule',
+        isCorrect: true,
+        explanation:
+          'Exact fix! The K8s worker pods were `Pending` due to `Insufficient memory`, leaving Airflow tasks stuck in `queued`.',
+      },
+      {
+        id: 'clear-dag',
+        label: 'Set `retries = 0` on every task',
+        isCorrect: false,
+        explanation: 'Retries do not help if worker pods cannot be scheduled on Kubernetes.',
+      },
+    ],
+  },
 ];
 
 interface IncidentSimulatorProps {

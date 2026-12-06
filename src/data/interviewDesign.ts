@@ -213,6 +213,85 @@ ORDER BY first_name, sale_date;`,
           'Always route poison/unparseable messages to a **Dead Letter Queue (DLQ)**.',
         ],
       },
+      {
+        id: 'id-cdc-outbox-pattern',
+        title: 'Transactional Outbox Pattern + CDC: Never Lose Events Between DB & Kafka',
+        subtitle: 'Solve the dual-write problem atomically without distributed 2-phase commits',
+        readTimeMinutes: 9,
+        storyHook:
+          'Imagine an e-commerce checkout service: you save the order in PostgreSQL, then publish `OrderCreated` to Kafka—and **the app crashes right between those two lines**! The customer got charged, but the warehouse never got the event. The **Transactional Outbox Pattern** fixes this permanently.',
+        sections: [
+          {
+            heading: '1. Why Dual-Writes Fail in Distributed Systems',
+            body: [
+              'Writing to two separate systems (Postgres + Kafka) in one request is called a **dual-write**, and it always has a failure gap:',
+              '• **DB commits, Kafka fails:** Order exists in Postgres, but downstream billing/shipping services never hear about it.',
+              '• **Kafka publishes, DB rolls back:** Downstream services ship an order that does not exist in your database!',
+              '• **Two-Phase Commit (2PC) is too slow:** Locking Postgres and Kafka together kills throughput and availability.',
+            ],
+            callout: {
+              type: 'watch-out',
+              title: 'Never Rely on "Best-Effort" Kafka Publish After DB Commit',
+              text: 'Network blips, pod evictions, and OOM kills happen daily. If your business invariant requires both DB state and an event, you need an atomic outbox.',
+            },
+          },
+          {
+            heading: '2. Step-by-Step: How the Transactional Outbox + Debezium CDC Works',
+            body: [
+              '• **Step 1 (Single ACID Transaction):** In PostgreSQL, insert into `orders` AND insert the event into an `outbox_events` table **inside the exact same `BEGIN ... COMMIT` transaction**. Either both succeed or both roll back.',
+              '• **Step 2 (CDC Reads the WAL):** **Debezium** tails PostgreSQL’s Write-Ahead Log (WAL) on `outbox_events` and publishes each new row to Kafka (`orders.events`) with near-zero DB query load.',
+              '• **Step 3 (Idempotent Consumers):** Since CDC guarantees **at-least-once** delivery, consumers deduplicate using `event_id` (e.g., `INSERT ... ON CONFLICT (event_id) DO NOTHING`).',
+            ],
+            codeBlocks: [
+              {
+                title: 'Atomic Order + Outbox Insert (PostgreSQL)',
+                language: 'sql',
+                code: `BEGIN;
+
+INSERT INTO orders (order_id, user_id, total_cents, status)
+VALUES ('ord_901', 'usr_42', 4999, 'PAID');
+
+INSERT INTO outbox_events (event_id, aggregate_id, event_type, payload)
+VALUES (
+  'evt_7712',
+  'ord_901',
+  'OrderCreated',
+  '{"order_id": "ord_901", "user_id": "usr_42", "total_cents": 4999}'::jsonb
+);
+
+COMMIT;`,
+                explanation:
+                  'Both the business row and the outbox event commit atomically in one local ACID transaction—no dual-write race condition.',
+              },
+            ],
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'Won’t the `outbox_events` table grow forever?',
+            a: 'Great catch! You can either **DELETE** processed rows after Debezium reads them (Debezium still sees the `INSERT` in the WAL even if you delete the row right after, or you can use `pg_partman` / daily partitions and `DROP` old outbox partitions).',
+          },
+        ],
+        exercise: {
+          prompt:
+            'How does the Transactional Outbox Pattern guarantee that every committed PostgreSQL order eventually reaches Kafka without 2-Phase Commit?',
+          options: [
+            'By writing the order and the outbox event in the same local DB transaction, then streaming the outbox via CDC (Debezium)',
+            'By sleeping 5 seconds after DB commit and retrying Kafka in Python',
+            'By disabling ACID transactions in PostgreSQL',
+            'By storing Kafka offsets inside browser cookies',
+          ],
+          answer:
+            'By writing the order and the outbox event in the same local DB transaction, then streaming the outbox via CDC (Debezium)',
+          explanation:
+            'A single local ACID transaction guarantees atomicity between state and event, and log-based CDC reliably relays the outbox to Kafka.',
+        },
+        toolbox: [
+          'Avoid **dual-writes** (DB + Kafka) in application code—they always diverge on crashes.',
+          'Write business state + `outbox_events` in **one ACID transaction**, then stream via **Debezium CDC**.',
+          'Make downstream Kafka consumers **idempotent** using `event_id` deduplication.',
+        ],
+      },
     ],
   },
   {
@@ -344,6 +423,96 @@ SELECT COUNT(*), SUM(amount_usd) FROM fact_orders;`,
           'Know the 3 models: **Pooled** (`tenant_id`), **Bridge** (schema-per-tenant), and **Silo** (dedicated DB/KMS).',
           'Use **Hybrid Tiering** (Pooled for SMB + Silo for Enterprise) + **DB-enforced Row-Level Security (RLS)**.',
           'Isolate **noisy neighbors** with separate compute pools and query timeouts.',
+        ],
+      },
+      {
+        id: 'id-distributed-cache-redis',
+        title: 'System Design: Redis Caching Patterns (Cache-Aside, Write-Through & Stampede Fix)',
+        subtitle: 'Cut database load by 95% without serving stale data or crashing on cache misses',
+        readTimeMinutes: 9,
+        storyHook:
+          'Imagine 50,000 fans all refreshing a concert ticket page at 9:00:00 AM—the exact millisecond the Redis cache key expires! All 50,000 requests miss Redis and slam PostgreSQL at once, taking down your site. That’s a **Cache Stampede**, and interviewers love testing how you prevent it.',
+        sections: [
+          {
+            heading: '1. Cache-Aside vs. Write-Through vs. Write-Behind',
+            body: [
+              'Choose your caching strategy based on read/write ratio and consistency needs:',
+            ],
+            tablePreview: {
+              title: 'Redis Caching Strategies Compared',
+              columns: ['Pattern', 'How It Works', 'Best For & Trade-Off'],
+              rows: [
+                ['Cache-Aside (Lazy)', 'App checks Redis → on miss, reads DB & sets Redis with TTL', 'General reads; only caches hot keys, slight stale window until TTL expires'],
+                ['Write-Through', 'App writes to Redis AND DB synchronously together', 'Read-heavy data needing fresh cache; slower writes (2 hops)'],
+                ['Write-Behind (Write-Back)', 'App writes to Redis only; async worker batches writes to DB', 'Ultra-high write throughput (counters/likes); risk of data loss if Redis crashes'],
+              ],
+            },
+          },
+          {
+            heading: '2. Fixing Cache Stampedes, Penetration & Eviction',
+            body: [
+              '• **Cache Stampede (Thundering Herd):** When a hot key expires, thousands of requests hit the DB simultaneously. Fix with a **distributed mutex/lock** (`SET lock:key 1 NX EX 5`) so **only 1 worker** rebuilds the cache while others wait briefly or serve stale-while-revalidate.',
+              '• **Cache Penetration (Non-Existent IDs):** Attackers query `user_id=-999` that isn’t in Redis *or* Postgres, bypassing the cache every time. Fix by caching **null/sentinel values** with a short TTL (`SET user:-999 "NULL" EX 60`) or using a **Bloom Filter**.',
+              '• **Jittered TTLs:** Never expire 10,000 keys at the exact same second—add random jitter (`ttl = 3600 + random(0, 300)`).',
+            ],
+            codeBlocks: [
+              {
+                title: 'Cache-Aside With Distributed Lock + TTL Jitter (Python)',
+                language: 'python',
+                code: `import json, random, time
+
+def get_product(redis_client, db, product_id: str):
+    cache_key = f"product:{product_id}"
+    cached = redis_client.get(cache_key)
+    if cached is not None:
+        return None if cached == "NULL" else json.loads(cached)
+
+    # Acquire short lock so only 1 request rebuilds a hot expired key
+    lock_key = f"lock:{cache_key}"
+    if redis_client.set(lock_key, "1", nx=True, ex=5):
+        try:
+            row = db.fetch_product(product_id)
+            if row is None:
+                redis_client.setex(cache_key, 60, "NULL")  # Prevent penetration
+                return None
+            ttl = 3600 + random.randint(0, 300)  # Jitter prevents mass expiry
+            redis_client.setex(cache_key, ttl, json.dumps(row))
+            return row
+        finally:
+            redis_client.delete(lock_key)
+    else:
+        time.sleep(0.05)
+        return get_product(redis_client, db, product_id)`,
+                explanation:
+                  'Combines Cache-Aside, a Redis `SET NX EX` stampede lock, negative caching (`"NULL"`), and TTL jitter.',
+              },
+            ],
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'Which Redis eviction policy should I pick for a pure cache?',
+            a: 'Use **`allkeys-lru`** (or `allkeys-lfu` for skewed popularity) so Redis automatically evicts cold keys when memory is full instead of throwing `OOM` errors on `SET`.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'A popular Redis key expires at noon and 20,000 concurrent requests hit your PostgreSQL database at the exact same millisecond. What is this called and how do you prevent it?',
+          options: [
+            'Cache Stampede (Thundering Herd) — prevent with a per-key distributed lock (`SET NX EX`) + TTL jitter',
+            'SQL Injection — prevent with CSS sanitization',
+            'Split-Brain — prevent by disabling Redis TTLs',
+            'Cache Warming — prevent by deleting PostgreSQL indexes',
+          ],
+          answer:
+            'Cache Stampede (Thundering Herd) — prevent with a per-key distributed lock (`SET NX EX`) + TTL jitter',
+          explanation:
+            'A single-flight lock (`SET NX EX`) ensures only one worker recomputes the expired key from the DB while jitter spreads out expirations.',
+        },
+        toolbox: [
+          'Use **Cache-Aside** for general workloads and **Write-Through** when cache must stay immediately fresh.',
+          'Prevent **Cache Stampedes** with `SET NX EX` single-flight locks and **TTL jitter**.',
+          'Stop **Cache Penetration** on missing IDs with **short-TTL `"NULL"` values** or a **Bloom Filter**.',
         ],
       },
     ],

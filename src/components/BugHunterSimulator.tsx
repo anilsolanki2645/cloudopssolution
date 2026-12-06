@@ -240,6 +240,70 @@ with DAG("daily_orders", start_date=datetime.now(), schedule="@daily") as dag:
       },
     ],
   },
+  {
+    id: 'bug-k8s-missing-readiness',
+    tech: 'Kubernetes',
+    title: 'Users Get 502 Errors During Rolling Deployments',
+    language: 'YAML',
+    code: `spec:
+  containers:
+    - name: orders-api
+      image: orders-api:v2
+      ports:
+        - containerPort: 8000`,
+    question: 'App takes 8 seconds to load ML models on startup. Why do users get 502 errors during deploys?',
+    options: [
+      {
+        id: 'readiness-probe',
+        label: 'Missing `readinessProbe`—Kubernetes sends traffic the instant the container starts before port 8000 is ready',
+        isCorrect: true,
+        explanation: 'Exact fix! Add an HTTP `readinessProbe` on `/health` so the Service waits until the app finishes warming up.',
+      },
+      {
+        id: 'nodeport',
+        label: 'Change Service type to `NodePort`',
+        isCorrect: false,
+        explanation: 'Service type does not delay traffic until the app finishes booting.',
+      },
+      {
+        id: 'delete-liveness',
+        label: 'Set `replicas: 1`',
+        isCorrect: false,
+        explanation: '1 replica makes zero-downtime rollouts impossible.',
+      },
+    ],
+  },
+  {
+    id: 'bug-sql-not-in-null',
+    tech: 'SQL',
+    title: '`NOT IN` Subquery Silently Returns 0 Rows',
+    language: 'SQL',
+    code: `-- banned_users has 1 row where user_id IS NULL
+SELECT user_id, email
+FROM users
+WHERE user_id NOT IN (SELECT user_id FROM banned_users);`,
+    question: 'Why does this query return ZERO rows even though 10,000 users are not banned?',
+    options: [
+      {
+        id: 'not-exists',
+        label: '`NOT IN` evaluates to `UNKNOWN` if ANY row in the subquery is `NULL`—use `NOT EXISTS` or filter `IS NOT NULL`',
+        isCorrect: true,
+        explanation: 'Classic SQL NULL trap! `x NOT IN (1, NULL)` means `x != 1 AND x != NULL` -> `UNKNOWN`, filtering out every row.',
+      },
+      {
+        id: 'distinct-banned',
+        label: 'Add `ORDER BY user_id`',
+        isCorrect: false,
+        explanation: 'Sorting does not fix NULL three-valued logic in `NOT IN`.',
+      },
+      {
+        id: 'inner-join',
+        label: 'Replace `NOT IN` with `INNER JOIN`',
+        isCorrect: false,
+        explanation: 'An INNER JOIN returns banned users, the opposite of what we want.',
+      },
+    ],
+  },
 ];
 
 interface BugHunterSimulatorProps {

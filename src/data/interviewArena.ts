@@ -265,6 +265,88 @@ auth: 1 errors, avg 310.0ms`,
           'Always add **exponential backoff + jitter** when retrying external APIs.',
         ],
       },
+      {
+        id: 'ia-pyspark-skew-joins-drills',
+        title: 'PySpark Interview Drills: Repartition vs. Coalesce, Broadcast & Skew',
+        subtitle: 'Fix 99%-stuck Spark stages, OOM executors, and tiny-file S3 explosions',
+        readTimeMinutes: 9,
+        storyHook:
+          'You launch a Spark job on 500 GB of data: 199 tasks finish in 8 seconds, and **1 task sits at 99% for 40 minutes before crashing with OOM**. An interviewer asks: *"Why did that happen, and what 3 fixes do you have?"*',
+        sections: [
+          {
+            heading: '1. Repartition vs. Coalesce (The #1 PySpark Interview Question)',
+            body: [
+              '• **`coalesce(n)` (Shrink Only, No Full Shuffle):** Merges existing partitions on the same executor to reduce partition count (e.g., from 1,000 down to 16 before writing to S3). Super fast because it avoids network shuffle, **but cannot increase partitions** and can leave uneven sizes.',
+              '• **`repartition(n)` (Full Network Shuffle):** Uses hash/round-robin shuffle across the cluster to create *n* evenly balanced partitions. Use it when **increasing** partitions or fixing unbalanced partitions before a heavy join/write.',
+            ],
+            tablePreview: {
+              title: 'Repartition vs. Coalesce Cheat Sheet',
+              columns: ['Method', 'Triggers Full Shuffle?', 'Can Increase Partitions?', 'Best Use Case'],
+              rows: [
+                ['`df.coalesce(16)`', 'No (narrow)', 'No', 'Compacting many small partitions before writing Parquet to S3'],
+                ['`df.repartition(200)`', 'Yes (wide)', 'Yes', 'Re-balancing skewed data or scaling parallelism up'],
+                ['`df.repartition("date")`', 'Yes (wide)', 'Yes', 'Aligning partitions to a column before partitioned writes/joins'],
+              ],
+            },
+          },
+          {
+            heading: '2. Broadcast Joins & Fixing Skewed Joins (Salting + AQE)',
+            body: [
+              '• **Broadcast Hash Join (`F.broadcast(small_df)`):** When joining a 1 TB `fact_orders` table with a 50 MB `dim_countries` table, broadcast `dim_countries` to every executor! Zero shuffle on the 1 TB table.',
+              '• **Why Skew Happens:** If 80% of orders have `country_id = "US"` or `user_id = NULL`, one Spark partition gets 80% of the data and OOMs.',
+              '• **Fix 1 — Enable AQE Skew Join (Spark 3+):** `spark.sql.adaptive.enabled=true` and `spark.sql.adaptive.skewJoin.enabled=true` automatically splits oversized partitions at runtime.',
+              '• **Fix 2 — Key Salting (Classic Manual Fix):** Filter out `NULL` keys first, or append a random salt (`0..9`) to the hot key on the big table and explode `0..9` on the small table so the hot key spreads across 10 tasks!',
+            ],
+            codeBlocks: [
+              {
+                title: 'Broadcast Join + AQE Skew Config + Coalesce Write (PySpark)',
+                language: 'python',
+                code: `from pyspark.sql import functions as F
+
+# 1. Enable Adaptive Query Execution (AQE) for automatic skew handling
+spark.conf.set("spark.sql.adaptive.enabled", "true")
+spark.conf.set("spark.sql.adaptive.skewJoin.enabled", "true")
+
+# 2. Broadcast small lookup table (< ~100MB) to avoid shuffling fact_orders
+enriched = fact_orders.join(
+    F.broadcast(dim_countries),
+    on="country_id",
+    how="left"
+)
+
+# 3. Compact partitions without a full shuffle before writing to S3
+enriched.coalesce(32).write.mode("overwrite").parquet("s3://lake/enriched_orders/")`,
+                explanation:
+                  'Broadcast eliminates the 1 TB shuffle, AQE splits skewed partitions automatically, and `coalesce(32)` prevents thousands of tiny S3 files.',
+              },
+            ],
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'Why shouldn’t I call `coalesce(1)` on a 200 GB DataFrame?',
+            a: 'Because `coalesce(1)` forces **all 200 GB onto a single executor core**, causing an instant Out-Of-Memory crash or a 2-hour single-threaded bottleneck! Aim for 128 MB–256 MB per output Parquet file instead.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'You are joining a 800 GB `events` DataFrame with a 15 MB `users_tier` lookup table in PySpark, and want to avoid shuffling the 800 GB table. Which function should you wrap around `users_tier`?',
+          options: [
+            'F.broadcast(users_tier)',
+            'users_tier.coalesce(1)',
+            'users_tier.cache().count()',
+            'F.explode(users_tier)',
+          ],
+          answer: 'F.broadcast(users_tier)',
+          explanation:
+            '`F.broadcast()` sends a copy of the 15 MB table to every executor so Spark performs a map-side Broadcast Hash Join with zero shuffle of the 800 GB table.',
+        },
+        toolbox: [
+          'Use `coalesce(n)` to shrink partitions without a shuffle; use `repartition(n)` to scale up or rebalance.',
+          'Use `F.broadcast(small_df)` to eliminate shuffles when joining large facts with small dimensions.',
+          'Fix **99%-stuck skew tasks** with Spark 3 **AQE Skew Join** (`spark.sql.adaptive.skewJoin.enabled`) or **key salting**.',
+        ],
+      },
     ],
   },
   {
@@ -329,6 +411,87 @@ auth: 1 errors, avg 310.0ms`,
           'Always check `kubectl logs <pod> --previous` and `kubectl describe pod` for `CrashLoopBackOff` / `OOMKilled` (exit 137).',
           'For S3 `AccessDenied`, check IAM Policy + Bucket Policy + KMS Key Policy (`kms:Decrypt`).',
           'Check `df -i` (inodes) and `lsof +L1` (deleted open files) when disk errors contradict `df -h`.',
+        ],
+      },
+      {
+        id: 'ia-cloudops-networking-drills',
+        title: 'Networking Triage Drills: DNS Failures, TLS Cert Errors & Security Groups',
+        subtitle: 'Diagnose "Connection timed out" vs. "Connection refused" vs. "x509" in 60 seconds',
+        readTimeMinutes: 9,
+        storyHook:
+          'A microservice suddenly fails to reach RDS or an internal API. Half the team blames the firewall, the other half blames DNS. Senior CloudOps engineers don’t guess—they isolate **DNS → TCP/Firewall → TLS → App** in 4 exact commands.',
+        sections: [
+          {
+            heading: '1. The 4-Layer Network Triage Ladder',
+            body: [
+              'Always test from the **bottom up** (DNS name → TCP port → TLS handshake → HTTP response):',
+            ],
+            tablePreview: {
+              title: 'CloudOps Network Failure Signatures',
+              columns: ['Error Message', 'Layer Failing', 'First Command & Common Root Cause'],
+              rows: [
+                ['`Could not resolve host` / `NXDOMAIN`', 'Layer 7: DNS', '`dig +short api.internal` or `cat /etc/resolv.conf` — CoreDNS pod down, wrong VPC DNS setting, or missing Private Hosted Zone'],
+                ['`Connection timed out` (hangs 30s)', 'Layer 3/4: Firewall / Route', '`nc -zv host 5432` — **Security Group**, NACL, or missing Route Table / NAT Gateway silently dropping packets'],
+                ['`Connection refused` (instant fail)', 'Layer 4: Process / Port', '`ss -tulpn | grep 5432` — Network reached the host, but **no process is listening** on that port (or bound to `127.0.0.1` instead of `0.0.0.0`)'],
+                ['`x509: certificate signed by unknown authority`', 'Layer 6: TLS', '`openssl s_client -connect host:443 -servername host` — Expired cert, hostname SAN mismatch, or missing intermediate/corporate CA bundle'],
+              ],
+            },
+            callout: {
+              type: 'brain-tip',
+              title: '"Timed Out" vs. "Refused" Tells You Immediately!',
+              text: '**`Connection timed out`** = packets are being silently dropped by a **Security Group, NACL, or missing route**. **`Connection refused`** = packets *reached* the server, so the firewall is open—the app crashed or is listening on the wrong port/interface!',
+            },
+          },
+          {
+            heading: '2. Copy-Paste 60-Second Triage Commands',
+            body: [
+              'Run these four commands inside the failing pod or EC2 instance to pinpoint the exact layer:',
+            ],
+            codeBlocks: [
+              {
+                title: 'DNS → TCP Port → TLS → HTTP Triage Sequence',
+                language: 'bash',
+                code: `# 1. DNS: Does the hostname resolve to the expected IP?
+dig +short orders-db.internal.vpc
+
+# 2. TCP: Is the firewall/Security Group open on port 5432?
+nc -zv -w 3 orders-db.internal.vpc 5432
+
+# 3. TLS: Inspect cert expiry, SANs, and full chain
+openssl s_client -connect api.company.com:443 -servername api.company.com </dev/null 2>/dev/null | openssl x509 -noout -dates -subject
+
+# 4. Full HTTP + TLS timing breakdown
+curl -vI --max-time 5 https://api.company.com/health`,
+                explanation:
+                  'Separating `dig` (DNS), `nc` (TCP/SG), and `openssl s_client` (TLS) tells you in under 15 seconds which team or config needs fixing.',
+              },
+            ],
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'My AWS Security Group allows outbound traffic, and the DB Security Group allows inbound port 5432, so why does it still time out?',
+            a: 'Check two classic culprits: (1) **Network ACLs (NACLs)** are *stateless*—you must allow **ephemeral return ports `1024–65535`** outbound/inbound! (2) Check the **Subnet Route Table** (peering/Transit Gateway route missing).',
+          },
+        ],
+        exercise: {
+          prompt:
+            'Your EC2 app tries to connect to PostgreSQL on port 5432 and fails with `Connection refused` immediately (zero delay). What does that tell you?',
+          options: [
+            'Network & Security Group allowed the packet to reach the host, but PostgreSQL is down or not listening on 0.0.0.0:5432',
+            'An AWS Security Group is silently dropping the packets',
+            'The TLS certificate expired yesterday',
+            'The DNS record does not exist',
+          ],
+          answer:
+            'Network & Security Group allowed the packet to reach the host, but PostgreSQL is down or not listening on 0.0.0.0:5432',
+          explanation:
+            'Security Groups drop packets silently (causing timeouts). An instant `Connection refused` means the OS kernel on the target host actively sent a TCP RST because no process is listening on that port.',
+        },
+        toolbox: [
+          'Triage in order: **DNS (`dig`) → TCP (`nc -zv`) → TLS (`openssl s_client`) → HTTP (`curl -vI`)**.',
+          '**Timed out** = Security Group / NACL / Route Table drop; **Refused** = host reachable, service not listening.',
+          'Remember **NACLs are stateless** (must allow ephemeral ports `1024–65535`), while **Security Groups are stateful**.',
         ],
       },
     ],

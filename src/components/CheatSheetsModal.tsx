@@ -131,6 +131,26 @@ const CHEAT_SHEETS: CheatSheetCategory[] = [
       { cmd: 'gh pr create --fill', desc: 'Open a GitHub Pull Request directly from terminal' },
     ],
   },
+  {
+    id: 'sre-promql',
+    label: 'SRE & PromQL',
+    summary: 'Error Rates, p95 Latency & Error Budgets',
+    items: [
+      { cmd: '100 * (sum(rate(http_requests_total{status=~"5.."}[5m])) / sum(rate(http_requests_total[5m])))', desc: '5xx Error Rate (%) over last 5 minutes' },
+      { cmd: 'histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[5m])) by (le, service))', desc: 'p95 API latency per service' },
+      { cmd: 'kube_pod_container_status_waiting_reason{reason="CrashLoopBackOff"} > 0', desc: 'Alert on pods stuck in CrashLoopBackOff' },
+    ],
+  },
+  {
+    id: 'gcp-databricks',
+    label: 'BigQuery & Databricks',
+    summary: 'BigQuery CLI, Delta OPTIMIZE & Unity Catalog',
+    items: [
+      { cmd: 'bq query --use_legacy_sql=false --dry_run "SELECT * FROM analytics.events WHERE DATE(ts)=\'2026-12-06\'"', desc: 'Estimate BigQuery bytes scanned before paying' },
+      { cmd: 'OPTIMIZE retail.silver_orders; VACUUM retail.silver_orders RETAIN 168 HOURS;', desc: 'Compact small Delta files & clean 7-day-old snapshots' },
+      { cmd: 'DESCRIBE HISTORY retail.silver_orders;', desc: 'Inspect Delta Lake commit audit log & Time Travel versions' },
+    ],
+  },
 ];
 
 interface CheatSheetsModalProps {

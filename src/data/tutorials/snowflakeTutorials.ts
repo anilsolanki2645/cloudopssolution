@@ -1050,4 +1050,207 @@ ALTER ALERT retail_db.monitoring.stale_orders_alert RESUME;`,
       },
     ],
   },
+  {
+    id: 'snowflake-snowpark-container-services',
+    platform: 'Snowflake',
+    category: 'Containers & Compute',
+    difficulty: 'Advanced',
+    durationMinutes: 30,
+    title: 'Run Custom Docker & GPU Workloads Inside Snowflake (SPCS)',
+    summary:
+      'Create an Image Repository, push a custom Docker container, provision a GPU or CPU Compute Pool, and expose a long-running service or SQL function inside Snowflake.',
+    prerequisites: ['Snowflake Enterprise account in a SPCS-supported region', 'Docker CLI and SnowSQL or Snowflake CLI (snow)'],
+    outcome: 'Custom Python/ML microservices running securely inside Snowflake governance boundaries without moving data out.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create Image Repository & Compute Pool',
+        explanation: 'Provision an internal OCI image registry and a dedicated compute pool for container workloads.',
+        language: 'sql',
+        code: `CREATE DATABASE IF NOT EXISTS spcs_db;
+CREATE SCHEMA IF NOT EXISTS spcs_db.apps;
+
+CREATE IMAGE REPOSITORY IF NOT EXISTS spcs_db.apps.model_repo;
+SHOW IMAGE REPOSITORIES IN SCHEMA spcs_db.apps;
+
+CREATE COMPUTE POOL IF NOT EXISTS ml_gpu_pool
+  MIN_NODES = 1
+  MAX_NODES = 2
+  INSTANCE_FAMILY = GPU_NV_S
+  AUTO_SUSPEND_SECS = 300;`,
+        tip: 'Use CPU_X64_XS for lightweight APIs and GPU_NV_S for PyTorch/LLM inference.',
+      },
+      {
+        stepNumber: 2,
+        title: 'Build & Push Docker Image to Snowflake Registry',
+        explanation: 'Authenticate Docker with Snowflake CLI and push your container image to the repository URL.',
+        language: 'bash',
+        code: `snow spcs image-registry login
+docker build --platform linux/amd64 -t my-org-acct.registry.snowflakecomputing.com/spcs_db/apps/model_repo/scorer:v1 .
+docker push my-org-acct.registry.snowflakecomputing.com/spcs_db/apps/model_repo/scorer:v1`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Deploy Service & Call via SQL Service Function',
+        explanation: 'Launch the container service on the compute pool and bind a SQL function to its HTTP endpoint.',
+        language: 'sql',
+        code: `CREATE SERVICE spcs_db.apps.fraud_scorer_svc
+  IN COMPUTE POOL ml_gpu_pool
+  FROM SPECIFICATION $$
+    spec:
+      containers:
+        - name: scorer
+          image: /spcs_db/apps/model_repo/scorer:v1
+          resources:
+            requests:
+              nvidia.com/gpu: 1
+      endpoints:
+        - name: predict
+          port: 8000
+          public: false
+  $$;
+
+CREATE OR REPLACE FUNCTION spcs_db.apps.score_txn(amount FLOAT, country STRING)
+  RETURNS FLOAT
+  SERVICE = spcs_db.apps.fraud_scorer_svc
+  ENDPOINT = predict
+  AS '/score';`,
+      },
+    ],
+  },
+  {
+    id: 'snowflake-budget-cost-attribution',
+    platform: 'Snowflake',
+    category: 'FinOps & Cost',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Track Per-Team & Per-Query Spend With Snowflake Budgets & Tags',
+    summary:
+      'Combine Object Tagging, Snowflake Budgets, and ACCOUNT_USAGE views to attribute credit consumption to business units and alert before monthly spend overruns.',
+    prerequisites: ['ACCOUNTADMIN or BUDGET_ADMIN privileges', 'Active warehouses and databases to tag'],
+    outcome: 'Automated monthly credit budgets and granular chargeback queries by team and cost center.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create Cost-Center Tags & Apply to Warehouses',
+        explanation: 'Define governance tags for team and environment, then attach them to compute warehouses.',
+        language: 'sql',
+        code: `CREATE DATABASE IF NOT EXISTS finops_db;
+CREATE SCHEMA IF NOT EXISTS finops_db.governance;
+
+CREATE TAG IF NOT EXISTS finops_db.governance.cost_center
+  ALLOWED_VALUES 'data-eng', 'ml-platform', 'bi-analytics';
+
+ALTER WAREHOUSE de_wh SET TAG finops_db.governance.cost_center = 'data-eng';
+ALTER WAREHOUSE bi_wh SET TAG finops_db.governance.cost_center = 'bi-analytics';`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Create a Custom Snowflake Budget With Email Alerts',
+        explanation: 'Activate a monthly credit spending limit for a team and attach a Notification Integration.',
+        language: 'sql',
+        code: `CREATE SNOWFLAKE.CORE.BUDGET finops_db.governance.data_eng_budget();
+
+CALL finops_db.governance.data_eng_budget!SET_SPENDING_LIMIT(500);
+CALL finops_db.governance.data_eng_budget!SET_EMAIL_NOTIFICATIONS(
+  'data_ops_email_int',
+  'finops-alerts@acme.io'
+);
+CALL finops_db.governance.data_eng_budget!ADD_RESOURCE(
+  SYSTEM$REFERENCE('WAREHOUSE', 'DE_WH')
+);`,
+        tip: 'Snowflake Budgets evaluate projected spend and notify you before the monthly limit is breached.',
+      },
+      {
+        stepNumber: 3,
+        title: 'Query Monthly Credit Attribution by Tag',
+        explanation: 'Join WAREHOUSE_METERING_HISTORY with TAG_REFERENCES to generate team chargeback reports.',
+        language: 'sql',
+        code: `SELECT
+  tr.tag_value AS cost_center,
+  wm.warehouse_name,
+  ROUND(SUM(wm.credits_used), 2) AS total_credits,
+  ROUND(SUM(wm.credits_used) * 3.00, 2) AS estimated_usd
+FROM SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY wm
+JOIN SNOWFLAKE.ACCOUNT_USAGE.TAG_REFERENCES tr
+  ON tr.object_name = wm.warehouse_name
+  AND tr.domain = 'WAREHOUSE'
+  AND tr.tag_name = 'COST_CENTER'
+WHERE wm.start_time >= DATE_TRUNC('month', CURRENT_DATE())
+GROUP BY 1, 2
+ORDER BY total_credits DESC;`,
+      },
+    ],
+  },
+  {
+    id: 'snowflake-external-network-access',
+    platform: 'Snowflake',
+    category: 'Security & Governance',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Call External REST APIs Safely From Snowflake Python UDFs',
+    summary:
+      'Use Network Rules, Secrets, and External Access Integrations to allow Snowflake Python UDFs to call approved external HTTPS endpoints without exposing API keys.',
+    prerequisites: ['ACCOUNTADMIN or CREATE INTEGRATION privilege', 'External REST API endpoint and API key'],
+    outcome: 'Controlled, auditable outbound API calls from SQL queries with credentials stored in Snowflake Secrets.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create a Network Rule & Secret for the API Endpoint',
+        explanation: 'Whitelist only the exact external hostname and store the API bearer token as a Snowflake Secret.',
+        language: 'sql',
+        code: `CREATE OR REPLACE NETWORK RULE retail_db.silver.fx_api_rule
+  MODE = EGRESS
+  TYPE = HOST_PORT
+  VALUE_LIST = ('api.exchangerate.host:443');
+
+CREATE OR REPLACE SECRET retail_db.silver.fx_api_key
+  TYPE = GENERIC_STRING
+  SECRET_STRING = 'replace-with-real-api-key';`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Create an External Access Integration',
+        explanation: 'Bind the Network Rule and Secret into an External Access Integration for UDF execution.',
+        language: 'sql',
+        code: `CREATE OR REPLACE EXTERNAL ACCESS INTEGRATION fx_api_access_int
+  ALLOWED_NETWORK_RULES = (retail_db.silver.fx_api_rule)
+  ALLOWED_AUTHENTICATION_SECRETS = (retail_db.silver.fx_api_key)
+  ENABLED = TRUE;
+
+GRANT USAGE ON INTEGRATION fx_api_access_int TO ROLE DATA_ENG_ROLE;`,
+        tip: 'Snowflake blocks all outbound traffic by default; only domains listed in ALLOWED_NETWORK_RULES are reachable.',
+      },
+      {
+        stepNumber: 3,
+        title: 'Build & Invoke the Python UDF Using _snowflake Secrets',
+        explanation: 'Read the secret securely at runtime inside a Python UDF and call the external REST API.',
+        language: 'sql',
+        code: `CREATE OR REPLACE FUNCTION retail_db.silver.get_usd_rate(currency STRING)
+  RETURNS FLOAT
+  LANGUAGE PYTHON
+  RUNTIME_VERSION = '3.11'
+  PACKAGES = ('requests')
+  HANDLER = 'fetch_rate'
+  EXTERNAL_ACCESS_INTEGRATIONS = (fx_api_access_int)
+  SECRETS = ('api_key' = retail_db.silver.fx_api_key)
+AS $$
+import _snowflake
+import requests
+
+def fetch_rate(currency: str) -> float:
+    token = _snowflake.get_generic_secret_string('api_key')
+    resp = requests.get(
+        f"https://api.exchangerate.host/latest?base={currency}&symbols=USD",
+        headers={"Authorization": f"Bearer {token}"},
+        timeout=5,
+    )
+    resp.raise_for_status()
+    return float(resp.json()["rates"]["USD"])
+$$;
+
+SELECT retail_db.silver.get_usd_rate('EUR') AS eur_to_usd;`,
+      },
+    ],
+  },
 ];

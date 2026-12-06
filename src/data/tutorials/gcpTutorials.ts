@@ -931,4 +931,152 @@ gcloud dataplex datascans run orders-dq-scan --location=us-central1`,
       },
     ],
   },
+  {
+    id: 'gcp-bigquery-bi-engine',
+    platform: 'GCP',
+    category: 'Performance & FinOps',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Sub-Second BI Acceleration With BigQuery BI Engine Reservations',
+    summary: 'Create a BigQuery BI Engine in-memory reservation, attach preferred tables, and verify accelerated query execution in `INFORMATION_SCHEMA`.',
+    prerequisites: ['BigQuery API enabled', 'BigQuery Admin or Reservation Editor IAM role'],
+    outcome: 'Sub-second dashboard response times for Looker Studio, Tableau, and Power BI without maintaining separate OLAP cubes.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create a Regional BI Engine Capacity Reservation',
+        explanation: 'Allocate in-memory BI Engine capacity in the same region as your BigQuery datasets (`US`).',
+        language: 'bash',
+        code: `bq mk --reservation --location=US --bi_reservation_size=10G`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Pin High-Traffic Fact Tables as Preferred Tables',
+        explanation: 'Restrict BI Engine memory to your most-queried BI tables so ad-hoc scans do not evict dashboard data.',
+        language: 'sql',
+        code: `ALTER BI_CAPACITY \`my-gcp-project.region-us.default\`
+SET OPTIONS (
+  size_gb = 10,
+  preferred_tables = [
+    'my-gcp-project.analytics.fct_orders',
+    'my-gcp-project.analytics.dim_customers'
+  ]
+);`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Verify BI Engine Acceleration & Fallback Reasons',
+        explanation: 'Inspect `INFORMATION_SCHEMA.JOBS` to confirm `bi_engine_statistics.bi_engine_mode` is `FULL` or `PARTIAL`.',
+        language: 'sql',
+        code: `SELECT
+  job_id,
+  bi_engine_statistics.bi_engine_mode,
+  bi_engine_statistics.bi_engine_reasons,
+  total_slot_ms
+FROM \`region-us\`.INFORMATION_SCHEMA.JOBS_BY_PROJECT
+WHERE creation_time >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 1 HOUR)
+  AND bi_engine_statistics IS NOT NULL
+ORDER BY creation_time DESC
+LIMIT 20;`,
+        tip: 'Keep BI Engine preferred tables partitioned and under your reserved GB size to maximize `FULL` acceleration hits.',
+      },
+    ],
+  },
+  {
+    id: 'gcp-vpc-service-controls-perimeter',
+    platform: 'GCP',
+    category: 'Security & Governance',
+    difficulty: 'Advanced',
+    durationMinutes: 30,
+    title: 'Prevent Data Exfiltration With GCP VPC Service Controls',
+    summary: 'Isolate BigQuery and Cloud Storage inside a VPC Service Controls perimeter using dry-run mode before enforcing strict boundaries.',
+    prerequisites: ['Organization-level Access Context Manager Admin role', 'Access Policy ID'],
+    outcome: 'Zero unauthorized data copies or exports outside approved projects and VPC networks.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create an Access Level for Trusted Corporate IPs',
+        explanation: 'Define `trusted-ips.yaml` so analysts on your corporate VPN can still reach protected datasets.',
+        language: 'bash',
+        code: `cat <<'EOF' > trusted-ips.yaml
+- ipSubnetworks:
+  - 203.0.113.0/24
+EOF
+
+gcloud access-context-manager levels create corp_vpn_access \\
+  --policy=123456789012 \\
+  --title="Corporate VPN Access" \\
+  --basic-level-spec=trusted-ips.yaml`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Create a Dry-Run Service Perimeter Around BigQuery & GCS',
+        explanation: 'Test perimeter rules in dry-run mode first so existing pipelines are logged rather than broken.',
+        language: 'bash',
+        code: `gcloud access-context-manager perimeters dry-run create analytics_perimeter \\
+  --policy=123456789012 \\
+  --title="Analytics Data Perimeter" \\
+  --perimeter-resources="projects/987654321000" \\
+  --perimeter-restricted-services="bigquery.googleapis.com,storage.googleapis.com" \\
+  --perimeter-access-levels="accessPolicies/123456789012/accessLevels/corp_vpn_access"`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Audit Dry-Run Violations & Enforce the Perimeter',
+        explanation: 'Review Cloud Audit Logs for `vpcServiceControlsUniqueIdentifier` violations, then promote dry-run to enforced.',
+        language: 'bash',
+        code: `gcloud logging read 'protoPayload.metadata.@type="type.googleapis.com/google.cloud.audit.VpcServiceControlAuditMetadata" AND protoPayload.metadata.dryRun=true' --limit=20
+
+gcloud access-context-manager perimeters dry-run enforce analytics_perimeter --policy=123456789012`,
+        tip: 'Always run VPC Service Controls in dry-run mode for at least 7 days in production before enforcing.',
+      },
+    ],
+  },
+  {
+    id: 'gcp-pubsub-dead-letter-topics',
+    platform: 'GCP',
+    category: 'Streaming & Analytics',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Handle Poison Messages Safely With Pub/Sub Dead-Letter Topics',
+    summary: 'Configure a Pub/Sub subscription with max delivery attempts and a dead-letter topic so malformed events never block your streaming pipeline.',
+    prerequisites: ['Google Cloud Project with Pub/Sub API enabled', 'Project number for IAM bindings'],
+    outcome: 'Resilient Pub/Sub consumption that isolates poison messages for replay and alerting.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create Main & Dead-Letter Topics With Inspection Subscription',
+        explanation: 'Create the primary topic, a dedicated dead-letter topic (DLT), and a pull subscription on the DLT.',
+        language: 'bash',
+        code: `gcloud pubsub topics create orders-events
+gcloud pubsub topics create orders-events-dlq
+gcloud pubsub subscriptions create orders-events-dlq-sub --topic=orders-events-dlq`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Grant Pub/Sub Service Agent Required DLT Permissions',
+        explanation: 'Allow the Pub/Sub service agent to publish to the DLT and acknowledge failed messages on the main subscription.',
+        language: 'bash',
+        code: `PROJECT_NUMBER=$(gcloud projects describe my-gcp-project --format="value(projectNumber)")
+PUBSUB_SA="service-\${PROJECT_NUMBER}@gcp-sa-pubsub.iam.gserviceaccount.com"
+
+gcloud pubsub topics add-iam-policy-binding orders-events-dlq \\
+  --member="serviceAccount:\${PUBSUB_SA}" \\
+  --role="roles/pubsub.publisher"`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Attach the Dead-Letter Policy to the Main Subscription',
+        explanation: 'Forward messages to `orders-events-dlq` after 5 failed delivery attempts and inspect any trapped events.',
+        language: 'bash',
+        code: `gcloud pubsub subscriptions create orders-worker-sub \\
+  --topic=orders-events \\
+  --dead-letter-topic=orders-events-dlq \\
+  --max-delivery-attempts=5
+
+gcloud pubsub subscriptions pull orders-events-dlq-sub --limit=10 --auto-ack`,
+        tip: 'Set up a Cloud Monitoring alert on `pubsub.googleapis.com/topic/send_message_operation_count` for `orders-events-dlq` so poison pills page on-call immediately.',
+      },
+    ],
+  },
 ];

@@ -892,4 +892,148 @@ WHERE ingested_at >= CURRENT_TIMESTAMP() - INTERVAL 24 HOURS;`,
       },
     ],
   },
+  {
+    id: 'databricks-workflows-repair-run',
+    platform: 'Databricks',
+    category: 'Orchestration & FinOps',
+    difficulty: 'Intermediate',
+    durationMinutes: 15,
+    title: 'Save Compute by Repairing Failed Tasks Only in Databricks Workflows',
+    summary: 'Resume multi-task Databricks Workflow runs from the exact failed tasks and their downstream dependents without re-running succeeded upstream stages.',
+    prerequisites: ['Databricks Workspace with an existing multi-task Job', 'Databricks CLI v0.200+'],
+    outcome: 'Faster incident recovery and lower DBU spend by skipping already-succeeded upstream tasks.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Inspect a Failed Job Run to Identify Failed Tasks',
+        explanation: 'List recent runs and pull the exact `run_id` and failed `task_key` values.',
+        language: 'bash',
+        code: `databricks jobs list-runs --job-id 482910 --limit 5 --output json
+databricks jobs get-run 9012345 --output json`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Repair Only the Failed Task & Downstream Dependents',
+        explanation: 'Pass `--rerun-tasks` (or `--rerun-all-failed-tasks`) to `databricks jobs repair-run` with `latest_repair_id` if repairing again.',
+        language: 'bash',
+        code: `databricks jobs repair-run --json '{
+  "run_id": 9012345,
+  "rerun_all_failed_tasks": true,
+  "rerun_dependent_tasks": true
+}'`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Override Parameters During a Repair Run',
+        explanation: 'Pass updated `job_parameters` when the failure was caused by a bad date window or batch size.',
+        language: 'bash',
+        code: `databricks jobs repair-run --json '{
+  "run_id": 9012345,
+  "rerun_tasks": ["silver_orders_transform"],
+  "rerun_dependent_tasks": true,
+  "job_parameters": {
+    "batch_date": "2026-12-06",
+    "max_shuffle_partitions": "200"
+  }
+}'`,
+        tip: 'Design each Databricks Workflow task to be idempotent (e.g., `MERGE INTO` or `replaceWhere`) so repair runs never create duplicate rows.',
+      },
+    ],
+  },
+  {
+    id: 'databricks-unity-row-column-masks',
+    platform: 'Databricks',
+    category: 'Governance',
+    difficulty: 'Intermediate',
+    durationMinutes: 25,
+    title: 'Row Filters & Column Masking Functions in Databricks Unity Catalog',
+    summary: 'Enforce fine-grained row-level security and dynamic PII column masking directly on Unity Catalog Delta tables using SQL UDFs.',
+    prerequisites: ['Unity Catalog enabled workspace', 'Databricks Runtime 12.2 LTS+ or SQL Warehouse'],
+    outcome: 'Centralized row and column access controls that apply automatically across notebooks, SQL Warehouses, and BI tools.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create a Row Filter SQL Function',
+        explanation: 'Restrict non-admin users to rows matching their assigned `region` group.',
+        language: 'sql',
+        code: `CREATE OR REPLACE FUNCTION retail.security.filter_by_region(region_col STRING)
+RETURNS BOOLEAN
+RETURN IF(IS_ACCOUNT_GROUP_MEMBER('global_admins'), TRUE,
+  (region_col = 'US' AND IS_ACCOUNT_GROUP_MEMBER('analysts_us')) OR
+  (region_col = 'EU' AND IS_ACCOUNT_GROUP_MEMBER('analysts_eu'))
+);`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Create a Dynamic Column Masking Function for Email PII',
+        explanation: 'Return the raw email only to `pii_authorized` members and redact it for everyone else.',
+        language: 'sql',
+        code: `CREATE OR REPLACE FUNCTION retail.security.mask_email(email STRING)
+RETURNS STRING
+RETURN CASE
+  WHEN IS_ACCOUNT_GROUP_MEMBER('pii_authorized') THEN email
+  ELSE CONCAT('***@', SPLIT_PART(email, '@', 2))
+END;`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Attach Both Policies to the Unity Catalog Table',
+        explanation: 'Bind the row filter and column mask directly to `retail.gold.customers`.',
+        language: 'sql',
+        code: `ALTER TABLE retail.gold.customers
+SET ROW FILTER retail.security.filter_by_region ON (region);
+
+ALTER TABLE retail.gold.customers
+ALTER COLUMN email SET MASK retail.security.mask_email;`,
+        tip: 'Test both functions with `SELECT * FROM retail.gold.customers LIMIT 10` using a non-privileged test group before rolling out.',
+      },
+    ],
+  },
+  {
+    id: 'databricks-cluster-policies-finops',
+    platform: 'Databricks',
+    category: 'FinOps',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Enforce Cluster Size, Spot & Auto-Termination via Cluster Policies',
+    summary: 'Prevent runaway DBU costs by locking down node types, max worker counts, spot instances, and idle auto-termination with Unity/Workspace Cluster Policies.',
+    prerequisites: ['Databricks Workspace Admin permissions', 'Databricks CLI configured'],
+    outcome: 'Guardrailed self-service compute that blocks oversized clusters and idle VMs automatically.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Define a FinOps Cluster Policy JSON Specification',
+        explanation: 'Restrict workers to 2-8 nodes, enforce 30-minute auto-termination, and require Photon-compatible instance families.',
+        language: 'bash',
+        code: `cat <<'EOF' > finops-policy.json
+{
+  "name": "Analytics Engineering Guardrail",
+  "definition": "{\"autotermination_minutes\":{\"type\":\"range\",\"minValue\":10,\"maxValue\":45,\"defaultValue\":30},\"autoscale.min_workers\":{\"type\":\"fixed\",\"value\":1},\"autoscale.max_workers\":{\"type\":\"range\",\"minValue\":1,\"maxValue\":8,\"defaultValue\":4},\"node_type_id\":{\"type\":\"allowlist\",\"values\":[\"i3.xlarge\",\"i3.2xlarge\"],\"defaultValue\":\"i3.xlarge\"},\"aws_attributes.availability\":{\"type\":\"fixed\",\"value\":\"SPOT_WITH_FALLBACK\"}}"
+}
+EOF`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Create the Cluster Policy via Databricks CLI',
+        explanation: 'Deploy the policy and capture the returned `policy_id` for team permissions.',
+        language: 'bash',
+        code: `databricks cluster-policies create --json @finops-policy.json`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Grant `CAN_USE` Permission to the Data Engineering Group',
+        explanation: 'Assign the policy to your engineering group and revoke unrestricted cluster creation.',
+        language: 'bash',
+        code: `databricks permissions update cluster-policies 001A2B3C4D5E6F70 --json '{
+  "access_control_list": [
+    {
+      "group_name": "data-engineers",
+      "permission_level": "CAN_USE"
+    }
+  ]
+}'`,
+        tip: 'Pair Cluster Policies with `custom_tags` (`cost_center`, `team`) so every DBU flows cleanly into `system.billing.usage` chargeback reports.',
+      },
+    ],
+  },
 ];

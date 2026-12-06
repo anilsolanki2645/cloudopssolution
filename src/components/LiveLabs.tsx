@@ -184,6 +184,22 @@ const SQL_CHALLENGES: SqlChallenge[] = [
     expectedRowsJson: JSON.stringify([[3]]),
     hint: 'Use SELECT COUNT(*) FROM drink_info WHERE calories <= 50.',
   },
+  {
+    id: 'sql-ch7',
+    title: 'Challenge 7: Average Current Salary',
+    prompt: 'Return `ROUND(AVG(salary), 0)` from `job_current` (single row, single column).',
+    starterSql: `SELECT ROUND(AVG(salary), 0)\nFROM job_current;`,
+    expectedRowsJson: JSON.stringify([[95667]]),
+    hint: 'Use SELECT ROUND(AVG(salary), 0) FROM job_current.',
+  },
+  {
+    id: 'sql-ch8',
+    title: 'Challenge 8: Highest-Rated Doughnut Shop',
+    prompt: 'Return `location` from `doughnut_ratings` for the highest `rating` (`ORDER BY rating DESC LIMIT 1`).',
+    starterSql: `SELECT location\nFROM doughnut_ratings\nORDER BY rating DESC\nLIMIT 1;`,
+    expectedRowsJson: JSON.stringify([['Krispy King']]),
+    hint: 'Order by rating DESC and LIMIT 1.',
+  },
 ];
 
 interface PythonChallenge {
@@ -243,6 +259,22 @@ const PYTHON_CHALLENGES: PythonChallenge[] = [
     starterCode: `services = [("auth", 45), ("db", 210), ("cache", 12)]\nslowest = sorted(services, key=lambda x: x[1], reverse=True)[0][0]\nprint(slowest)`,
     expectedStdout: 'db',
     hint: 'Use sorted(..., key=lambda x: x[1], reverse=True)[0][0].',
+  },
+  {
+    id: 'py-ch7',
+    title: 'Challenge 7: Parse Clean Domain Name',
+    prompt: 'Extract and print the lowercase domain (`example.com`) from `"  Alice@Example.COM  "`.',
+    starterCode: `email = "  Alice@Example.COM  "\nprint(email.strip().split("@")[1].lower())`,
+    expectedStdout: 'example.com',
+    hint: 'Use .strip().split("@")[1].lower().',
+  },
+  {
+    id: 'py-ch8',
+    title: 'Challenge 8: Merge Config Dictionaries',
+    prompt: 'Merge `defaults = {"retries": 3, "timeout": 10}` with `override = {"timeout": 30}` and print `merged["timeout"]`.',
+    starterCode: `defaults = {"retries": 3, "timeout": 10}\noverride = {"timeout": 30}\nmerged = {**defaults, **override}\nprint(merged["timeout"])`,
+    expectedStdout: '30',
+    hint: 'Use {**defaults, **override} or defaults | override.',
   },
 ];
 

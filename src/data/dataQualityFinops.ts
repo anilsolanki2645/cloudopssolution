@@ -249,6 +249,87 @@ if abs(z_score) > 3.0:
           'Enforce **Backward Compatibility** in Kafka Schema Registry by always giving new fields a `default`.',
         ],
       },
+      {
+        id: 'dqf-schema-evolution-compat',
+        title: 'Avro/Protobuf & Iceberg Schema Evolution Without Breaking Consumers',
+        subtitle: 'Add, widen, and deprecate columns safely across Kafka streams and Lakehouse tables',
+        readTimeMinutes: 9,
+        storyHook:
+          'A backend engineer renames `user_id` to `account_id` in a Kafka event and pushes to prod. Five minutes later, **12 Spark streaming jobs and the Snowflake sink crash with `SchemaParseException`**. Here is how safe schema evolution prevents 2 AM pages.',
+        sections: [
+          {
+            heading: '1. Avro / Protobuf Compatibility Modes in Schema Registry',
+            body: [
+              'When producers and consumers deploy independently, **Schema Registry** blocks breaking changes at CI/publish time using compatibility rules:',
+            ],
+            tablePreview: {
+              title: 'Schema Registry Compatibility Matrix',
+              columns: ['Mode', 'Who Upgrades First?', 'Safe Changes Allowed'],
+              rows: [
+                ['`BACKWARD` (Default)', 'Consumers upgrade first', 'Add optional field WITH `default`, delete field'],
+                ['`FORWARD`', 'Producers upgrade first', 'Add optional field, delete optional field (that had a default)'],
+                ['`FULL`', 'Any order (rolling deploys)', 'Only add/delete **optional fields WITH `default`** — safest for Kafka!'],
+              ],
+            },
+            callout: {
+              type: 'watch-out',
+              title: 'The 3 Forbidden Breaking Changes (Even in `FULL` Mode)',
+              text: '1) **Renaming a field** directly (add the new optional field, dual-write, then deprecate the old one). 2) **Narrowing types** (`BIGINT` → `INT` or `STRING` → `INT`). 3) **Adding a required field without a `default`**.',
+            },
+          },
+          {
+            heading: '2. Why Apache Iceberg Handles Column Renames Safely (Field IDs!)',
+            body: [
+              '• **Hive/Parquet by Name or Position Breaks:** Traditional Hive tables map columns by name or position, so renaming a column makes old Parquet files return `NULL` or corrupt data.',
+              '• **Iceberg Uses Unique Column IDs:** Every Iceberg column has an immutable integer ID (`1: user_id`, `2: email`). Renaming `user_id` → `account_id` only updates the metadata name for ID `1`—**zero Parquet rewrites**, and Time Travel still works!',
+              '• **Safe Type Widening:** Iceberg also allows lossless widening (`int` → `long`, `float` → `double`, `decimal(9,2)` → `decimal(18,2)`) without rewriting files.',
+            ],
+            codeBlocks: [
+              {
+                title: 'Safe Avro Evolution + Iceberg Schema Evolution (SQL)',
+                language: 'sql',
+                code: `-- Avro rule: Always add new fields with ["null", "string"] and "default": null
+-- In Apache Iceberg, column IDs make metadata-only evolution instant:
+
+-- 1. Safe: Add an optional column (old Parquet files return NULL)
+ALTER TABLE prod.lake.orders ADD COLUMN currency STRING;
+
+-- 2. Safe in Iceberg: Metadata-only rename (preserves underlying Field ID!)
+ALTER TABLE prod.lake.orders RENAME COLUMN user_id TO account_id;
+
+-- 3. Safe in Iceberg: Lossless type widening
+ALTER TABLE prod.lake.orders ALTER COLUMN amount TYPE DECIMAL(18, 2);`,
+                explanation:
+                  'Iceberg tracks columns by immutable Field ID rather than name/position, making renames and safe type widening instant metadata operations.',
+              },
+            ],
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'In Avro, if I write `"type": ["null", "string"]`, is that enough for `FULL` compatibility?',
+            a: 'Almost—you **must also** include `"default": null`! Without `"default": null`, Avro treats the field as required during deserialization and rejects old messages that lack it.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'Your Kafka topic uses Schema Registry in `FULL` compatibility mode. A producer needs to add a new `discount_code` field without breaking existing or upgraded consumers. What must the Avro field include?',
+          options: [
+            'A union type `["null", "string"]` AND `"default": null`',
+            'A required `"string"` type with no default value',
+            'Deleting an existing primary key column in the same commit',
+            'Disabling Schema Registry validation in production',
+          ],
+          answer: 'A union type `["null", "string"]` AND `"default": null`',
+          explanation:
+            'In Avro `FULL` compatibility, new fields must be optional (`["null", ...]`) and specify a `"default"` so both old and new schemas can read each other’s data.',
+        },
+        toolbox: [
+          'Use **`FULL` compatibility** in Schema Registry for rolling deployments: always add `["null", T]` with `"default": null`.',
+          'Never rename or narrow types in-place in Avro/Protobuf—use **expand-and-contract** (add new field, migrate, deprecate).',
+          'In **Apache Iceberg**, unique **Field IDs** make `ADD COLUMN`, `RENAME COLUMN`, and lossless type widening instant metadata updates.',
+        ],
+      },
     ],
   },
   {
@@ -672,6 +753,85 @@ CALL prod.system.expire_snapshots(
           'Use **HMAC-SHA256 with a secret pepper** (never unsalted SHA-256) for pseudonymized joins.',
           'Use **Vaulted Tokenization / Crypto-Shredding** to erase a user in O(1) without rewriting TB-scale Parquet.',
           'In **Iceberg/Delta**, always follow `DELETE` with **`expire_snapshots`** to purge historical S3 files.',
+        ],
+      },
+      {
+        id: 'dqf-sbom-secrets-precommit',
+        title: 'SBOMs, Pre-Commit Secret Hooks & Least-Privilege CI Pipelines',
+        subtitle: 'Stop leaked API keys before `git push` and know every package inside your containers',
+        readTimeMinutes: 9,
+        storyHook:
+          'A new zero-day CVE drops in a transitive Python library (`urllib3`). Your CISO asks in Slack: *"Which of our 40 microservices and Airflow images run that exact version?"* Without an **SBOM**, you’re grepping 40 repos by hand. With an SBOM, you answer in 5 seconds.',
+        sections: [
+          {
+            heading: '1. Shift Left: Pre-Commit Secret Hooks (Gitleaks)',
+            body: [
+              'Once an AWS key or DB password hits `git push`, bots scrape public repos in **under 10 seconds**—and even `git commit --amend` leaves the secret in Git history!',
+              '• **Pre-Commit Hooks (`gitleaks` / `detect-secrets`):** Run locally on `git commit` to block `.env` files, AWS keys (`AKIA...`), and private PEM keys *before* they ever enter your commit history.',
+              '• **Defense in Depth:** Pair local pre-commit hooks with **GitHub Push Protection** (server-side block) so even `--no-verify` cannot push a leaked secret.',
+            ],
+          },
+          {
+            heading: '2. SBOMs (CycloneDX / SPDX) & Least-Privilege CI Pipelines',
+            body: [
+              '• **What is an SBOM?** A **Software Bill of Materials** is a machine-readable ingredient list (JSON in **CycloneDX** or **SPDX** format) of every OS package, Python wheel, and npm library inside your build or Docker image.',
+              '• **Least-Privilege CI (`permissions:`):** By default, older GitHub Actions `GITHUB_TOKEN`s had broad write access. Always set `permissions: contents: read` at the workflow top level and grant `id-token: write` or `packages: write` **only** to the exact job that needs it, and **pin third-party actions to a full commit SHA**!',
+            ],
+            codeBlocks: [
+              {
+                title: '.pre-commit-config.yaml + Least-Privilege SBOM CI Job',
+                language: 'bash',
+                code: `# .pre-commit-config.yaml (blocks secrets locally before git commit)
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.21.2
+    hooks:
+      - id: gitleaks
+
+# --- In .github/workflows/ci.yml ---
+# Default read-only token at workflow root (least privilege!)
+permissions:
+  contents: read
+
+jobs:
+  sbom-and-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2 pinned by SHA
+      - name: Generate CycloneDX SBOM with Syft
+        run: syft dir:. -o cyclonedx-json=sbom.cdx.json
+      - name: Scan SBOM for CRITICAL CVEs with Grype
+        run: grype sbom:./sbom.cdx.json --fail-on critical`,
+                explanation:
+                  'Gitleaks stops secrets at commit time, SHA-pinned actions prevent supply-chain hijacking, and Syft + Grype generate and audit an SBOM.',
+              },
+            ],
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'Why pin GitHub Actions to a 40-character commit SHA instead of `@v4`?',
+            a: 'Git tags like `@v4` are **mutable**—if an upstream action maintainer’s account is compromised, they can move `@v4` to malicious code. A full commit SHA is **immutable**!',
+          },
+        ],
+        exercise: {
+          prompt:
+            'Why do security teams generate a CycloneDX/SPDX SBOM during CI builds and pin GitHub Actions to full commit SHAs?',
+          options: [
+            'SBOMs provide an auditable inventory to quickly find vulnerable dependencies, and commit SHAs prevent mutable-tag supply-chain attacks',
+            'SBOMs automatically encrypt PostgreSQL rows with KMS',
+            'Commit SHAs make Docker images bypass Trivy scans',
+            'Pre-commit hooks replace the need for AWS IAM roles',
+          ],
+          answer:
+            'SBOMs provide an auditable inventory to quickly find vulnerable dependencies, and commit SHAs prevent mutable-tag supply-chain attacks',
+          explanation:
+            'An SBOM inventories every direct and transitive dependency for rapid CVE triage, while pinning actions to immutable commit SHAs protects CI from tag-hijacking.',
+        },
+        toolbox: [
+          'Block leaked keys before commit with **pre-commit (`gitleaks`)** + **GitHub Push Protection**.',
+          'Generate a **CycloneDX/SPDX SBOM** (`syft`) in CI so you can audit zero-day CVEs across all services instantly.',
+          'Enforce **least-privilege `permissions: contents: read`** and **pin third-party CI actions to immutable commit SHAs**.',
         ],
       },
     ],

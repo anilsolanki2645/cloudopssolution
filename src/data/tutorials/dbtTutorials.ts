@@ -926,4 +926,154 @@ dbt run --select tag:finance,config.materialized:incremental`,
       },
     ],
   },
+  {
+    id: 'dbt-semantic-layer-metrics-exports',
+    platform: 'dbt',
+    category: 'Semantic Layer',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Schedule Pre-Aggregated KPI Exports With dbt Saved Queries',
+    summary: 'Define reusable `saved_queries` in MetricFlow and materialize pre-aggregated KPI tables into your warehouse on a schedule.',
+    prerequisites: ['dbt project with MetricFlow semantic models configured', 'dbt Cloud or MetricFlow CLI'],
+    outcome: 'Consistent, governed KPI tables exported directly to BI tools without duplicating metric SQL.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Define a `saved_query` With Exports in `saved_queries.yml`',
+        explanation: 'Combine governed metrics, dimensions, and an `exports:` block that writes results as a warehouse table.',
+        language: 'sql',
+        code: `-- models/marts/metrics/saved_queries.yml
+-- saved_queries:
+--   - name: weekly_revenue_by_region
+--     description: "Pre-aggregated weekly revenue and order count by region"
+--     query_params:
+--       metrics:
+--         - total_revenue
+--         - order_count
+--       group_by:
+--         - "Dimension('customer__region')"
+--         - "TimeDimension('metric_time', 'week')"
+--       where:
+--         - "{{ TimeDimension('metric_time', 'day') }} >= '2026-01-01'"
+--     exports:
+--       - name: fct_weekly_revenue_by_region
+--         config:
+--           export_as: table
+--           schema: bi_exports`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Validate the Saved Query Locally With MetricFlow CLI',
+        explanation: 'Preview the generated SQL and returned rows before scheduling the export.',
+        language: 'bash',
+        code: `mf validate-configs
+mf query --saved-query weekly_revenue_by_region --explain`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Materialize the Export Table Into Your Warehouse',
+        explanation: 'Run `dbt sl export` (or trigger via dbt Cloud job) to populate `bi_exports.fct_weekly_revenue_by_region`.',
+        language: 'bash',
+        code: `dbt sl export --saved-query weekly_revenue_by_region`,
+        tip: 'Use `export_as: view` for low-latency exploration or `export_as: table` for executive dashboards with high concurrency.',
+      },
+    ],
+  },
+  {
+    id: 'dbt-docs-custom-blocks',
+    platform: 'dbt',
+    category: 'Documentation',
+    difficulty: 'Beginner',
+    durationMinutes: 15,
+    title: 'Write Rich Markdown Model Descriptions With dbt Docs Blocks',
+    summary: 'Keep `schema.yml` clean by moving multi-line business definitions, caveats, and formulas into reusable `{% docs %}` markdown files.',
+    prerequisites: ['Existing dbt project with models and YAML schema files'],
+    outcome: 'Maintainable, rich documentation rendered cleanly in `dbt docs generate` and `dbt docs serve`.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create a Reusable Docs Block Markdown File',
+        explanation: 'Store long-form markdown explanations inside `models/marts/_docs.md` using `{% docs %}` tags.',
+        language: 'sql',
+        code: `-- models/marts/_docs.md
+{% docs fct_orders_overview %}
+### Orders Fact Table (\`fct_orders\`)
+Contains one row per completed or refunded customer order.
+
+**Business Rules:**
+- Excludes internal QA test accounts (\`is_test_account = false\`).
+- Net revenue equals \`gross_amount - discount_amount - refunded_amount\`.
+- Refreshed hourly via incremental merge.
+{% enddocs %}`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Reference the Docs Block Inside `schema.yml`',
+        explanation: 'Use `{{ doc("fct_orders_overview") }}` in any model or column description.',
+        language: 'sql',
+        code: `-- models/marts/schema.yml
+-- models:
+--   - name: fct_orders
+--     description: '{{ doc("fct_orders_overview") }}'
+--     columns:
+--       - name: net_revenue_usd
+--         description: '{{ doc("net_revenue_definition") }}'`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Compile & Preview the Updated dbt Documentation Site',
+        explanation: 'Generate `catalog.json` and `manifest.json` and launch the local docs server.',
+        language: 'bash',
+        code: `dbt docs generate
+dbt docs serve --port 8081`,
+        tip: 'Share a single `{% docs %}` block across multiple status or currency columns so definitions never drift between models.',
+      },
+    ],
+  },
+  {
+    id: 'dbt-elementary-observability',
+    platform: 'dbt',
+    category: 'Observability',
+    difficulty: 'Intermediate',
+    durationMinutes: 25,
+    title: 'Monitor Data Anomaly & Test History With Elementary + dbt',
+    summary: 'Install the Elementary dbt package to persist test results, detect volume and freshness anomalies, and generate an interactive HTML observability report.',
+    prerequisites: ['dbt project connected to Snowflake, BigQuery, Databricks, or Postgres', 'Python 3.9+'],
+    outcome: 'Automated historical test tracking, anomaly detection, and shareable data health dashboards.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Add `elementary` to `packages.yml` & Configure Its Schema',
+        explanation: 'Install the package and route Elementary metadata tables to a dedicated `elementary` schema.',
+        language: 'sql',
+        code: `-- packages.yml
+-- packages:
+--   - package: elementary-data/elementary
+--     version: 0.16.1
+
+-- dbt_project.yml
+-- models:
+--   elementary:
+--     +schema: elementary`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Install Dependencies & Add Volume Anomaly Tests',
+        explanation: 'Run `dbt deps`, build Elementary models, and attach `elementary.volume_anomalies` to a critical table.',
+        language: 'bash',
+        code: `dbt deps
+dbt run --select elementary
+dbt test --select fct_orders`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Generate the Interactive Elementary Observability Report',
+        explanation: 'Install `elementary-data` CLI and export a self-contained HTML report with test history and lineage.',
+        language: 'bash',
+        code: `pip install elementary-data
+edr report --file-path ./target/elementary_report.html`,
+        tip: 'Run `edr monitor` in CI or a scheduled GitHub Action to send Slack alerts whenever a schema change or volume anomaly is detected.',
+      },
+    ],
+  },
 ];

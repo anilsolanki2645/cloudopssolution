@@ -997,4 +997,185 @@ securityresources
       },
     ],
   },
+  {
+    id: 'azure-synapse-link-sql-server',
+    platform: 'Azure',
+    category: 'Streaming & CDC',
+    difficulty: 'Intermediate',
+    durationMinutes: 25,
+    title: 'Zero-ETL Near-Real-Time Replication With Azure Synapse Link for SQL',
+    summary:
+      'Replicate operational tables from Azure SQL Database into an Azure Synapse Dedicated SQL Pool continuously without building or scheduling ADF pipelines.',
+    prerequisites: ['Azure SQL Database (S0 or higher)', 'Azure Synapse Workspace with Dedicated SQL Pool and ADLS Gen2 staging'],
+    outcome: 'Near-real-time analytical copies of transactional SQL tables ready for BI queries in Synapse.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Enable System-Assigned Managed Identity & Change Feed Prep',
+        explanation: 'Ensure the source Azure SQL logical server has a Managed Identity and a primary key on each replicated table.',
+        language: 'sql',
+        code: `-- Run on source Azure SQL Database
+ALTER TABLE dbo.Orders
+  ADD CONSTRAINT PK_Orders PRIMARY KEY CLUSTERED (OrderId);
+
+-- Verify database compatibility and permissions
+SELECT name, compatibility_level FROM sys.databases WHERE name = DB_NAME();`,
+        tip: 'Every table replicated by Azure Synapse Link for SQL must have a primary key.',
+      },
+      {
+        stepNumber: 2,
+        title: 'Create Landing Zone Storage & Grant Synapse Identity Access',
+        explanation: 'Provision an ADLS Gen2 container for Synapse Link micro-batches and assign Storage Blob Data Contributor.',
+        language: 'bash',
+        code: `az storage container create \\
+  --account-name acmesynapselanding \\
+  --name synapselink \\
+  --auth-mode login
+
+az role assignment create \\
+  --assignee-object-id 11111111-2222-3333-4444-555555555555 \\
+  --role "Storage Blob Data Contributor" \\
+  --scope "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-data-platform/providers/Microsoft.Storage/storageAccounts/acmesynapselanding"`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Verify Replicated Table Latency in Synapse Dedicated Pool',
+        explanation: 'Query the target table and Synapse Link DMV to confirm continuous change synchronization.',
+        language: 'sql',
+        code: `-- Run on target Synapse Dedicated SQL Pool
+SELECT COUNT(*) AS replicated_rows, MAX(ModifiedAt) AS latest_txn
+FROM dbo.Orders;
+
+SELECT table_name, status, last_processed_time
+FROM sys.dm_change_feed_log_scan_sessions;`,
+      },
+    ],
+  },
+  {
+    id: 'azure-data-share-external',
+    platform: 'Azure',
+    category: 'Security & Governance',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Governed External Data Sharing With Azure Data Share',
+    summary:
+      'Share ADLS Gen2 datasets with external partner organizations using snapshot or in-place Azure Data Share invitations with scheduled syncs and instant revocation.',
+    prerequisites: ['Azure subscription with Microsoft.DataShare provider registered', 'ADLS Gen2 account with curated data'],
+    outcome: 'Auditable, partner-scoped data sharing without managing SAS tokens or SFTP servers.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create an Azure Data Share Account & Share Definition',
+        explanation: 'Register the DataShare resource provider and create a share account for outbound partner feeds.',
+        language: 'bash',
+        code: `az provider register --namespace Microsoft.DataShare
+
+az datashare account create \\
+  --resource-group rg-data-platform \\
+  --name acme-partner-share \\
+  --location eastus
+
+az datashare create \\
+  --resource-group rg-data-platform \\
+  --account-name acme-partner-share \\
+  --name retail-daily-feed \\
+  --share-kind CopyBased \\
+  --description "Daily curated Parquet feed for retail partners"`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Add ADLS Gen2 Dataset & Invite Partner Recipient',
+        explanation: 'Attach the Gold container path to the share and send an invitation to the partner tenant user.',
+        language: 'bash',
+        code: `az datashare data-set create \\
+  --resource-group rg-data-platform \\
+  --account-name acme-partner-share \\
+  --share-name retail-daily-feed \\
+  --name gold-orders-ds \\
+  --kind AdlsGen2Folder \\
+  --file-system gold \\
+  --folder-path "orders/daily" \\
+  --storage-account-name acmelakehouse
+
+az datashare invitation create \\
+  --resource-group rg-data-platform \\
+  --account-name acme-partner-share \\
+  --share-name retail-daily-feed \\
+  --name partner-contoso-invite \\
+  --target-email "data-eng@contoso.com"`,
+        tip: 'Use InPlace sharing when both producer and consumer are in the same Azure region to avoid data copy costs.',
+      },
+      {
+        stepNumber: 3,
+        title: 'Monitor Active Share Subscriptions & Revoke When Needed',
+        explanation: 'List active partner subscriptions and revoke access immediately when a contract ends.',
+        language: 'bash',
+        code: `az datashare share-subscription list \\
+  --resource-group rg-data-platform \\
+  --account-name acme-partner-share \\
+  --share-name retail-daily-feed \\
+  --output table`,
+      },
+    ],
+  },
+  {
+    id: 'azure-private-link-adls-synapse',
+    platform: 'Azure',
+    category: 'Security & Governance',
+    difficulty: 'Advanced',
+    durationMinutes: 25,
+    title: 'Lock Down ADLS Gen2 & Synapse Behind Azure Private Link',
+    summary:
+      'Disable public network access on ADLS Gen2, deploy Private Endpoints with Private DNS Zones, and route Synapse Managed VNet traffic exclusively over Private Link.',
+    prerequisites: ['Existing Azure VNet, ADLS Gen2 account, and Synapse Workspace'],
+    outcome: 'Zero public internet exposure for data lake storage and Synapse SQL/Spark endpoints.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Disable Public Network Access on ADLS Gen2',
+        explanation: 'Block all public internet and unapproved VNet access to the storage account.',
+        language: 'bash',
+        code: `az storage account update \\
+  --name acmelakehouse \\
+  --resource-group rg-data-platform \\
+  --public-network-access Disabled \\
+  --default-action Deny`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Create Private Endpoint & Private DNS Zone for dfs',
+        explanation: 'Provision a Private Endpoint targeting the dfs sub-resource and link privatelink.dfs.core.windows.net.',
+        language: 'bash',
+        code: `az network private-endpoint create \\
+  --name pe-adls-dfs \\
+  --resource-group rg-data-platform \\
+  --vnet-name vnet-data-platform \\
+  --subnet snet-private-endpoints \\
+  --private-connection-resource-id "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-data-platform/providers/Microsoft.Storage/storageAccounts/acmelakehouse" \\
+  --group-id dfs \\
+  --connection-name adls-dfs-conn
+
+az network private-dns zone create \\
+  --resource-group rg-data-platform \\
+  --name privatelink.dfs.core.windows.net`,
+        tip: 'Always create Private Endpoints for both dfs and blob sub-resources if tools use both ABFS and Blob APIs.',
+      },
+      {
+        stepNumber: 3,
+        title: 'Approve Synapse Managed Private Endpoint & Verify DNS',
+        explanation: 'Create a Managed Private Endpoint from Synapse Studio and approve it on the storage account.',
+        language: 'bash',
+        code: `az synapse managed-private-endpoints create \\
+  --workspace-name acme-synapse-ws \\
+  --pe-name mpe-adls-dfs \\
+  --file @managed-pe-adls.json
+
+az network private-endpoint-connection approve \\
+  --account-name acmelakehouse \\
+  --resource-group rg-data-platform \\
+  --name mpe-adls-dfs \\
+  --description "Approved for Synapse Managed VNet"`,
+      },
+    ],
+  },
 ];

@@ -1039,4 +1039,198 @@ aws athena get-work-group --work-group marketing-analysts \\
       },
     ],
   },
+  {
+    id: 'aws-kinesis-analytics-flink-sql',
+    platform: 'AWS',
+    category: 'Streaming & CDC',
+    difficulty: 'Advanced',
+    durationMinutes: 30,
+    title: 'Real-Time Tumbling Windows With Managed Apache Flink SQL',
+    summary:
+      'Stream JSON clickstream events from Amazon Kinesis Data Streams into Amazon Managed Service for Apache Flink Studio and compute 1-minute tumbling aggregations.',
+    prerequisites: ['AWS CLI v2', 'Kinesis Data Stream and IAM role for Managed Flink'],
+    outcome: 'Stateful, sub-second streaming aggregations written continuously to S3 or downstream Kinesis streams.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create Input & Output Kinesis Data Streams',
+        explanation: 'Provision the source clickstream and sink aggregated-metrics Kinesis streams.',
+        language: 'bash',
+        code: `aws kinesis create-stream --stream-name clickstream-raw --shard-count 2
+aws kinesis create-stream --stream-name clickstream-1m-agg --shard-count 1`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Define Flink SQL Source & Sink Tables With Event Time',
+        explanation: 'Map the Kinesis streams in Flink SQL and declare a watermark on event_time for out-of-order events.',
+        language: 'sql',
+        code: `CREATE TABLE clickstream_raw (
+  user_id STRING,
+  page_url STRING,
+  event_time TIMESTAMP(3),
+  WATERMARK FOR event_time AS event_time - INTERVAL '5' SECOND
+) WITH (
+  'connector' = 'kinesis',
+  'stream' = 'clickstream-raw',
+  'aws.region' = 'us-east-1',
+  'scan.stream.initpos' = 'LATEST',
+  'format' = 'json'
+);
+
+CREATE TABLE clickstream_1m_agg (
+  window_start TIMESTAMP(3),
+  window_end TIMESTAMP(3),
+  page_url STRING,
+  hit_count BIGINT
+) WITH (
+  'connector' = 'kinesis',
+  'stream' = 'clickstream-1m-agg',
+  'aws.region' = 'us-east-1',
+  'format' = 'json'
+);`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Run Continuous 1-Minute Tumbling Window Aggregation',
+        explanation: 'Insert windowed page-view counts continuously into the output Kinesis stream.',
+        language: 'sql',
+        code: `INSERT INTO clickstream_1m_agg
+SELECT
+  TUMBLE_START(event_time, INTERVAL '1' MINUTE) AS window_start,
+  TUMBLE_END(event_time, INTERVAL '1' MINUTE) AS window_end,
+  page_url,
+  COUNT(*) AS hit_count
+FROM clickstream_raw
+GROUP BY
+  TUMBLE(event_time, INTERVAL '1' MINUTE),
+  page_url;`,
+        tip: 'Enable checkpointing in Managed Flink (e.g. 60s interval) to guarantee exactly-once state recovery.',
+      },
+    ],
+  },
+  {
+    id: 'aws-datazone-business-catalog',
+    platform: 'AWS',
+    category: 'Security & Governance',
+    difficulty: 'Intermediate',
+    durationMinutes: 25,
+    title: 'Self-Service Data Discovery & Publishing With Amazon DataZone',
+    summary:
+      'Set up an Amazon DataZone domain, create producer and consumer projects, publish Glue Data Catalog tables as business assets, and approve data access requests.',
+    prerequisites: ['AWS CLI v2', 'IAM execution role for DataZone domain and Glue tables'],
+    outcome: 'A governed internal data marketplace where analysts discover and request access to curated datasets.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create an Amazon DataZone Domain & Projects',
+        explanation: 'Initialize the DataZone domain and create separate producer and consumer projects.',
+        language: 'bash',
+        code: `DOMAIN_ID=$(aws datazone create-domain \\
+  --name acme-data-portal \\
+  --domain-execution-role arn:aws:iam::123456789012:role/DataZoneExecutionRole \\
+  --query "id" --output text)
+
+aws datazone create-project --domain-identifier "$DOMAIN_ID" --name retail-producers
+aws datazone create-project --domain-identifier "$DOMAIN_ID" --name analytics-consumers`,
+      },
+      {
+        stepNumber: 2,
+        title: 'Run a Glue Data Source & Publish Asset to the Catalog',
+        explanation: 'Harvest Glue metadata into the producer project inventory and publish the curated table.',
+        language: 'bash',
+        code: `aws datazone start-data-source-run \\
+  --domain-identifier "$DOMAIN_ID" \\
+  --data-source-identifier ds-retail-glue-01
+
+aws datazone create-listing-change-set \\
+  --domain-identifier "$DOMAIN_ID" \\
+  --entity-identifier asset-orders-gold \\
+  --entity-type ASSET \\
+  --action PUBLISH`,
+        tip: 'Attach a glossary term and business description before publishing so consumers can search by business KPI.',
+      },
+      {
+        stepNumber: 3,
+        title: 'Request & Approve a Consumer Subscription',
+        explanation: 'Submit a subscription request from the consumer project and approve it to grant Lake Formation access.',
+        language: 'bash',
+        code: `SUB_REQ=$(aws datazone create-subscription-request \\
+  --domain-identifier "$DOMAIN_ID" \\
+  --subscribed-principals '[{"project":{"identifier":"proj-analytics-01"}}]' \\
+  --subscribed-listings '[{"identifier":"listing-orders-gold"}]' \\
+  --request-reason "Monthly revenue dashboard" \\
+  --query "id" --output text)
+
+aws datazone accept-subscription-request \\
+  --domain-identifier "$DOMAIN_ID" \\
+  --identifier "$SUB_REQ" \\
+  --decision-comment "Approved for BI reporting"`,
+      },
+    ],
+  },
+  {
+    id: 'aws-vpc-endpoints-s3-glue',
+    platform: 'AWS',
+    category: 'Security & Governance',
+    difficulty: 'Intermediate',
+    durationMinutes: 20,
+    title: 'Keep S3 & Glue Traffic Private With Gateway & Interface VPC Endpoints',
+    summary:
+      'Eliminate NAT Gateway data-processing charges and keep Spark/Glue traffic off the public internet by routing S3 via Gateway Endpoints and Glue via PrivateLink.',
+    prerequisites: ['Existing VPC with private subnets and route tables', 'AWS CLI v2'],
+    outcome: 'Zero-NAT private connectivity between Glue/EMR workloads, S3 buckets, and AWS Glue APIs.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Create a Free S3 Gateway VPC Endpoint',
+        explanation: 'Attach an S3 Gateway Endpoint to your private subnet route tables so S3 traffic stays on the AWS backbone.',
+        language: 'bash',
+        code: `aws ec2 create-vpc-endpoint \\
+  --vpc-id vpc-0a1b2c3d4e5f67890 \\
+  --service-name com.amazonaws.us-east-1.s3 \\
+  --vpc-endpoint-type Gateway \\
+  --route-table-ids rtb-01112223334445556`,
+        tip: 'S3 Gateway VPC Endpoints have zero hourly or per-GB data processing fees, immediately saving NAT Gateway costs.',
+      },
+      {
+        stepNumber: 2,
+        title: 'Create an Interface VPC Endpoint (PrivateLink) for AWS Glue',
+        explanation: 'Provision an Interface Endpoint with Private DNS enabled so Glue SDK calls resolve privately inside the VPC.',
+        language: 'bash',
+        code: `aws ec2 create-vpc-endpoint \\
+  --vpc-id vpc-0a1b2c3d4e5f67890 \\
+  --vpc-endpoint-type Interface \\
+  --service-name com.amazonaws.us-east-1.glue \\
+  --subnet-ids subnet-0aaa111222 subnet-0bbb333444 \\
+  --security-group-ids sg-0ccc555666 \\
+  --private-dns-enabled`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Restrict S3 Bucket Access to the VPC Endpoint',
+        explanation: 'Add a bucket policy condition denying requests that do not originate from your VPC Endpoint.',
+        language: 'bash',
+        code: `aws s3api put-bucket-policy \\
+  --bucket acme-private-lakehouse \\
+  --policy '{
+    "Version": "2012-10-17",
+    "Statement": [{
+      "Sid": "DenyOutsideVPCE",
+      "Effect": "Deny",
+      "Principal": "*",
+      "Action": "s3:*",
+      "Resource": [
+        "arn:aws:s3:::acme-private-lakehouse",
+        "arn:aws:s3:::acme-private-lakehouse/*"
+      ],
+      "Condition": {
+        "StringNotEquals": {
+          "aws:SourceVpce": "vpce-0123456789abcdef0"
+        }
+      }
+    }]
+  }'`,
+      },
+    ],
+  },
 ];
