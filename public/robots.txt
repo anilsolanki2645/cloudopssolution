@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://cloudopssolution.site/sitemap.xml
+Sitemap: https://www.cloudopssolution.site/sitemap.xml

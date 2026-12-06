@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { AlertTriangle, Award, Bug, Cpu, DollarSign, Sparkles } from 'lucide-react';
+import { AlertTriangle, Award, Bug, Clock, Cpu, DollarSign, Sparkles } from 'lucide-react';
 import { ArchitectureSimulator } from './ArchitectureSimulator';
 import { IncidentSimulator } from './IncidentSimulator';
 import { FinopsCalculator } from './FinopsCalculator';
 import { MockInterviewSimulator } from './MockInterviewSimulator';
 import { BugHunterSimulator } from './BugHunterSimulator';
+import { CronBuilderTool } from './CronBuilderTool';
 
-export type PracticeToolId = 'architecture' | 'incidents' | 'finops' | 'mock-interview' | 'bug-hunter';
+export type PracticeToolId = 'architecture' | 'incidents' | 'finops' | 'mock-interview' | 'bug-hunter' | 'cron';
 
 interface PracticeHubProps {
   onAwardXp: (key: string, xp: number) => void;
@@ -73,6 +74,14 @@ export function PracticeHub({ onAwardXp, solvedItems }: PracticeHubProps) {
           <Bug size={14} style={{ verticalAlign: 'middle', marginRight: 5 }} />
           5. Bug Hunter
         </button>
+        <button
+          type="button"
+          className={`track-tab-btn ${activeTool === 'cron' ? 'active' : ''}`}
+          onClick={() => setActiveTool('cron')}
+        >
+          <Clock size={14} style={{ verticalAlign: 'middle', marginRight: 5 }} />
+          6. Cron Explainer
+        </button>
       </div>
 
       {activeTool === 'architecture' && (
@@ -109,6 +118,8 @@ export function PracticeHub({ onAwardXp, solvedItems }: PracticeHubProps) {
           onSolved={(id) => onAwardXp(id, 20)}
         />
       )}
+
+      {activeTool === 'cron' && <CronBuilderTool />}
     </main>
   );
 }
