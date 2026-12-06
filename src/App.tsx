@@ -5,6 +5,7 @@ import { TutorialReader } from './components/TutorialReader';
 import { LiveLabs } from './components/LiveLabs';
 import { SearchModal } from './components/SearchModal';
 import { FlashcardsModal } from './components/FlashcardsModal';
+import { CertificateModal } from './components/CertificateModal';
 import { Footer } from './components/Footer';
 import { LegalPages, type LegalPageId } from './components/LegalPages';
 import { allChapters } from './data/curriculum';
@@ -46,6 +47,7 @@ export function App() {
   const [activeTopicId, setActiveTopicId] = useState<string>('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [flashcardsOpen, setFlashcardsOpen] = useState(false);
+  const [certificateOpen, setCertificateOpen] = useState(false);
   const [gamification, setGamification] = useState<GamificationState>(() => loadGamificationState());
 
   const [labTab, setLabTab] = useState<'sql' | 'python'>('sql');
@@ -117,6 +119,7 @@ export function App() {
           track === 'projects-multicloud' ||
           track === 'terraform-sre' ||
           track === 'interview-arena' ||
+          track === 'data-quality-finops' ||
           track === 'docker' ||
           track === 'k8s' ||
           track === 'sql' ||
@@ -261,6 +264,7 @@ export function App() {
             totalXp={totalXp}
             onSelectCareerPath={handleSelectCareerPath}
             onOpenFlashcards={() => setFlashcardsOpen(true)}
+            onOpenCertificate={() => setCertificateOpen(true)}
             onOpenTopic={openTopic}
             onOpenTrack={openTrack}
             onOpenLabs={openLabs}
@@ -320,6 +324,15 @@ export function App() {
           chapters={allChapters}
           completedTopics={completedTopics}
           onCardMastered={handleFlashcardMastered}
+        />
+      )}
+
+      {certificateOpen && (
+        <CertificateModal
+          onClose={() => setCertificateOpen(false)}
+          chapters={allChapters}
+          completedTopics={completedTopics}
+          totalXp={totalXp}
         />
       )}
     </div>

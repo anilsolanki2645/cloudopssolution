@@ -29,6 +29,7 @@ const TRACK_FILTERS: { id: TrackId | 'all'; label: string }[] = [
   { id: 'docker', label: 'Docker' },
   { id: 'k8s', label: 'Kubernetes' },
   { id: 'terraform-sre', label: 'Terraform & SRE' },
+  { id: 'data-quality-finops', label: 'Data Quality & FinOps' },
   { id: 'interview-arena', label: 'Interview Arena' },
   { id: 'interview-design', label: 'System Design' },
 ];

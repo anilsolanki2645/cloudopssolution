@@ -23,6 +23,7 @@ const ALL_TRACK_ITEMS: { id: TrackId; label: string; group: string }[] = [
   { id: 'aws-de', label: 'AWS Data Eng', group: 'Data & Cloud' },
   { id: 'data-stack', label: 'Spark, Airflow & dbt', group: 'Data & Cloud' },
   { id: 'py-data', label: 'pandas, boto3 & FastAPI', group: 'Data & Cloud' },
+  { id: 'data-quality-finops', label: 'Data Quality & FinOps', group: 'Data & Cloud' },
   { id: 'docker', label: 'Docker & Containers', group: 'DevOps & SRE' },
   { id: 'k8s', label: 'Kubernetes & CI/CD', group: 'DevOps & SRE' },
   { id: 'terraform-sre', label: 'Terraform, GitOps & SRE', group: 'DevOps & SRE' },
@@ -335,6 +336,13 @@ export function Navbar({
           onClick={() => onSelectTrack('interview-arena')}
         >
           Interview Arena
+        </button>
+        <button
+          type="button"
+          className={`nav-tab ${activeView === 'track' && activeTrack === 'data-quality-finops' ? 'active' : ''}`}
+          onClick={() => onSelectTrack('data-quality-finops')}
+        >
+          Data Quality &amp; FinOps
         </button>
         <button
           type="button"

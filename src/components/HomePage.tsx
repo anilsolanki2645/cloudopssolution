@@ -16,6 +16,7 @@ import {
   Flame,
   Trophy,
   Compass,
+  Award,
 } from 'lucide-react';
 import {
   CAREER_PATHS,
@@ -37,6 +38,7 @@ const TRACK_SHORT_LABEL: Record<TrackId, string> = {
   'cloud-net-ai': 'VPC & AI RAG',
   'projects-multicloud': 'Projects & Azure/GCP',
   'terraform-sre': 'Terraform & SRE',
+  'data-quality-finops': 'Data Quality & FinOps',
   'interview-arena': 'Interview Arena',
   'interview-design': 'System Design',
   docker: 'Docker',
@@ -50,6 +52,7 @@ interface HomePageProps {
   totalXp: number;
   onSelectCareerPath: (id: CareerPathId) => void;
   onOpenFlashcards: () => void;
+  onOpenCertificate: () => void;
   onOpenTopic: (track: TrackId, chapterId: string, topicId: string) => void;
   onOpenTrack: (track: TrackId) => void;
   onOpenLabs: (tab: 'sql' | 'python') => void;
@@ -62,6 +65,7 @@ export function HomePage({
   totalXp,
   onSelectCareerPath,
   onOpenFlashcards,
+  onOpenCertificate,
   onOpenTopic,
   onOpenTrack,
   onOpenLabs,
@@ -79,6 +83,7 @@ export function HomePage({
   const projectsChapters = chapters.filter((c) => c.track === 'projects-multicloud');
   const terraformSreChapters = chapters.filter((c) => c.track === 'terraform-sre');
   const interviewArenaChapters = chapters.filter((c) => c.track === 'interview-arena');
+  const dataQualityFinopsChapters = chapters.filter((c) => c.track === 'data-quality-finops');
   const dockerChapters = chapters.filter((c) => c.track === 'docker');
   const k8sChapters = chapters.filter((c) => c.track === 'k8s');
   const linuxChapters = chapters.filter((c) => c.track === 'linux');
@@ -141,7 +146,9 @@ export function HomePage({
                         ? terraformSreChapters
                         : directoryTrack === 'interview-arena'
                           ? interviewArenaChapters
-                          : directoryTrack === 'docker'
+                          : directoryTrack === 'data-quality-finops'
+                            ? dataQualityFinopsChapters
+                            : directoryTrack === 'docker'
                   ? dockerChapters
                   : directoryTrack === 'k8s'
                     ? k8sChapters
@@ -325,6 +332,10 @@ export function HomePage({
             <button type="button" className="btn-secondary" onClick={onOpenFlashcards}>
               <Sparkles size={15} />
               2-Min Flashcards
+            </button>
+            <button type="button" className="btn-secondary" onClick={onOpenCertificate}>
+              <Award size={15} />
+              Get Certificate
             </button>
           </div>
         </div>
@@ -1137,6 +1148,42 @@ export function HomePage({
             </button>
           </div>
         </article>
+
+        <article className="pillar-card">
+          <div className="pillar-icon de">
+            <ShieldCheck size={22} />
+          </div>
+          <h3>Data Quality, FinOps &amp; DevSecOps</h3>
+          <p>
+            Stop bad data with Pandera &amp; quarantine tables, stream CDC with Debezium, cut cloud bills by
+            40–60%, and deploy keyless OIDC pipelines.
+          </p>
+          <ul className="pillar-list">
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--brand)' }} />
+              <span>
+                <strong>Data Quality &amp; CDC:</strong> Pandera schemas, Data Contracts, Debezium WAL &amp; Schema Registry
+              </span>
+            </li>
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--brand)' }} />
+              <span>
+                <strong>Cloud &amp; Data FinOps:</strong> Parquet partitioning, Spot/Graviton &amp; warehouse auto-suspend
+              </span>
+            </li>
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--brand)' }} />
+              <span>
+                <strong>DevSecOps:</strong> Keyless GitHub Actions OIDC → AWS IAM &amp; Trivy container CVE scans
+              </span>
+            </li>
+          </ul>
+          <div className="pillar-footer">
+            <button type="button" className="link-btn" onClick={() => onOpenTrack('data-quality-finops')}>
+              Open Data Quality &amp; FinOps ({dataQualityFinopsChapters.length} Modules) <ArrowRight size={15} />
+            </button>
+          </div>
+        </article>
       </section>
 
       {/* End-to-End Architecture Flow */}
@@ -1293,6 +1340,13 @@ export function HomePage({
             onClick={() => setDirectoryTrack('interview-arena')}
           >
             Interview Arena ({interviewArenaChapters.length} Modules)
+          </button>
+          <button
+            type="button"
+            className={`track-tab-btn ${directoryTrack === 'data-quality-finops' ? 'active' : ''}`}
+            onClick={() => setDirectoryTrack('data-quality-finops')}
+          >
+            Data Quality &amp; FinOps ({dataQualityFinopsChapters.length} Modules)
           </button>
         </div>
       </div>

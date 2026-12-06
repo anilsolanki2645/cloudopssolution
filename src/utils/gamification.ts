@@ -14,13 +14,13 @@ export const CAREER_PATHS: CareerPath[] = [
     id: 'aws-data-eng',
     title: 'AWS Data Engineer Path',
     tagline: 'From SQL & Python basics to S3, Kinesis, Glue, Spark, Airflow & Lakehouse Capstones',
-    tracks: ['sql', 'python', 'linux', 'cloud-de', 'aws-de', 'data-stack', 'py-data', 'projects-multicloud'],
+    tracks: ['sql', 'python', 'linux', 'cloud-de', 'aws-de', 'data-stack', 'py-data', 'data-quality-finops', 'projects-multicloud'],
   },
   {
     id: 'cloudops-sre',
     title: 'CloudOps, DevOps & SRE Path',
     tagline: 'Linux servers, Docker, Kubernetes, Terraform IaC, Helm/ArgoCD GitOps & Observability',
-    tracks: ['linux', 'docker', 'k8s', 'terraform-sre', 'cloud-net-ai', 'projects-multicloud'],
+    tracks: ['linux', 'docker', 'k8s', 'terraform-sre', 'data-quality-finops', 'cloud-net-ai', 'projects-multicloud'],
   },
   {
     id: 'fullstack-interview',

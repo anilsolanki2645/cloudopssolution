@@ -10,6 +10,7 @@ export type TrackId =
   | 'projects-multicloud'
   | 'terraform-sre'
   | 'interview-arena'
+  | 'data-quality-finops'
   | 'sql'
   | 'python'
   | 'linux';
