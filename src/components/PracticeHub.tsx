@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Cpu, Sparkles } from 'lucide-react';
+import { AlertTriangle, Cpu, Sparkles } from 'lucide-react';
 import { ArchitectureSimulator } from './ArchitectureSimulator';
+import { IncidentSimulator } from './IncidentSimulator';
 
 export type PracticeToolId = 'architecture' | 'incidents' | 'finops' | 'mock-interview';
 
@@ -37,10 +38,25 @@ export function PracticeHub({ onAwardXp, solvedItems }: PracticeHubProps) {
           <Cpu size={14} style={{ verticalAlign: 'middle', marginRight: 5 }} />
           1. Build the Pipeline
         </button>
+        <button
+          type="button"
+          className={`track-tab-btn ${activeTool === 'incidents' ? 'active' : ''}`}
+          onClick={() => setActiveTool('incidents')}
+        >
+          <AlertTriangle size={14} style={{ verticalAlign: 'middle', marginRight: 5 }} />
+          2. On-Call War Room
+        </button>
       </div>
 
       {activeTool === 'architecture' && (
         <ArchitectureSimulator
+          solvedIds={solvedItems}
+          onSolved={(id) => onAwardXp(id, 25)}
+        />
+      )}
+
+      {activeTool === 'incidents' && (
+        <IncidentSimulator
           solvedIds={solvedItems}
           onSolved={(id) => onAwardXp(id, 25)}
         />
