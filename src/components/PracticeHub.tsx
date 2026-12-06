@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { AlertTriangle, Cpu, DollarSign, Sparkles } from 'lucide-react';
+import { AlertTriangle, Award, Cpu, DollarSign, Sparkles } from 'lucide-react';
 import { ArchitectureSimulator } from './ArchitectureSimulator';
 import { IncidentSimulator } from './IncidentSimulator';
 import { FinopsCalculator } from './FinopsCalculator';
+import { MockInterviewSimulator } from './MockInterviewSimulator';
 
 export type PracticeToolId = 'architecture' | 'incidents' | 'finops' | 'mock-interview';
 
@@ -55,6 +56,14 @@ export function PracticeHub({ onAwardXp, solvedItems }: PracticeHubProps) {
           <DollarSign size={14} style={{ verticalAlign: 'middle', marginRight: 5 }} />
           3. FinOps Cost Calculator
         </button>
+        <button
+          type="button"
+          className={`track-tab-btn ${activeTool === 'mock-interview' ? 'active' : ''}`}
+          onClick={() => setActiveTool('mock-interview')}
+        >
+          <Award size={14} style={{ verticalAlign: 'middle', marginRight: 5 }} />
+          4. Timed Mock Interview
+        </button>
       </div>
 
       {activeTool === 'architecture' && (
@@ -75,6 +84,13 @@ export function PracticeHub({ onAwardXp, solvedItems }: PracticeHubProps) {
         <FinopsCalculator
           solvedIds={solvedItems}
           onComplete={(id) => onAwardXp(id, 15)}
+        />
+      )}
+
+      {activeTool === 'mock-interview' && (
+        <MockInterviewSimulator
+          solvedIds={solvedItems}
+          onPass={(id) => onAwardXp(id, 30)}
         />
       )}
     </main>
