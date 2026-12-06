@@ -39,6 +39,7 @@ export function HomePage({
   const awsDeChapters = chapters.filter((c) => c.track === 'aws-de');
   const dataStackChapters = chapters.filter((c) => c.track === 'data-stack');
   const interviewChapters = chapters.filter((c) => c.track === 'interview-design');
+  const pyDataChapters = chapters.filter((c) => c.track === 'py-data');
   const dockerChapters = chapters.filter((c) => c.track === 'docker');
   const k8sChapters = chapters.filter((c) => c.track === 'k8s');
   const linuxChapters = chapters.filter((c) => c.track === 'linux');
@@ -59,7 +60,9 @@ export function HomePage({
               ? dataStackChapters
               : directoryTrack === 'interview-design'
                 ? interviewChapters
-                : directoryTrack === 'docker'
+                : directoryTrack === 'py-data'
+                  ? pyDataChapters
+                  : directoryTrack === 'docker'
                   ? dockerChapters
                   : directoryTrack === 'k8s'
                     ? k8sChapters
@@ -631,6 +634,54 @@ export function HomePage({
             </button>
           </div>
         </article>
+
+        {/* Pillar 11: Python for Data Engineering & CloudOps */}
+        <article className="pillar-card">
+          <div className="pillar-top">
+            <span
+              className="pillar-icon"
+              style={{ background: 'var(--accent-py-soft)', color: 'var(--accent-py)' }}
+            >
+              <Code2 size={22} />
+            </span>
+            <span
+              className="pillar-tag"
+              style={{ background: 'var(--accent-py-soft)', color: 'var(--accent-py)' }}
+            >
+              pandas · boto3 · APIs
+            </span>
+          </div>
+          <h3>Python for Data Eng &amp; CloudOps</h3>
+          <p>
+            Real-world Python libraries used on the job: <code>pandas</code> &amp; <code>Polars</code> wrangling,{' '}
+            <code>boto3</code> AWS automation, <code>FastAPI</code> + <code>requests</code>, and <code>pytest</code>.
+          </p>
+          <ul className="pillar-list">
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--accent-py)' }} />
+              <span>
+                <strong>Data &amp; Cloud SDK:</strong> Vectorized <code>pandas</code>, S3 pagination &amp; Secrets Manager via <code>boto3</code>
+              </span>
+            </li>
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--accent-py)' }} />
+              <span>
+                <strong>APIs &amp; Services:</strong> Defensive <code>requests</code> (timeouts/retries) &amp; typed <code>FastAPI</code> endpoints
+              </span>
+            </li>
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--accent-py)' }} />
+              <span>
+                <strong>Testing:</strong> Schema checks with <code>Pydantic</code> and unit tests with <code>pytest</code>
+              </span>
+            </li>
+          </ul>
+          <div className="pillar-footer">
+            <button type="button" className="link-btn" onClick={() => onOpenTrack('py-data')}>
+              Open pandas &amp; boto3 ({pyDataChapters.length} Modules) <ArrowRight size={15} />
+            </button>
+          </div>
+        </article>
       </section>
 
       {/* End-to-End Architecture Flow */}
@@ -703,6 +754,13 @@ export function HomePage({
             onClick={() => setDirectoryTrack('python')}
           >
             Python ({pythonChapters.length} Chapters)
+          </button>
+          <button
+            type="button"
+            className={`track-tab-btn ${directoryTrack === 'py-data' ? 'active' : ''}`}
+            onClick={() => setDirectoryTrack('py-data')}
+          >
+            pandas &amp; boto3 ({pyDataChapters.length} Modules)
           </button>
           <button
             type="button"

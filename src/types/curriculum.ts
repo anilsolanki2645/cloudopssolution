@@ -5,6 +5,7 @@ export type TrackId =
   | 'k8s'
   | 'data-stack'
   | 'interview-design'
+  | 'py-data'
   | 'sql'
   | 'python'
   | 'linux';

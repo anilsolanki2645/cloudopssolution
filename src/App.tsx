@@ -97,6 +97,7 @@ export function App() {
           track === 'aws-de' ||
           track === 'data-stack' ||
           track === 'interview-design' ||
+          track === 'py-data' ||
           track === 'docker' ||
           track === 'k8s' ||
           track === 'sql' ||

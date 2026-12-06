@@ -68,6 +68,10 @@ export function Footer({ onNavigateHome, onSelectTrack, onOpenLabs, onOpenLegal 
             <Code2 size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
             Python Track
           </button>
+          <button type="button" className="preset-chip" onClick={() => onSelectTrack('py-data')}>
+            <Code2 size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+            pandas &amp; boto3
+          </button>
           <button type="button" className="preset-chip" onClick={() => onSelectTrack('linux')}>
             <Terminal size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
             Linux &amp; Bash

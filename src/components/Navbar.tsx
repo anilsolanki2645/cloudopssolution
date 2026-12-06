@@ -102,6 +102,14 @@ export function Navbar({
           </button>
           <button
             type="button"
+            className={`nav-tab ${activeView === 'track' && activeTrack === 'py-data' ? 'active' : ''}`}
+            onClick={() => onSelectTrack('py-data')}
+          >
+            <Code2 size={15} />
+            pandas &amp; boto3
+          </button>
+          <button
+            type="button"
             className={`nav-tab ${activeView === 'track' && activeTrack === 'linux' ? 'active' : ''}`}
             onClick={() => onSelectTrack('linux')}
           >
@@ -215,6 +223,13 @@ export function Navbar({
           onClick={() => onSelectTrack('python')}
         >
           Python
+        </button>
+        <button
+          type="button"
+          className={`nav-tab ${activeView === 'track' && activeTrack === 'py-data' ? 'active' : ''}`}
+          onClick={() => onSelectTrack('py-data')}
+        >
+          pandas &amp; boto3
         </button>
         <button
           type="button"
