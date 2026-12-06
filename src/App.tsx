@@ -96,6 +96,7 @@ export function App() {
           track === 'cloud-de' ||
           track === 'aws-de' ||
           track === 'docker' ||
+          track === 'k8s' ||
           track === 'sql' ||
           track === 'python' ||
           track === 'linux'

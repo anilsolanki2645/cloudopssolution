@@ -241,7 +241,9 @@ export function TutorialReader({
             ? 'AWS Data Engineering Track'
             : track === 'docker'
               ? 'Docker & Containers (Basic to Advanced)'
-              : 'Cloud & Data Engineering';
+              : track === 'k8s'
+                ? 'Kubernetes, CI/CD & Terraform'
+                : 'Cloud & Data Engineering';
 
   const toggleChapter = (id: string) => {
     setExpandedChapters((prev) => {

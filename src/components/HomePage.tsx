@@ -38,6 +38,7 @@ export function HomePage({
   const cloudChapters = chapters.filter((c) => c.track === 'cloud-de');
   const awsDeChapters = chapters.filter((c) => c.track === 'aws-de');
   const dockerChapters = chapters.filter((c) => c.track === 'docker');
+  const k8sChapters = chapters.filter((c) => c.track === 'k8s');
   const linuxChapters = chapters.filter((c) => c.track === 'linux');
 
   const totalTopics = chapters.reduce((acc, c) => acc + c.topics.length, 0);
@@ -54,7 +55,9 @@ export function HomePage({
             ? awsDeChapters
             : directoryTrack === 'docker'
               ? dockerChapters
-              : cloudChapters;
+              : directoryTrack === 'k8s'
+                ? k8sChapters
+                : cloudChapters;
 
   return (
     <main className="container">
@@ -478,6 +481,54 @@ export function HomePage({
             </button>
           </div>
         </article>
+
+        {/* Pillar 8: Kubernetes, CI/CD & Terraform */}
+        <article className="pillar-card">
+          <div className="pillar-top">
+            <span
+              className="pillar-icon"
+              style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }}
+            >
+              <Server size={22} />
+            </span>
+            <span
+              className="pillar-tag"
+              style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }}
+            >
+              Orchestration &amp; IaC
+            </span>
+          </div>
+          <h3>Kubernetes, CI/CD &amp; Terraform</h3>
+          <p>
+            Scale containers across clusters with zero downtime, automate testing &amp; deployments with GitHub
+            Actions, and provision cloud infrastructure reproducibly with Terraform.
+          </p>
+          <ul className="pillar-list">
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--brand)' }} />
+              <span>
+                <strong>K8s Core:</strong> Control Plane, Pods, Deployments, Rollbacks, Services &amp; Ingress
+              </span>
+            </li>
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--brand)' }} />
+              <span>
+                <strong>Resilience:</strong> Readiness/Liveness probes, HPA autoscaling &amp; StatefulSets
+              </span>
+            </li>
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--brand)' }} />
+              <span>
+                <strong>Automation:</strong> GitHub Actions CI/CD workflows &amp; Terraform <code>plan</code>/<code>apply</code>
+              </span>
+            </li>
+          </ul>
+          <div className="pillar-footer">
+            <button type="button" className="link-btn" onClick={() => onOpenTrack('k8s')}>
+              Open K8s &amp; CI/CD ({k8sChapters.length} Modules) <ArrowRight size={15} />
+            </button>
+          </div>
+        </article>
       </section>
 
       {/* End-to-End Architecture Flow */}
@@ -578,6 +629,13 @@ export function HomePage({
             onClick={() => setDirectoryTrack('docker')}
           >
             Docker ({dockerChapters.length} Modules)
+          </button>
+          <button
+            type="button"
+            className={`track-tab-btn ${directoryTrack === 'k8s' ? 'active' : ''}`}
+            onClick={() => setDirectoryTrack('k8s')}
+          >
+            K8s &amp; CI/CD ({k8sChapters.length} Modules)
           </button>
         </div>
       </div>
