@@ -1,4 +1,4 @@
-export type TrackId = 'cloud-de' | 'sql' | 'python';
+export type TrackId = 'cloud-de' | 'sql' | 'python' | 'linux';
 
 export interface CodeBlock {
   title?: string;

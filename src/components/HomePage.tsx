@@ -35,6 +35,7 @@ export function HomePage({
   const sqlChapters = chapters.filter((c) => c.track === 'sql');
   const pythonChapters = chapters.filter((c) => c.track === 'python');
   const cloudChapters = chapters.filter((c) => c.track === 'cloud-de');
+  const linuxChapters = chapters.filter((c) => c.track === 'linux');
 
   const totalTopics = chapters.reduce((acc, c) => acc + c.topics.length, 0);
   const completedCount = Object.values(completedTopics).filter(Boolean).length;
@@ -44,7 +45,9 @@ export function HomePage({
       ? sqlChapters
       : directoryTrack === 'python'
         ? pythonChapters
-        : cloudChapters;
+        : directoryTrack === 'linux'
+          ? linuxChapters
+          : cloudChapters;
 
   return (
     <main className="container">
@@ -320,6 +323,56 @@ export function HomePage({
             </button>
           </div>
         </article>
+
+        {/* Pillar 5: Linux, Bash & Automation */}
+        <article className="pillar-card">
+          <div className="pillar-top">
+            <span
+              className="pillar-icon"
+              style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }}
+            >
+              <Terminal size={22} />
+            </span>
+            <span
+              className="pillar-tag"
+              style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }}
+            >
+              Linux &amp; Automation
+            </span>
+          </div>
+          <h3>Linux, Bash &amp; Automation</h3>
+          <p>
+            Operate cloud servers confidently from the terminal—from filesystem navigation and log triage with{' '}
+            <code>grep</code> to permissions, <code>systemd</code> services, Bash scripting, and <code>cron</code>.
+          </p>
+          <ul className="pillar-list">
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--brand)' }} />
+              <span>
+                <strong>Shell &amp; Logs:</strong> <code>/etc</code>, <code>/var/log</code>, <code>tail -f</code>,{' '}
+                <code>grep</code>, pipes <code>|</code>
+              </span>
+            </li>
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--brand)' }} />
+              <span>
+                <strong>Security &amp; Services:</strong> <code>chmod</code> (<code>600</code>/<code>755</code>),{' '}
+                <code>ss -tulpn</code>, <code>systemctl</code>
+              </span>
+            </li>
+            <li>
+              <CheckCircle2 size={15} style={{ marginTop: 3, flexShrink: 0, color: 'var(--brand)' }} />
+              <span>
+                <strong>Automation:</strong> <code>set -euo pipefail</code> Bash scripts, <code>cron</code> &amp; SSH keys
+              </span>
+            </li>
+          </ul>
+          <div className="pillar-footer">
+            <button type="button" className="link-btn" onClick={() => onOpenTrack('linux')}>
+              Open Linux &amp; Bash ({linuxChapters.length} Modules) <ArrowRight size={15} />
+            </button>
+          </div>
+        </article>
       </section>
 
       {/* End-to-End Architecture Flow */}
@@ -399,6 +452,13 @@ export function HomePage({
             onClick={() => setDirectoryTrack('cloud-de')}
           >
             Cloud &amp; Data Eng ({cloudChapters.length} Modules)
+          </button>
+          <button
+            type="button"
+            className={`track-tab-btn ${directoryTrack === 'linux' ? 'active' : ''}`}
+            onClick={() => setDirectoryTrack('linux')}
+          >
+            Linux &amp; Bash ({linuxChapters.length} Modules)
           </button>
         </div>
       </div>

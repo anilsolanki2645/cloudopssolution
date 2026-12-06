@@ -235,7 +235,9 @@ export function TutorialReader({
       ? 'SQL Mastery · Head First SQL'
       : track === 'python'
         ? 'Python Mastery · Head First Python 2e'
-        : 'Cloud & Data Engineering';
+        : track === 'linux'
+          ? 'Linux, Bash & Automation Scripting'
+          : 'Cloud & Data Engineering';
 
   const toggleChapter = (id: string) => {
     setExpandedChapters((prev) => {

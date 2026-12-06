@@ -1,5 +1,6 @@
 import type { Chapter } from '../types/curriculum';
 import { cloudDeChapters } from './cloudDe';
+import { linuxChapters } from './linux';
 import { sqlPart1Chapters } from './sql/sqlPart1';
 import { sqlPart2Chapters } from './sql/sqlPart2';
 import { sqlPart3Chapters } from './sql/sqlPart3';
@@ -21,6 +22,7 @@ export const allPythonChapters: Chapter[] = [
 
 export const allChapters: Chapter[] = [
   ...cloudDeChapters,
+  ...linuxChapters,
   ...allSqlChapters,
   ...allPythonChapters,
 ];

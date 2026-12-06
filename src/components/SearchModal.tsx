@@ -71,7 +71,13 @@ export function SearchModal({ onClose, chapters, onSelectTopic }: SearchModalPro
   }, [chapters, query]);
 
   const trackLabel = (t: TrackId) =>
-    t === 'sql' ? 'SQL (Head First SQL)' : t === 'python' ? 'Python (Head First Python)' : 'Cloud & Data Eng';
+    t === 'sql'
+      ? 'SQL (Head First SQL)'
+      : t === 'python'
+        ? 'Python (Head First Python)'
+        : t === 'linux'
+          ? 'Linux & Bash'
+          : 'Cloud & Data Eng';
 
   return (
     <div className="modal-backdrop" onClick={onClose}>

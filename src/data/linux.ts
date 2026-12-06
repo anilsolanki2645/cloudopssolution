@@ -1,0 +1,454 @@
+import type { Chapter } from '../types/curriculum';
+
+export const linuxChapters: Chapter[] = [
+  {
+    id: 'linux-mod1',
+    track: 'linux',
+    numberLabel: 'Module 1',
+    title: 'Linux Filesystem & Command-Line Essentials',
+    tagline: 'Navigating cloud servers without a mouse',
+    summary:
+      'Master the Linux directory hierarchy (/etc, /var, /home, /usr), absolute vs. relative paths, inspecting live logs with tail and grep, and chaining commands with pipes.',
+    topics: [
+      {
+        id: 'linux-filesystem-nav',
+        title: 'The Linux Directory Tree & Navigation (`pwd`, `ls`, `cd`, `find`)',
+        subtitle: 'Why every cloud VM runs Linux—and how to find anything in seconds',
+        readTimeMinutes: 7,
+        storyHook:
+          'You just SSH’d into a brand-new Ubuntu cloud server to check why your Python Flask app stopped responding. There is no desktop, no Start menu, and no mouse—just a blinking `$` prompt. Where do config files, app logs, and user scripts live?',
+        sections: [
+          {
+            heading: 'Everything Starts at Root (`/`)',
+            body: [
+              'Unlike Windows drive letters (`C:\\`, `D:\\`), Linux uses a single unified inverted tree starting at **`/` (root)**. Every disk, USB drive, config file, and network mount lives somewhere under `/`.',
+              'Knowing the purpose of the top-level directories saves hours during production incidents: configuration lives in `/etc`, logs live in `/var/log`, and your personal workspace lives in `/home/username` (`~`).',
+            ],
+            tablePreview: {
+              title: 'Essential Linux Directories for CloudOps',
+              columns: ['Path', 'Purpose', 'Real-World Example'],
+              rows: [
+                ['/', 'Root of the entire filesystem', 'Top-level anchor for all paths'],
+                ['/home/anil (~)', 'User home directory', 'Your scripts, SSH keys (~/.ssh), project files'],
+                ['/etc', 'System & service configuration files', '/etc/nginx/nginx.conf, /etc/fstab'],
+                ['/var/log', 'Application & system log files', '/var/log/syslog, /var/log/nginx/error.log'],
+                ['/tmp', 'Temporary scratch files', 'Cleared automatically on reboot'],
+                ['/usr/local/bin', 'User-installed CLI binaries', 'Custom tools, terraform, kubectl'],
+              ],
+            },
+          },
+          {
+            heading: 'Absolute vs. Relative Paths & Finding Files',
+            body: [
+              'An **absolute path** always starts with `/` (like `/var/log/syslog`) and works no matter where you currently stand. A **relative path** starts from your current working directory (`./app.py` or `../configs/`).',
+              'Use `pwd` to print where you are, `ls -lah` to list hidden files with human-readable sizes, and `find` to locate files by name or modification time.',
+            ],
+            codeBlocks: [
+              {
+                title: 'Essential Navigation & Discovery Commands',
+                language: 'bash',
+                code: `# Check current directory and list all files (including hidden .env files)
+pwd
+ls -lah
+
+# Jump to Nginx config directory, then return to previous directory
+cd /etc/nginx
+cd -
+
+# Find all .log files larger than 10MB inside /var/log
+find /var/log -type f -name "*.log" -size +10M`,
+                explanation:
+                  '`cd -` toggles back to your previous directory—a huge time-saver when jumping between `/etc` and `/var/log`!',
+              },
+            ],
+            callout: {
+              type: 'cloud-bridge',
+              title: 'CloudOps Bridge: Linux Is the Operating System of the Cloud',
+              text: 'Over 90% of cloud VMs (AWS EC2, Azure VMs, GCP Compute Engine), Docker containers, and Kubernetes worker nodes run Linux. Mastering these paths means you can debug any container or VM confidently.',
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'What is the difference between `/` (root) and `/root`?',
+            a: '`/` is the top-level filesystem root. `/root` is the personal home directory of the `root` superuser account (regular users live in `/home/<name>`).',
+          },
+          {
+            q: 'Why do dotfiles like `.bashrc` or `.env` stay hidden in plain `ls`?',
+            a: 'Any filename starting with a dot (`.`) is treated as hidden by convention so config files don’t clutter everyday listings. Always pass `-a` (`ls -a` or `ls -lah`) when inspecting a project folder.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'You are currently in `/home/anil/app`. Which command takes you to the system log directory without guessing how many `../` steps are needed?',
+          options: ['cd var/log', 'cd /var/log', 'cd ~/var/log', 'pwd /var/log'],
+          answer: 'cd /var/log',
+          explanation:
+            'Starting with a leading slash (`/var/log`) makes it an absolute path, so it works from any current directory.',
+        },
+        toolbox: [
+          '`pwd` prints your working directory; `ls -lah` shows permissions, sizes, and hidden files.',
+          '`/etc` holds configs, `/var/log` holds logs, and `~` is your `/home/<user>` directory.',
+          '`find <path> -name "*.log"` locates files recursively across directories.',
+        ],
+      },
+      {
+        id: 'linux-streams-grep-pipes',
+        title: 'Inspecting Files, Streams, `grep` & Pipes (`|`)',
+        subtitle: 'Slicing gigabyte log files without opening a slow text editor',
+        readTimeMinutes: 7,
+        storyHook:
+          'Production is throwing `502 Bad Gateway` errors and `/var/log/nginx/error.log` is 450 MB. Opening it in a GUI editor would freeze your terminal—how do CloudOps engineers pinpoint the exact failing line in two seconds?',
+        sections: [
+          {
+            heading: 'Standard Streams & Viewing Files Safely (`head`, `tail`, `less`)',
+            body: [
+              'Every Linux command has three standard streams: **stdin (`0`)** for input, **stdout (`1`)** for normal output, and **stderr (`2`)** for error messages.',
+              'Never `cat` a 500 MB log file! Use `head -n 20` for the top lines, `tail -n 50` for the bottom, `tail -f` to stream new lines live as requests arrive, and `less` to scroll smoothly without loading the whole file into RAM.',
+            ],
+            codeBlocks: [
+              {
+                title: 'Inspecting Logs & Searching With grep',
+                language: 'bash',
+                code: `# Watch live errors as they happen
+tail -f /var/log/nginx/error.log
+
+# Search case-insensitively (-i) with line numbers (-n) across a directory (-r)
+grep -rin "connection refused" /var/log/nginx/
+
+# Count how many 500 errors occurred in access.log using a pipe (|)
+grep " 500 " /var/log/nginx/access.log | wc -l
+
+# Save error lines to a file while keeping stderr separate
+grep "ERROR" app.log > errors_only.txt 2> grep_warnings.log`,
+                explanation:
+                  'The pipe operator (`|`) connects the **stdout** of the command on the left directly into the **stdin** of the command on the right—letting you chain small, focused tools together.',
+              },
+            ],
+            callout: {
+              type: 'anatomy',
+              title: 'Redirection Cheat Sheet: `>` vs `>>` vs `2>&1`',
+              text: '`>` overwrites a file; `>>` appends to a file; `2>` redirects errors (`stderr`); `&>` or `> out.log 2>&1` captures BOTH normal output and errors into the same log file—essential for cron jobs!',
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'Why does `grep` + `|` feel faster than writing a Python script for quick log checks?',
+            a: 'Unix tools like `grep`, `awk`, `sort`, `uniq`, and `wc` are compiled C binaries that stream line-by-line with tiny memory footprints. For quick ad-hoc log triage, a 1-line pipe beats writing a script; for structured ETL or API calls, Python wins.',
+          },
+        ],
+        exercise: {
+          prompt:
+            'Which command counts how many lines in `server.log` contain the word `TIMEOUT` (regardless of uppercase/lowercase)?',
+          options: [
+            'grep -i "TIMEOUT" server.log | wc -l',
+            'cat server.log > TIMEOUT | wc',
+            'tail -f server.log | grep TIMEOUT',
+            'find server.log -name "TIMEOUT"',
+          ],
+          answer: 'grep -i "TIMEOUT" server.log | wc -l',
+          explanation:
+            '`grep -i` performs a case-insensitive match, and piping `|` into `wc -l` counts the matching lines.',
+        },
+        toolbox: [
+          'Use `tail -f` to watch live logs and `less` for large files.',
+          '`grep -rin "pattern" path` searches recursively with line numbers.',
+          'Chain commands with `|` (pipe) and redirect output with `>` (overwrite) or `>>` (append).',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'linux-mod2',
+    track: 'linux',
+    numberLabel: 'Module 2',
+    title: 'Permissions, Processes, Networking & Services',
+    tagline: 'Securing files and keeping production services alive',
+    summary:
+      'Decode Linux file permissions (rwx / 755 / 600), manage ownership with chown and sudo, inspect running processes and open ports, and control daemons with systemd.',
+    topics: [
+      {
+        id: 'linux-permissions-chmod',
+        title: 'Users, Ownership & Permissions (`chmod`, `chown`, `sudo`)',
+        subtitle: 'Why SSH rejects a 644 private key—and how octal permissions work',
+        readTimeMinutes: 8,
+        storyHook:
+          'You copy your `.pem` SSH key onto a new workstation and run `ssh ubuntu@server`, but Linux refuses with `WARNING: UNPROTECTED PRIVATE KEY FILE! Permissions 0644 are too open.` Why does one number difference block you from logging in?',
+        sections: [
+          {
+            heading: 'Reading `ls -l` Permission Strings',
+            body: [
+              'Every file and directory has three permission groups: **User/Owner (`u`)**, **Group (`g`)**, and **Others (`o`)**. Each group can have **Read (`r` = 4)**, **Write (`w` = 2)**, and **Execute (`x` = 1)**.',
+              'Add the digits together for each group to get the 3-digit octal mode! For example, `rwxr-xr-x` = `(4+2+1)(4+0+1)(4+0+1)` = **`755`** (standard for scripts and directories), while `rw-------` = **`600`** (owner read/write only—required for SSH private keys!).',
+            ],
+            tablePreview: {
+              title: 'Common Octal Permission Modes',
+              columns: ['Octal', 'Symbolic', 'Meaning', 'When to Use'],
+              rows: [
+                ['600', '-rw-------', 'Owner read/write only', 'SSH private keys (~/.ssh/id_rsa, .pem), .env secrets'],
+                ['644', '-rw-r--r--', 'Owner write, everyone read', 'Config files, HTML/CSS, regular text files'],
+                ['755', '-rwxr-xr-x', 'Owner all, group/others read+exec', 'Bash scripts, executables, web directories'],
+                ['700', 'drwx------', 'Owner full access only', '~/.ssh directory'],
+              ],
+            },
+            codeBlocks: [
+              {
+                title: 'Fixing Permissions & Ownership',
+                language: 'bash',
+                code: `# Lock down an SSH private key so ssh accepts it
+chmod 600 ~/.ssh/cloudops-key.pem
+
+# Make a deployment script executable
+chmod +x deploy.sh   # or: chmod 755 deploy.sh
+
+# Give the www-data user and group ownership of web files
+sudo chown -R www-data:www-data /var/www/cloudopssolution`,
+                explanation:
+                  'Notice how `sudo` temporarily elevates privileges for a single administrative command—never stay logged in as `root` for everyday work.',
+              },
+            ],
+            callout: {
+              type: 'watch-out',
+              title: 'Never Run `chmod 777` in Production!',
+              text: 'Setting `777` gives every user and compromised service on the machine full read, write, and execute rights. Always apply the Principle of Least Privilege (`644` for files, `755` for scripts/dirs, `600` for secrets).',
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'What does Execute (`x`) mean on a **directory**?',
+            a: 'On a file, `x` lets you run it as a program. On a directory, `x` means permission to **enter (`cd`)** into the directory and access files inside it!',
+          },
+        ],
+        exercise: {
+          prompt: 'Which permission mode should you set on a `.env` file containing database passwords so only the file owner can read or edit it?',
+          options: ['chmod 777 .env', 'chmod 644 .env', 'chmod 600 .env', 'chmod 755 .env'],
+          answer: 'chmod 600 .env',
+          explanation:
+            '`600` (`rw-------`) grants read and write only to the file owner and zero access to group or other users.',
+        },
+        toolbox: [
+          'Read (`4`) + Write (`2`) + Execute (`1`) sum per tier: User, Group, Others.',
+          'Use `chmod 600` for secrets/SSH keys, `chmod 755` for scripts, and `chown` to change owner/group.',
+          'Avoid `chmod 777`; use `sudo` for targeted admin commands.',
+        ],
+      },
+      {
+        id: 'linux-processes-systemd-net',
+        title: 'Processes, Ports & `systemd` Services (`ps`, `ss`, `systemctl`)',
+        subtitle: 'Keeping APIs, databases, and background workers running 24/7',
+        readTimeMinutes: 7,
+        storyHook:
+          'You started your Python Flask app over SSH, closed your laptop, and five minutes later the website went down. Why did closing SSH kill your app—and how do real servers keep services running and auto-restarting after a crash or reboot?',
+        sections: [
+          {
+            heading: 'Inspecting Processes & Listening Ports',
+            body: [
+              'Use `ps aux | grep python` to find running processes and their Process ID (**PID**), `top` or `htop` to spot CPU/RAM hogs, and `kill <PID>` (or `kill -9 <PID>` as a last resort) to stop stuck processes.',
+              'To verify whether a web server or database is actually listening on a port (like `:80`, `:443`, `:3306`, or `:5000`), run **`ss -tulpn`** and test HTTP endpoints locally with **`curl -I`**.',
+            ],
+            codeBlocks: [
+              {
+                title: 'Process, Port & Service Diagnostics',
+                language: 'bash',
+                code: `# Find a running Gunicorn/Python process
+ps aux | grep gunicorn
+
+# List all listening TCP/UDP ports and which process owns them
+sudo ss -tulpn
+
+# Test local HTTP health endpoint headers
+curl -I http://127.0.0.1:8000/health
+
+# Manage a production service with systemd
+sudo systemctl status nginx
+sudo systemctl restart cloudops-api
+sudo systemctl enable cloudops-api   # Auto-start on server reboot
+
+# Inspect recent logs from a systemd service
+sudo journalctl -u cloudops-api -n 50 --no-pager`,
+                explanation:
+                  'Running production apps under **`systemd`** ensures they stay alive after you disconnect SSH, restart automatically on crash, and log cleanly to `journalctl`.',
+              },
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: '`SIGTERM` (`kill`) vs. `SIGKILL` (`kill -9`)',
+              text: 'Plain `kill <PID>` sends `SIGTERM` (signal 15), politely asking the app to close database connections and flush buffers before exiting. Only use `kill -9 <PID>` (`SIGKILL`) if a process is completely frozen and ignores `SIGTERM`.',
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'Why does `systemctl enable` not immediately start a service?',
+            a: '`enable` configures the service to start automatically at boot time; `start` (or `enable --now`) starts it immediately!',
+          },
+        ],
+        exercise: {
+          prompt: 'Which command checks if your service is listening on TCP port 5000 and shows the owning process?',
+          options: ['ls -la :5000', 'sudo ss -tulpn | grep 5000', 'chmod 5000', 'pwd 5000'],
+          answer: 'sudo ss -tulpn | grep 5000',
+          explanation:
+            '`ss -tulpn` lists listening TCP/UDP sockets with numeric ports and process info; piping to `grep 5000` filters for port 5000.',
+        },
+        toolbox: [
+          '`ps aux` and `top` inspect running processes; `kill` sends `SIGTERM` for graceful shutdown.',
+          '`ss -tulpn` and `curl -I` verify open ports and HTTP responses.',
+          '`systemctl start|restart|status|enable` + `journalctl -u <service>` manage production daemons.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'linux-mod3',
+    track: 'linux',
+    numberLabel: 'Module 3',
+    title: 'Bash Scripting, Cron & CloudOps Automation',
+    tagline: 'Automating backups, health checks, and deployments',
+    summary:
+      'Write defensive Bash scripts with set -euo pipefail, variables, conditionals, loops, and exit codes, and schedule recurring jobs with cron and passwordless SSH.',
+    topics: [
+      {
+        id: 'bash-scripting-essentials',
+        title: 'Defensive Bash Scripting: Variables, `if`, Loops & Exit Codes',
+        subtitle: 'Turning repetitive terminal commands into reliable automation scripts',
+        readTimeMinutes: 8,
+        storyHook:
+          'Typing the same five backup and health-check commands every morning is error-prone. Putting them in a `.sh` script helps—until one `cd` fails silently and `rm -rf` deletes the wrong directory! Let’s write Bash scripts the safe CloudOps way.',
+        sections: [
+          {
+            heading: 'Shebang, Strict Mode & Variables',
+            body: [
+              'Every Bash script starts with a **shebang** (`#!/usr/bin/env bash`) on line 1, followed immediately by **`set -euo pipefail`**: `-e` stops on any command error, `-u` errors on undefined variables, and `-o pipefail` catches failures inside pipelines.',
+              'In Bash, **no spaces** are allowed around `=` when assigning variables (`NAME="cloudops"`), and always quote `"$VAR"` when referencing them so spaces in filenames don’t break your script.',
+            ],
+            codeBlocks: [
+              {
+                title: 'Production-Safe Backup Script (`backup_db.sh`)',
+                language: 'bash',
+                code: `#!/usr/bin/env bash
+set -euo pipefail
+
+BACKUP_DIR="/var/backups/sql"
+TIMESTAMP="$(date +%Y%m%d_%H%M%S)"
+ARCHIVE="$BACKUP_DIR/app_backup_$TIMESTAMP.tar.gz"
+
+mkdir -p "$BACKUP_DIR"
+
+if [[ -d "/var/www/cloudopssolution" ]]; then
+  tar -czf "$ARCHIVE" /var/www/cloudopssolution
+  echo "Backup succeeded: $ARCHIVE"
+else
+  echo "Source directory missing!" >&2
+  exit 1
+fi
+
+# Loop through retention check
+for file in "$BACKUP_DIR"/*.tar.gz; do
+  echo "Verified archive: $file"
+done`,
+                explanation:
+                  'Notice `[[ -d ... ]]` checks if a directory exists, `>&2` sends error messages to `stderr`, and `exit 1` signals failure to callers or CI/CD runners (`exit 0` means success).',
+              },
+            ],
+            callout: {
+              type: 'watch-out',
+              title: 'Exit Codes (`$?`): 0 Means Success, Non-Zero Means Failure',
+              text: 'In Linux and CI/CD pipelines (GitHub Actions, Render, Jenkins), exit code `0` means everything succeeded, while `1–255` means failure. Check the previous command’s status anytime with `echo $?`.',
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'Why does `VAR = "hello"` (with spaces) fail in Bash?',
+            a: 'Bash treats `VAR` as a command name and `=` as its first argument! Variable assignment in shell MUST have zero spaces around `=`: `VAR="hello"`.',
+          },
+        ],
+        exercise: {
+          prompt: 'What does `set -euo pipefail` at the top of a Bash script do?',
+          options: [
+            'Runs the script in the background as a daemon',
+            'Exits on errors, fails on unset variables, and catches pipeline failures',
+            'Automatically installs missing Linux packages',
+            'Grants root sudo access to all commands in the file',
+          ],
+          answer: 'Exits on errors, fails on unset variables, and catches pipeline failures',
+          explanation:
+            '`-e` aborts on non-zero exit codes, `-u` catches typos in variable names, and `-o pipefail` ensures piped commands don’t hide failures.',
+        },
+        toolbox: [
+          'Start scripts with `#!/usr/bin/env bash` and `set -euo pipefail`.',
+          'Assign without spaces (`APP="api"`) and always double-quote expansions (`"$APP"`).',
+          'Return `0` on success and non-zero (`exit 1`) on failure.',
+        ],
+      },
+      {
+        id: 'linux-cron-ssh-automation',
+        title: 'Scheduling With `cron` & Passwordless SSH Automation',
+        subtitle: 'Running nightly jobs and connecting servers securely with key pairs',
+        readTimeMinutes: 7,
+        storyHook:
+          'Your `backup_db.sh` script works great when you run it manually—now how do you make it run automatically at 2:00 AM every night, and push backups over SSH without typing a password?',
+        sections: [
+          {
+            heading: 'The 5-Field `crontab` Schedule',
+            body: [
+              '**`cron`** runs scheduled tasks in the background. Edit your user’s schedule with `crontab -e` and list active jobs with `crontab -l`.',
+              'Each line has five time fields—**Minute (`0–59`), Hour (`0–23`), Day of Month (`1–31`), Month (`1–12`), Day of Week (`0–7`)**—followed by the command using **full absolute paths**!',
+            ],
+            tablePreview: {
+              title: 'Cron Expression Examples',
+              columns: ['Expression', 'Schedule Meaning'],
+              rows: [
+                ['0 2 * * *', 'Every day at 02:00 AM'],
+                ['*/15 * * * *', 'Every 15 minutes'],
+                ['30 4 * * 0', 'Every Sunday at 04:30 AM'],
+                ['0 0 1 * *', 'Midnight on the 1st of every month'],
+              ],
+            },
+            codeBlocks: [
+              {
+                title: 'Cron Job & SSH Key Setup',
+                language: 'bash',
+                code: `# Crontab entry: run backup daily at 2:00 AM and log stdout + stderr
+0 2 * * * /usr/local/bin/backup_db.sh >> /var/log/db_backup.log 2>&1
+
+# Generate an Ed25519 SSH key pair for secure server login
+ssh-keygen -t ed25519 -C "ops@cloudopssolution.site"
+
+# Copy your public key (~/.ssh/id_ed25519.pub) to a remote server
+ssh-copy-id ubuntu@your-server-ip`,
+                explanation:
+                  'Never share your **private** key (`id_ed25519`); only the **public** key (`id_ed25519.pub`) is appended to `~/.ssh/authorized_keys` on the remote server.',
+              },
+            ],
+            callout: {
+              type: 'cloud-bridge',
+              title: 'CloudOps Bridge: Cron -> Cloud Schedulers & GitHub Actions',
+              text: 'Every modern cloud scheduler—AWS EventBridge, Kubernetes `CronJob`, GitHub Actions `on: schedule: cron:`, and Airflow DAG schedules—uses this exact 5-field cron syntax!',
+            },
+          },
+        ],
+        dumbQuestions: [
+          {
+            q: 'Why did my cron job work in my terminal but fail in `crontab`?',
+            a: 'Cron runs with a minimal `$PATH`! Always use **full absolute paths** inside scripts and crontab entries (e.g., `/usr/bin/python3` and `/usr/local/bin/backup_db.sh`), and redirect output to a log file (`>> /var/log/job.log 2>&1`) so you can see errors.',
+          },
+        ],
+        exercise: {
+          prompt: 'Which cron expression schedules a health-check script to run every 10 minutes?',
+          options: ['10 * * * *', '*/10 * * * *', '0 10 * * *', '* * */10 * *'],
+          answer: '*/10 * * * *',
+          explanation:
+            '`*/10` in the minute field triggers every 10 minutes (`0, 10, 20, 30, 40, 50`). `10 * * * *` would only run once per hour at minute 10.',
+        },
+        toolbox: [
+          'Cron fields: `minute hour day-of-month month day-of-week` + absolute command path.',
+          'Always redirect cron output (`>> /var/log/job.log 2>&1`) for debugging.',
+          'Use `ssh-keygen -t ed25519` and keep private keys at `chmod 600`.',
+        ],
+      },
+    ],
+  },
+];
