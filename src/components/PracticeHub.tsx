@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { AlertTriangle, Cpu, Sparkles } from 'lucide-react';
+import { AlertTriangle, Cpu, DollarSign, Sparkles } from 'lucide-react';
 import { ArchitectureSimulator } from './ArchitectureSimulator';
 import { IncidentSimulator } from './IncidentSimulator';
+import { FinopsCalculator } from './FinopsCalculator';
 
 export type PracticeToolId = 'architecture' | 'incidents' | 'finops' | 'mock-interview';
 
@@ -46,6 +47,14 @@ export function PracticeHub({ onAwardXp, solvedItems }: PracticeHubProps) {
           <AlertTriangle size={14} style={{ verticalAlign: 'middle', marginRight: 5 }} />
           2. On-Call War Room
         </button>
+        <button
+          type="button"
+          className={`track-tab-btn ${activeTool === 'finops' ? 'active' : ''}`}
+          onClick={() => setActiveTool('finops')}
+        >
+          <DollarSign size={14} style={{ verticalAlign: 'middle', marginRight: 5 }} />
+          3. FinOps Cost Calculator
+        </button>
       </div>
 
       {activeTool === 'architecture' && (
@@ -59,6 +68,13 @@ export function PracticeHub({ onAwardXp, solvedItems }: PracticeHubProps) {
         <IncidentSimulator
           solvedIds={solvedItems}
           onSolved={(id) => onAwardXp(id, 25)}
+        />
+      )}
+
+      {activeTool === 'finops' && (
+        <FinopsCalculator
+          solvedIds={solvedItems}
+          onComplete={(id) => onAwardXp(id, 15)}
         />
       )}
     </main>
