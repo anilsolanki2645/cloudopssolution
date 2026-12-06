@@ -9,16 +9,47 @@ interface LegalPagesProps {
   onNavigateHome: () => void;
 }
 
+const CONTACT_EMAIL = 'anusolanki2645@gmail.com';
+
 export function LegalPages({ page, onNavigatePage, onNavigateHome }: LegalPagesProps) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState('');
   const [submitted, setSubmitted] = useState(false);
 
-  const handleContactSubmit = (e: React.FormEvent) => {
+  const handleContactSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !email.trim() || !message.trim()) return;
-    setSubmitted(true);
+    if (!name.trim() || !email.trim() || !message.trim() || sending) return;
+    setSending(true);
+    setSendError('');
+    try {
+      const res = await fetch(`https://formsubmit.co/ajax/${CONTACT_EMAIL}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          message: message.trim(),
+          _subject: `CloudOpsSolution Contact from ${name.trim()}`,
+          _template: 'table',
+        }),
+      });
+      if (!res.ok) {
+        throw new Error(`Request failed (${res.status})`);
+      }
+      setSubmitted(true);
+    } catch {
+      setSendError(
+        `Could not send via form right now. Please email ${CONTACT_EMAIL} directly using the link above.`
+      );
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -168,7 +199,14 @@ export function LegalPages({ page, onNavigatePage, onNavigateHome }: LegalPagesP
             <button type="button" className="link-btn" onClick={() => onNavigatePage('contact')}>
               Contact page
             </button>{' '}
-            or email <code>contact@cloudopssolution.site</code>.
+            or email{' '}
+            <a
+              href={`mailto:${CONTACT_EMAIL}`}
+              style={{ color: 'var(--brand)', textDecoration: 'underline' }}
+            >
+              {CONTACT_EMAIL}
+            </a>
+            .
           </p>
         </article>
       )}
@@ -216,17 +254,30 @@ export function LegalPages({ page, onNavigatePage, onNavigateHome }: LegalPagesP
           </div>
           <p style={{ color: 'var(--text-secondary)' }}>
             Have a question about a SQL or Python lesson, spotted a typo, or want to suggest a Cloud &amp; Data
-            Engineering topic? Reach out anytime at <code>contact@cloudopssolution.site</code> or send a message below.
+            Engineering topic? Reach out anytime at{' '}
+            <a
+              href={`mailto:${CONTACT_EMAIL}`}
+              style={{ color: 'var(--brand)', textDecoration: 'underline' }}
+            >
+              {CONTACT_EMAIL}
+            </a>{' '}
+            or send a message below.
           </p>
 
           {submitted ? (
             <div className="callout callout-anatomy" style={{ marginTop: '1rem' }}>
               <div className="callout-title">
-                <CheckCircle2 size={16} /> Message Prepared
+                <CheckCircle2 size={16} /> Message Sent!
               </div>
               <p>
-                Thanks, <strong>{name}</strong>! Your message has been recorded locally. For direct email follow-up,
-                you can also email <code>contact@cloudopssolution.site</code> or open an issue on{' '}
+                Thanks, <strong>{name}</strong>! Your message has been sent to{' '}
+                <a
+                  href={`mailto:${CONTACT_EMAIL}`}
+                  style={{ color: 'var(--brand)', textDecoration: 'underline' }}
+                >
+                  {CONTACT_EMAIL}
+                </a>
+                . You can also open an issue on{' '}
                 <a
                   href="https://github.com/anilsolanki2645/cloudopssolution"
                   target="_blank"
@@ -237,6 +288,19 @@ export function LegalPages({ page, onNavigatePage, onNavigateHome }: LegalPagesP
                 </a>
                 .
               </p>
+              <button
+                type="button"
+                className="btn-secondary"
+                style={{ marginTop: '0.6rem' }}
+                onClick={() => {
+                  setName('');
+                  setEmail('');
+                  setMessage('');
+                  setSubmitted(false);
+                }}
+              >
+                Send Another Message
+              </button>
             </div>
           ) : (
             <form
@@ -304,9 +368,14 @@ export function LegalPages({ page, onNavigatePage, onNavigateHome }: LegalPagesP
                   }}
                 />
               </div>
+              {sendError && (
+                <div className="callout callout-watch-out" style={{ margin: 0 }}>
+                  <p style={{ margin: 0 }}>{sendError}</p>
+                </div>
+              )}
               <div>
-                <button type="submit" className="btn-primary">
-                  <Send size={15} /> Send Message
+                <button type="submit" className="btn-primary" disabled={sending}>
+                  <Send size={15} /> {sending ? 'Sending...' : 'Send Message'}
                 </button>
               </div>
             </form>
