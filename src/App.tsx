@@ -361,6 +361,7 @@ export function App() {
             onOpenFlashcards={() => setFlashcardsOpen(true)}
             onOpenCheatSheets={() => setCheatSheetsOpen(true)}
             onOpenTutorials={() => openTutorials()}
+            onOpenPractice={openPractice}
             onOpenTopic={openTopic}
             onOpenTrack={openTrack}
             onOpenLabs={openLabs}

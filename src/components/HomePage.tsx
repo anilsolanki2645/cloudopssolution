@@ -44,6 +44,42 @@ const TRACK_SHORT_LABEL: Record<TrackId, string> = {
   k8s: 'Kubernetes',
 };
 
+const DAILY_CHALLENGES = [
+  {
+    title: 'SQL Challenge: Find the 2nd Highest Salary in Live SQL Lab',
+    xp: '+10 XP',
+    actionType: 'sql' as const,
+    cta: 'Open SQL Lab',
+  },
+  {
+    title: 'Build the Pipeline: Sub-Second Fraud Detection on AWS',
+    xp: '+25 XP',
+    actionType: 'practice' as const,
+    cta: 'Open Practice Hub',
+  },
+  {
+    title: 'On-Call War Room: Fix Kubernetes CrashLoopBackOff (Exit Code 137)',
+    xp: '+25 XP',
+    actionType: 'practice' as const,
+    cta: 'Open War Room',
+  },
+  {
+    title: 'Python Challenge: Deduplicate & Sort Event IDs in O(n)',
+    xp: '+10 XP',
+    actionType: 'python' as const,
+    cta: 'Open Python Lab',
+  },
+  {
+    title: 'Snowflake Tutorial: Load & Flatten S3 JSON With Dynamic Tables',
+    xp: '+30 XP',
+    actionType: 'tutorials' as const,
+    cta: 'Open Tutorials',
+  },
+];
+
+const TODAY_CHALLENGE =
+  DAILY_CHALLENGES[Math.floor(Date.now() / 86400000) % DAILY_CHALLENGES.length];
+
 interface HomePageProps {
   chapters: Chapter[];
   completedTopics: Record<string, boolean>;
@@ -53,6 +89,7 @@ interface HomePageProps {
   onOpenFlashcards: () => void;
   onOpenCheatSheets: () => void;
   onOpenTutorials: () => void;
+  onOpenPractice: () => void;
   onOpenTopic: (track: TrackId, chapterId: string, topicId: string) => void;
   onOpenTrack: (track: TrackId) => void;
   onOpenLabs: (tab: 'sql' | 'python') => void;
@@ -67,6 +104,7 @@ export function HomePage({
   onOpenFlashcards,
   onOpenCheatSheets,
   onOpenTutorials,
+  onOpenPractice,
   onOpenTopic,
   onOpenTrack,
   onOpenLabs,
@@ -429,6 +467,45 @@ export function HomePage({
             ))}
           </div>
         </div>
+      </section>
+
+      {/* Today's Daily Challenge */}
+      <section
+        className="pipeline-box"
+        style={{
+          marginTop: '1.15rem',
+          padding: '1rem 1.25rem',
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '0.85rem',
+          borderColor: 'var(--brand)',
+        }}
+      >
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.76rem', fontWeight: 700, color: 'var(--brand)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+            <Sparkles size={13} /> Today&apos;s Daily Challenge · {TODAY_CHALLENGE.xp}
+          </div>
+          <div style={{ fontSize: '1.02rem', fontWeight: 700, marginTop: 2 }}>
+            {TODAY_CHALLENGE.title}
+          </div>
+        </div>
+        <button
+          type="button"
+          className="btn-primary"
+          onClick={() => {
+            if (TODAY_CHALLENGE.actionType === 'sql' || TODAY_CHALLENGE.actionType === 'python') {
+              onOpenLabs(TODAY_CHALLENGE.actionType);
+            } else if (TODAY_CHALLENGE.actionType === 'tutorials') {
+              onOpenTutorials();
+            } else {
+              onOpenPractice();
+            }
+          }}
+        >
+          {TODAY_CHALLENGE.cta} <ArrowRight size={15} />
+        </button>
       </section>
 
       {/* Four Core Pillars */}
