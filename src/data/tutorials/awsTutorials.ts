@@ -1233,4 +1233,156 @@ aws datazone accept-subscription-request \\
       },
     ],
   },
+  {
+    id: 'aws-ep001-apache2-cloudwatch-sns',
+    platform: 'AWS',
+    category: 'Real-World Case Study · Ep. 001',
+    difficulty: 'Intermediate',
+    durationMinutes: 35,
+    title: 'Episode 001: Automated Apache2 Monitoring With Python, CloudWatch & SNS',
+    summary:
+      'Real-world case study by Anil Solanki: solve "EC2 is healthy, but Apache2 stopped!" using IMDSv2, least-privilege IAM roles, Boto3 PutMetricData, cron + flock, CloudWatch 2-of-2 Alarms, and SNS email alerts.',
+    prerequisites: [
+      'AWS Account & disposable Ubuntu EC2 instance (IMDSv2 enabled)',
+      'Permissions to create EC2 IAM Role, CloudWatch Alarm, and SNS Topic',
+    ],
+    outcome:
+      'End-to-end service-status monitoring pipeline (Collect -> Evaluate -> Notify -> Recover) with zero hardcoded AWS keys.',
+    steps: [
+      {
+        stepNumber: 1,
+        title: 'Attach Least-Privilege EC2 IAM Role (No Static Keys)',
+        explanation:
+          'A running EC2 instance with healthy CPU can still have a stopped Apache2 service. Attach an EC2 IAM Role scoped strictly to the `CloudOpsSolution/Apache2` CloudWatch namespace instead of running `aws configure` with long-lived keys.',
+        language: 'bash',
+        code: `# iam-policy.json — attach to EC2 Instance Profile Role
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "cloudwatch:PutMetricData",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "cloudwatch:namespace": "CloudOpsSolution/Apache2"
+        }
+      }
+    }
+  ]
+}`,
+        tip: 'Boto3 automatically fetches temporary IAM role credentials via IMDSv2—never store static AWS_ACCESS_KEY_ID in code.',
+      },
+      {
+        stepNumber: 2,
+        title: 'Install Apache2 & Prepare Isolated Python Environment on Ubuntu',
+        explanation:
+          'Install Apache2 and Python venv on your disposable test EC2 instance, verify Apache is active, and isolate Boto3 inside `.venv`.',
+        language: 'bash',
+        code: `sudo apt update
+sudo apt install -y apache2 python3 python3-venv
+sudo systemctl enable --now apache2
+systemctl is-active apache2
+curl --fail http://localhost/
+
+mkdir -p "$HOME/apache-monitor"
+cd "$HOME/apache-monitor"
+python3 -m venv .venv
+.venv/bin/python -m pip install boto3 requests`,
+      },
+      {
+        stepNumber: 3,
+        title: 'Write `monitor.py`: Service Check (systemctl) + IMDSv2 + PutMetricData',
+        explanation:
+          'Publish `1` when `systemctl is-active apache2.service` returns `active`, `0` for known non-active states, and raise/log on unexpected errors so a failed script never fabricates false downtime.',
+        language: 'python',
+        code: `import argparse, logging, subprocess, sys, requests, boto3
+
+NAMESPACE = "CloudOpsSolution/Apache2"
+METRIC = "ServiceUp"
+
+def service_up() -> int:
+    res = subprocess.run(["systemctl", "is-active", "apache2.service"], capture_output=True, text=True, timeout=10)
+    state = res.stdout.strip()
+    if state == "active" and res.returncode == 0:
+        return 1
+    if state in {"inactive", "failed", "deactivating", "activating"}:
+        return 0
+    raise RuntimeError(f"Unexpected systemctl state: {state!r} (rc={res.returncode})")
+
+def identity():
+    tok = requests.put("http://169.254.169.254/latest/api/token", headers={"X-aws-ec2-metadata-token-ttl-seconds": "60"}, timeout=2).text
+    doc = requests.get("http://169.254.169.254/latest/dynamic/instance-identity/document", headers={"X-aws-ec2-metadata-token": tok}, timeout=2).json()
+    return doc["instanceId"], doc["region"]
+
+def publish(val: int, instance_id: str, region: str) -> None:
+    cw = boto3.client("cloudwatch", region_name=region)
+    cw.put_metric_data(
+        Namespace=NAMESPACE,
+        MetricData=[{"MetricName": METRIC, "Dimensions": [{"Name": "InstanceId", "Value": instance_id}], "Value": val, "Unit": "Count"}],
+    )
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+    val = service_up()
+    if args.dry_run:
+        print(f"Dry run: ServiceUp={val}")
+        sys.exit(0)
+    iid, reg = identity()
+    publish(val, iid, reg)
+    logging.info("Published ServiceUp=%s for %s in %s", val, iid, reg)`,
+        tip: 'Run `.venv/bin/python monitor.py --dry-run` first to verify `Dry run: ServiceUp=1` before calling AWS.',
+      },
+      {
+        stepNumber: 4,
+        title: 'Automate Every Minute With `cron` + `flock` Overlap Lock',
+        explanation:
+          'Run `crontab -e` as the non-root user owning `apache-monitor`. Using `/usr/bin/flock -n` guarantees two checks never overlap if the network hangs.',
+        language: 'bash',
+        code: `* * * * * /usr/bin/flock -n /home/ubuntu/apache-monitor/monitor.lock /home/ubuntu/apache-monitor/.venv/bin/python /home/ubuntu/apache-monitor/monitor.py >> /home/ubuntu/apache-monitor/monitor.log 2>&1
+
+sudo systemctl enable --now cron
+crontab -l
+tail -f "$HOME/apache-monitor/monitor.log"`,
+      },
+      {
+        stepNumber: 5,
+        title: 'Create SNS Topic & CloudWatch Alarm (2-of-2 + Missing Data Breaching)',
+        explanation:
+          'Create a Standard SNS topic `apache2-monitor-alerts`, confirm your email subscription, then create a CloudWatch Alarm on `ServiceUp` (`Minimum`, Period `60s`, `< 1`, `2 out of 2` datapoints, Missing data: `Treat as breaching`) with both `ALARM` and `OK` actions.',
+        language: 'bash',
+        code: `aws sns create-topic --name apache2-monitor-alerts
+aws sns subscribe --topic-arn arn:aws:sns:us-east-1:123456789012:apache2-monitor-alerts --protocol email --notification-endpoint you@example.com
+
+aws cloudwatch put-metric-alarm \\
+  --alarm-name Apache2-ServiceDown \\
+  --namespace CloudOpsSolution/Apache2 --metric-name ServiceUp \\
+  --dimensions Name=InstanceId,Value=i-0123456789abcdef0 \\
+  --statistic Minimum --period 60 --threshold 1 --comparison-operator LessThanThreshold \\
+  --evaluation-periods 2 --datapoints-to-alarm 2 --treat-missing-data breaching \\
+  --alarm-actions arn:aws:sns:us-east-1:123456789012:apache2-monitor-alerts \\
+  --ok-actions arn:aws:sns:us-east-1:123456789012:apache2-monitor-alerts`,
+        tip: 'Treating missing data as breaching ensures you get alerted even if cron stops or the instance loses network connectivity!',
+      },
+      {
+        stepNumber: 6,
+        title: 'Test Outage & Recovery on Disposable Server, Then Clean Up',
+        explanation:
+          'Stop Apache2 to trigger 2 zero observations and an ALARM email, then restart it to verify the OK recovery email. Afterwards, remove cron, alarm, SNS topic, and lab EC2.',
+        language: 'bash',
+        code: `# Test Outage -> Wait for ALARM email -> Recover
+sudo systemctl stop apache2
+# Wait ~2-3 minutes, inspect CloudWatch Alarm History & inbox
+sudo systemctl start apache2
+systemctl is-active apache2 && curl --fail http://localhost/
+
+# Cleanup after lab:
+# crontab -e (remove monitor line)
+# aws cloudwatch delete-alarms --alarm-names Apache2-ServiceDown
+# aws sns delete-topic --topic-arn arn:aws:sns:us-east-1:123456789012:apache2-monitor-alerts`,
+      },
+    ],
+  },
 ];

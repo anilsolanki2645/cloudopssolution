@@ -437,6 +437,7 @@ export function App() {
             <PracticeHub
               solvedItems={solvedPractice}
               onAwardXp={handlePracticeAwardXp}
+              onOpenTutorial={(id) => openTutorials(id)}
             />
           </Suspense>
         )}

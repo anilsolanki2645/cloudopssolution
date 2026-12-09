@@ -1,20 +1,29 @@
 import { useState } from 'react';
-import { AlertTriangle, Award, Bug, Clock, Cpu, DollarSign, Sparkles } from 'lucide-react';
+import { Activity, AlertTriangle, Award, Bug, Clock, Cpu, DollarSign, Sparkles } from 'lucide-react';
 import { ArchitectureSimulator } from './ArchitectureSimulator';
 import { IncidentSimulator } from './IncidentSimulator';
 import { FinopsCalculator } from './FinopsCalculator';
 import { MockInterviewSimulator } from './MockInterviewSimulator';
 import { BugHunterSimulator } from './BugHunterSimulator';
 import { CronBuilderTool } from './CronBuilderTool';
+import { ApacheMonitorSimulator } from './ApacheMonitorSimulator';
 
-export type PracticeToolId = 'architecture' | 'incidents' | 'finops' | 'mock-interview' | 'bug-hunter' | 'cron';
+export type PracticeToolId =
+  | 'architecture'
+  | 'incidents'
+  | 'finops'
+  | 'mock-interview'
+  | 'bug-hunter'
+  | 'cron'
+  | 'apache-ep001';
 
 interface PracticeHubProps {
   onAwardXp: (key: string, xp: number) => void;
   solvedItems: Record<string, boolean>;
+  onOpenTutorial?: (tutorialId: string) => void;
 }
 
-export function PracticeHub({ onAwardXp, solvedItems }: PracticeHubProps) {
+export function PracticeHub({ onAwardXp, solvedItems, onOpenTutorial }: PracticeHubProps) {
   const [activeTool, setActiveTool] = useState<PracticeToolId>('architecture');
 
   return (
@@ -82,6 +91,14 @@ export function PracticeHub({ onAwardXp, solvedItems }: PracticeHubProps) {
           <Clock size={14} style={{ verticalAlign: 'middle', marginRight: 5 }} />
           6. Cron Explainer
         </button>
+        <button
+          type="button"
+          className={`track-tab-btn ${activeTool === 'apache-ep001' ? 'active' : ''}`}
+          onClick={() => setActiveTool('apache-ep001')}
+        >
+          <Activity size={14} style={{ verticalAlign: 'middle', marginRight: 5 }} />
+          7. Ep. 001: CloudWatch Sim
+        </button>
       </div>
 
       {activeTool === 'architecture' && (
@@ -120,6 +137,18 @@ export function PracticeHub({ onAwardXp, solvedItems }: PracticeHubProps) {
       )}
 
       {activeTool === 'cron' && <CronBuilderTool />}
+
+      {activeTool === 'apache-ep001' && (
+        <ApacheMonitorSimulator
+          solvedIds={solvedItems}
+          onSolved={(id) => onAwardXp(id, 25)}
+          onOpenCaseStudy={
+            onOpenTutorial
+              ? () => onOpenTutorial('aws-ep001-apache2-cloudwatch-sns')
+              : undefined
+          }
+        />
+      )}
     </main>
   );
 }
