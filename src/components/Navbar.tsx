@@ -1,4 +1,4 @@
-import { Code2, Database, Home, Layers, Moon, Sun } from 'lucide-react';
+import { Code2, Database, Home, Layers, Moon, Server, Sun } from 'lucide-react';
 import type { TrackId } from '../types/curriculum';
 
 export type ActiveView = 'home' | 'track' | 'labs' | 'tutorials' | 'practice' | 'legal';
@@ -40,7 +40,7 @@ export function Navbar({
           </span>
           <span>
             <span className="brand-name">CloudOpsSolution</span>
-            <span className="brand-sub">PostgreSQL &amp; DBMS · Step by Step</span>
+            <span className="brand-sub">PostgreSQL · MySQL · DBMS</span>
           </span>
         </button>
 
@@ -60,6 +60,14 @@ export function Navbar({
           >
             <Database size={15} />
             PostgreSQL
+          </button>
+          <button
+            type="button"
+            className={`nav-tab ${activeView === 'track' && activeTrack === 'mysql' ? 'active' : ''}`}
+            onClick={() => onSelectTrack('mysql')}
+          >
+            <Server size={15} />
+            MySQL
           </button>
           <button
             type="button"
@@ -107,6 +115,13 @@ export function Navbar({
           onClick={() => onSelectTrack('sql')}
         >
           PostgreSQL
+        </button>
+        <button
+          type="button"
+          className={`nav-tab ${activeView === 'track' && activeTrack === 'mysql' ? 'active' : ''}`}
+          onClick={() => onSelectTrack('mysql')}
+        >
+          MySQL
         </button>
         <button
           type="button"

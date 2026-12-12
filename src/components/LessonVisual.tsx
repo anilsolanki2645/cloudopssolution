@@ -34,6 +34,7 @@ import {
   ThreeSchemaVisual,
 } from './DbmsVisual';
 import { DbmsKeysLab } from './DbmsKeysLab';
+import { MysqlExplainVisual, MysqlInnodbVisual, MysqlVsPgVisual } from './MysqlVisual';
 
 export function LessonVisual({ visualId }: { visualId: PostgresVisualId }) {
   switch (visualId) {
@@ -99,6 +100,12 @@ export function LessonVisual({ visualId }: { visualId: PostgresVisualId }) {
       return <CapVisual />;
     case 'dbms-keys-lab':
       return <DbmsKeysLab />;
+    case 'mysql-innodb':
+      return <MysqlInnodbVisual />;
+    case 'mysql-explain':
+      return <MysqlExplainVisual />;
+    case 'mysql-vs-pg':
+      return <MysqlVsPgVisual />;
     default:
       return null;
   }

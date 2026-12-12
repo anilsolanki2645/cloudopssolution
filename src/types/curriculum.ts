@@ -12,6 +12,7 @@ export type TrackId =
   | 'interview-arena'
   | 'data-quality-finops'
   | 'sql'
+  | 'mysql'
   | 'dbms'
   | 'python'
   | 'linux';
@@ -88,7 +89,10 @@ export type PostgresVisualId =
   | 'dbms-precedence'
   | 'dbms-aries'
   | 'dbms-cap'
-  | 'dbms-keys-lab';
+  | 'dbms-keys-lab'
+  | 'mysql-innodb'
+  | 'mysql-explain'
+  | 'mysql-vs-pg';
 
 export interface Topic {
   id: string;
