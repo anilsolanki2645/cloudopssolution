@@ -117,34 +117,129 @@ export const dbmsPart1Chapters: Chapter[] = [
       {
         id: 'dbms-keys-explained',
         title: 'All Keys Explained: Super, Candidate, Primary, Alternate & Foreign',
-        subtitle: 'The most commonly asked DBMS interview question made effortless',
-        readTimeMinutes: 8,
+        subtitle: 'With a real students table, step-by-step proof, SQL code & interview traps',
+        readTimeMinutes: 12,
         storyHook:
-          'A `students` table has `student_id`, `email`, and `national_id` — all unique! Interviewers love asking: “Which one is a Super Key vs. Candidate Key vs. Primary Key?”',
+          'Imagine a university database with a `students` table containing `student_id`, `email`, `national_id`, `full_name`, and `dept_id`. Two students can share the exact same name (“Rahul Sharma”), so `full_name` cannot identify anyone uniquely. **Keys** are the rules that uniquely identify rows and connect tables safely.',
         sections: [
           {
-            heading: '1. Simple Definitions',
+            heading: '1. Look at Our Real Students Table First',
             body: [
-              '• **Super Key:** ANY set of columns that uniquely identifies a row (even if it includes extra unnecessary columns like `(student_id, name)`).',
-              '• **Candidate Key:** A **minimal** Super Key (no extra removable columns — e.g., `student_id`, `email`).',
-              '• **Primary Key:** The **one** Candidate Key chosen as the main row identifier (`student_id`). Cannot be `NULL`.',
-              '• **Alternate Key:** The remaining Candidate Keys not picked as Primary (`email`).',
-              '• **Foreign Key:** Column referencing a Primary Key in another table to enforce link integrity.',
+              'Every key rule below becomes instantly obvious when you trace it on **actual rows**:',
+            ],
+            tablePreview: {
+              title: 'students (Sample Rows)',
+              columns: ['student_id', 'email', 'national_id', 'full_name', 'dept_id'],
+              rows: [
+                [101, 'maya@uni.edu', 'IND-9001', 'Maya Patel', 'CS'],
+                [102, 'rahul1@uni.edu', 'IND-9002', 'Rahul Sharma', 'CS'],
+                [103, 'rahul2@uni.edu', 'IND-9003', 'Rahul Sharma', 'EE'],
+              ],
+              caption: 'Notice rows 102 and 103 share the exact same full_name — only student_id, email, and national_id stay unique!',
+            },
+          },
+          {
+            heading: '2. Super Key — Any Unique Combination',
+            body: [
+              '**Definition:** A **Super Key** is ANY column (or group of columns) that guarantees no two rows can ever match.',
+              '**Why extra columns still count:** Even though `student_id` is *already* unique by itself, `(student_id, full_name)` and `(student_id, email, dept_id)` are **also Super Keys** — because adding extra columns never breaks uniqueness!',
+              '**Examples on our table:** `{student_id}`, `{email}`, `{national_id}`, `{student_id, full_name}`, `{student_id, dept_id}`, `{email, full_name}`.',
+              '**NOT a Super Key:** `{full_name}` (duplicates rows 102 & 103!) and `{dept_id}` (duplicates CS!).',
+            ],
+          },
+          {
+            heading: '3. Candidate Key — Minimal Super Key (No Extra Fluff)',
+            body: [
+              '**Definition:** A **Candidate Key** is a **Super Key with ZERO unnecessary columns**. If you remove *any* column from it, it stops being unique.',
+              '**Step-by-step test on `{student_id, full_name}`:** Try removing `full_name`. What is left? `{student_id}` — which is *still unique*! Therefore `{student_id, full_name}` is a Super Key, **NOT** a Candidate Key.',
+              '**Candidate Keys of `students`:** `{student_id}`, `{email}`, `{national_id}` — all 3 are minimal and unique!',
             ],
             callout: {
               type: 'brain-tip',
               title: 'Real-Life Analogy',
-              text: 'In a job election, all **minimal** qualified applicants are **Candidate Keys**. The one winner is the **Primary Key**; runners-up are **Alternate Keys**.',
+              text: 'If your passport alone identifies you at the airport, then **(Passport + Red T-Shirt)** is a *Super Key* (it works, just wasteful). Your **Passport alone** is a *Candidate Key* (minimal!).',
+            },
+          },
+          {
+            heading: '4. Primary Key vs. Alternate Key',
+            body: [
+              '**Primary Key:** From all Candidate Keys, the database designer picks **one** to be the main row identifier (`student_id`). Rules: **must be UNIQUE, must be NOT NULL, and only 1 Primary Key per table.** Usually we pick a short, unchanging integer (`student_id`) instead of `email` (people change emails!).',
+              '**Alternate Key (Secondary Key):** Simply **every remaining Candidate Key** that was *not* chosen as Primary Key. In our table: `email` and `national_id` are Alternate Keys (still enforced with `UNIQUE` constraints!).',
+            ],
+          },
+          {
+            heading: '5. Foreign Key & Composite Key',
+            body: [
+              '**Foreign Key:** A column in one table that references the **Primary Key (or UNIQUE key)** of another table — enforcing *referential integrity* so nobody can enroll a non-existent `student_id = 9999`!',
+              '**Composite Key:** Any key made from **2 or more columns together**. For example, in `enrollments(student_id, course_id)`, neither column is unique alone (a student takes many courses; a course has many students), but the **pair `(student_id, course_id)`** uniquely identifies each enrollment.',
+            ],
+            tablePreview: {
+              title: 'Quick Comparison Cheat Sheet',
+              columns: ['Key Type', 'Can Be NULL?', 'How Many Per Table?', 'Example on students / enrollments'],
+              rows: [
+                ['Super Key', 'Yes (if non-PK)', 'Many', '{student_id, full_name}'],
+                ['Candidate Key', 'Ideally No', '1 or more', '{student_id}, {email}, {national_id}'],
+                ['Primary Key', 'NEVER', 'Exactly 1', '{student_id}'],
+                ['Alternate Key', 'Optional', '0 or more', '{email}, {national_id}'],
+                ['Foreign Key', 'Yes (optional link)', '0 or more', 'enrollments.student_id → students.student_id'],
+                ['Composite Key', 'No (if PK)', 'When 2+ cols needed', 'enrollments(student_id, course_id)'],
+              ],
+            },
+          },
+          {
+            heading: '6. Exact SQL Implementation',
+            body: ['Here is how every single key above translates directly into PostgreSQL DDL:'],
+            codeBlocks: [
+              {
+                title: 'Primary, Alternate (UNIQUE), Foreign & Composite Keys in SQL',
+                language: 'sql',
+                code: `CREATE TABLE students (
+    student_id  BIGINT PRIMARY KEY,          -- Primary Key (NOT NULL + UNIQUE)
+    email       TEXT NOT NULL UNIQUE,        -- Alternate Key #1
+    national_id TEXT NOT NULL UNIQUE,        -- Alternate Key #2
+    full_name   TEXT NOT NULL,
+    dept_id     TEXT NOT NULL
+);
+
+CREATE TABLE enrollments (
+    student_id  BIGINT NOT NULL REFERENCES students(student_id), -- Foreign Key
+    course_id   TEXT   NOT NULL,
+    grade       TEXT,
+    PRIMARY KEY (student_id, course_id)      -- Composite Primary Key
+);`,
+                explanation:
+                  'Trying to insert `student_id = 9999` into `enrollments` is blocked automatically by the Foreign Key constraint.',
+              },
+            ],
+            callout: {
+              type: 'watch-out',
+              title: 'Common Interview Trap',
+              text: '“Every Candidate Key is a Super Key, **but NOT every Super Key is a Candidate Key!**” Also remember: a Foreign Key **CAN** contain duplicates and `NULL` values (unless you add `NOT NULL` / `UNIQUE`).',
             },
           },
         ],
+        dumbQuestions: [
+          {
+            q: 'Can a table have TWO Primary Keys?',
+            a: 'No! A table can have **only ONE** Primary Key — though that single Primary Key can consist of *multiple columns together* (a Composite Primary Key like `(student_id, course_id)`).',
+          },
+          {
+            q: 'Why pick student_id instead of email as the Primary Key?',
+            a: 'People change email addresses (updating a PK cascades everywhere!), and integer IDs (`8 bytes`) are much smaller and faster to join and index than long strings.',
+          },
+        ],
         exercise: {
-          prompt: 'Which key is defined as a *minimal* Super Key with no redundant columns?',
-          options: ['Candidate Key', 'Foreign Key', 'Composite Key', 'Secondary Key'],
-          answer: 'Candidate Key',
-          explanation: 'Remove any column from a Candidate Key and it stops being unique.',
+          prompt: 'In `students(student_id, email, full_name)` where both `student_id` and `email` are unique, what is `{student_id, full_name}`?',
+          options: [
+            'Super Key, but NOT a Candidate Key',
+            'Candidate Key and Primary Key',
+            'Foreign Key',
+            'Not a key at all',
+          ],
+          answer: 'Super Key, but NOT a Candidate Key',
+          explanation: 'It uniquely identifies rows (Super Key), but `full_name` is redundant because `student_id` alone is already unique — so it is NOT minimal (not a Candidate Key).',
         },
-        toolbox: ['Super Key', 'Candidate Key', 'Primary Key', 'Alternate Key', 'Foreign Key'],
+        toolbox: ['Super Key', 'Candidate Key', 'Primary Key', 'Alternate Key', 'Foreign Key', 'Composite Key'],
       },
       {
         id: 'dbms-er-cardinality',
