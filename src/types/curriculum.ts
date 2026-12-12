@@ -67,7 +67,13 @@ export type PostgresVisualId =
   | 'pg-groupby'
   | 'pg-joins'
   | 'pg-set-ops'
-  | 'pg-cte';
+  | 'pg-cte'
+  | 'pg-window'
+  | 'pg-jsonb'
+  | 'pg-views'
+  | 'pg-fts'
+  | 'pg-plpgsql'
+  | 'pg-triggers';
 
 export interface Topic {
   id: string;

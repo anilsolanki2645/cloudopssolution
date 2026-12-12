@@ -14,6 +14,7 @@ import { dataQualityFinopsChapters } from './dataQualityFinops';
 import { linuxChapters } from './linux';
 import { postgresPhase1Chapters } from './postgres/phase1Beginner';
 import { postgresPhase2Chapters } from './postgres/phase2Intermediate';
+import { postgresPhase3Chapters } from './postgres/phase3UpperIntermediate';
 import { pythonPart1Chapters } from './python/pythonPart1';
 import { pythonPart2Chapters } from './python/pythonPart2';
 import { pythonPart3Chapters } from './python/pythonPart3';
@@ -22,6 +23,7 @@ import { pythonPart3Chapters } from './python/pythonPart3';
 export const allSqlChapters: Chapter[] = [
   ...postgresPhase1Chapters,
   ...postgresPhase2Chapters,
+  ...postgresPhase3Chapters,
 ];
 
 export const allPythonChapters: Chapter[] = [

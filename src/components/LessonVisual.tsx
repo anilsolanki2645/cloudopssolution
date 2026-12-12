@@ -9,6 +9,14 @@ import {
   JoinsVisual,
   SetOpsVisual,
 } from './LessonVisualPhase2';
+import {
+  FtsVisual,
+  JsonbVisual,
+  PlpgsqlVisual,
+  TriggersVisual,
+  ViewsVisual,
+  WindowVisual,
+} from './LessonVisualPhase3';
 
 export function LessonVisual({ visualId }: { visualId: PostgresVisualId }) {
   switch (visualId) {
@@ -34,6 +42,18 @@ export function LessonVisual({ visualId }: { visualId: PostgresVisualId }) {
       return <SetOpsVisual />;
     case 'pg-cte':
       return <CteVisual />;
+    case 'pg-window':
+      return <WindowVisual />;
+    case 'pg-jsonb':
+      return <JsonbVisual />;
+    case 'pg-views':
+      return <ViewsVisual />;
+    case 'pg-fts':
+      return <FtsVisual />;
+    case 'pg-plpgsql':
+      return <PlpgsqlVisual />;
+    case 'pg-triggers':
+      return <TriggersVisual />;
     default:
       return null;
   }
