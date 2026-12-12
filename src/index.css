@@ -9,11 +9,11 @@
   --text-secondary: #475569;
   --text-muted: #64748b;
 
-  --brand: #059669;
-  --brand-hover: #047857;
-  --brand-soft: #d1fae5;
-  --accent-sql: #0891b2;
-  --accent-sql-soft: #cffafe;
+  --brand: #d97706;
+  --brand-hover: #b45309;
+  --brand-soft: #fef3c7;
+  --accent-sql: #ea580c;
+  --accent-sql-soft: #ffedd5;
   --accent-py: #d97706;
   --accent-py-soft: #fef3c7;
   --accent-cloud: #2563eb;
@@ -41,21 +41,21 @@
 }
 
 [data-theme='dark'] {
-  --bg: #091311;
-  --bg-elevated: #0f1d1a;
-  --bg-subtle: #162925;
-  --bg-code: #060d0c;
-  --border: #1d3530;
-  --border-strong: #2c4f48;
-  --text: #f0fdf9;
-  --text-secondary: #c7e2db;
-  --text-muted: #8cb5ab;
+  --bg: #0f1115;
+  --bg-elevated: #171a21;
+  --bg-subtle: #20242d;
+  --bg-code: #090b0e;
+  --border: #2a2f3a;
+  --border-strong: #3b4252;
+  --text: #f8fafc;
+  --text-secondary: #d1d5db;
+  --text-muted: #9ca3af;
 
-  --brand: #34d399;
-  --brand-hover: #6ee7b7;
-  --brand-soft: rgba(52, 211, 153, 0.16);
-  --accent-sql: #22d3ee;
-  --accent-sql-soft: rgba(34, 211, 238, 0.16);
+  --brand: #fbbf24;
+  --brand-hover: #fcd34d;
+  --brand-soft: rgba(251, 191, 36, 0.16);
+  --accent-sql: #fb923c;
+  --accent-sql-soft: rgba(251, 146, 60, 0.16);
   --accent-py: #fbbf24;
   --accent-py-soft: rgba(251, 191, 36, 0.14);
   --accent-cloud: #60a5fa;
