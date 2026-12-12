@@ -8,63 +8,115 @@ export const postgresPhase2Chapters: Chapter[] = [
     title: 'PostgreSQL Data Types Done Right',
     tagline: 'Pick exact types for money, timestamps, IDs, and text before tables hit millions of rows.',
     summary:
-      'Compare numeric types (INTEGER, BIGINT, NUMERIC vs FLOAT), text & dates (TEXT, VARCHAR, TIMESTAMPTZ, INTERVAL), and modern PostgreSQL identifiers (IDENTITY vs SERIAL, UUID).',
+      'Learn clear definitions, problems, analogies, and real ByteBite examples for NUMERIC vs FLOAT, TEXT & TIMESTAMPTZ, and modern IDENTITY vs UUID keys.',
     topics: [
       {
         id: 'pg-datatypes-numeric-money',
         title: 'Numbers & Money: INTEGER, BIGINT, NUMERIC vs. FLOAT',
         subtitle: 'Avoiding silent penny rounding errors on ByteBite invoices',
-        readTimeMinutes: 7,
+        readTimeMinutes: 8,
         visualId: 'pg-datatypes',
         storyHook:
-          'A junior engineer stores ByteBite pizza prices in a `REAL`/`FLOAT` column. Three months later finance reports `$0.01` rounding drift across 40,000 invoices. Binary floating-point math (`0.1 + 0.2 = 0.30000000000000004`) should never touch money.',
+          'A junior engineer stores ByteBite pizza prices in a `FLOAT` column. Three months later finance finds `$0.01` rounding drift across 40,000 invoices!',
         sections: [
           {
-            heading: 'Exact vs. Approximate Numbers',
+            heading: '1. Simple Definition',
             body: [
-              'Use **`NUMERIC(10, 2)`** (or integer cents like `INTEGER price_cents`) for prices, taxes, refunds, and ledger balances. It performs exact base-10 arithmetic.',
-              'Use **`INTEGER`** for small counts (quantities) and **`BIGINT`** for table IDs — `INTEGER` maxes out at 2.1 billion, which fast-growing order tables can actually hit!',
+              'A **data type** tells PostgreSQL what kind of value a column is allowed to hold — whole numbers (`INTEGER`, `BIGINT`), exact decimals (`NUMERIC`), or approximate decimals (`FLOAT` / `REAL`).',
+              '**`NUMERIC(10, 2)`** means up to 10 total digits, with exactly 2 digits after the decimal point (perfect for dollars and cents).',
             ],
+          },
+          {
+            heading: '2. The Problem Without Choosing the Right Type',
+            body: [
+              'Computers store `FLOAT` values in binary (base-2). Simple decimals like `0.10` and `0.20` cannot be represented exactly in binary, so `0.1 + 0.2` becomes `0.30000000000000004`.',
+              'Also, using `INTEGER` for high-volume `order_id`s risks running out of room at **2.1 billion** rows — forcing a painful live migration later.',
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: 'Using `FLOAT` for money is like using a **bathroom scale** to weigh diamonds. For exact values like cash, use a **digital jeweler’s scale** (`NUMERIC`).',
+            },
+          },
+          {
+            heading: '3. Real-World Use Cases',
+            body: [
+              '• **`NUMERIC(10, 2)`:** Menu prices, order totals, taxes, tips, refunds, and bank balances.',
+              '• **`INTEGER`:** Small quantities (`quantity`, `rating_count`).',
+              '• **`BIGINT`:** Primary keys and foreign keys (`order_id`, `customer_id`).',
+            ],
+          },
+          {
+            heading: '4. Step-by-Step Example',
+            body: ['See the difference between `FLOAT` and `NUMERIC` directly in PostgreSQL:'],
             codeBlocks: [
               {
-                title: 'Float bug vs. exact NUMERIC in PostgreSQL',
+                title: 'Float rounding bug vs. exact NUMERIC',
                 language: 'sql',
                 code: `SELECT
-    (0.1::FLOAT + 0.2::FLOAT) AS float_result,
+    (0.1::FLOAT   + 0.2::FLOAT)   AS float_result,
     (0.1::NUMERIC + 0.2::NUMERIC) AS numeric_result;`,
-                expectedOutput: `float_result       | numeric_result
--------------------+---------------
-0.30000000000000004| 0.3`,
-                explanation: 'Only `NUMERIC` gives exact decimal math for financial reporting.',
+                expectedOutput: `float_result        | numeric_result
+--------------------+---------------
+0.30000000000000004 | 0.3`,
+                explanation: '`::` is PostgreSQL’s shorthand cast operator to convert a value to another type.',
               },
             ],
+            callout: {
+              type: 'watch-out',
+              title: 'Common Beginner Mistake',
+              text: 'Never store prices or IDs as `TEXT` (`\'14.99\'`)! You lose math sorting (`\'9\' > \'100\'` alphabetically!) and waste storage.',
+            },
           },
         ],
         exercise: {
-          prompt: 'Which type guarantees zero binary rounding errors for ByteBite order totals?',
+          prompt: 'Which data type guarantees zero binary rounding errors for ByteBite order totals?',
           options: ['REAL', 'DOUBLE PRECISION', 'NUMERIC(10, 2)', 'FLOAT'],
           answer: 'NUMERIC(10, 2)',
           explanation: '`NUMERIC` stores exact base-10 digits.',
         },
-        toolbox: ['NUMERIC(p, s)', 'INTEGER', 'BIGINT', 'Avoid FLOAT for money'],
+        toolbox: ['NUMERIC(p, s)', 'INTEGER', 'BIGINT', 'Cast (::)'],
       },
       {
         id: 'pg-datatypes-text-dates',
         title: 'TEXT, VARCHAR, TIMESTAMPTZ & INTERVAL',
         subtitle: 'Time-zone-safe timestamps and clean delivery-ETA math',
-        readTimeMinutes: 7,
+        readTimeMinutes: 8,
         storyHook:
-          'A customer in Austin orders at 7:00 PM CST, a driver in Denver checks the app, and an analyst in London runs a daily report. Storing plain `TIMESTAMP` (without time zone) turns every report into a guessing game.',
+          'A customer in Austin orders at 7:00 PM CST, a driver in Denver checks the app, and an analyst in London runs a daily report. Without time zones, every clock disagrees by hours!',
         sections: [
           {
-            heading: 'Why TEXT & TIMESTAMPTZ Are PostgreSQL Defaults',
+            heading: '1. Simple Definition',
             body: [
-              'In PostgreSQL, `TEXT` and `VARCHAR(n)` share identical storage and speed. Use **`TEXT`** unless business rules require a hard length limit (and add `CHECK (length(col) <= 120)`).',
-              'Always store moments in time as **`TIMESTAMPTZ`**. PostgreSQL saves UTC under the hood and converts automatically to the viewer’s time zone. Use **`INTERVAL`** to compute delivery durations like `delivered_at - ordered_at`.',
+              '**`TEXT`** stores strings of any length. **`VARCHAR(n)`** stores strings up to `n` characters.',
+              '**`TIMESTAMPTZ`** (*timestamp with time zone*) stores an exact moment in time converted to UTC internally. **`INTERVAL`** represents a *duration* (like `35 minutes` or `7 days`).',
             ],
+          },
+          {
+            heading: '2. The Problem It Solves',
+            body: [
+              'Plain `TIMESTAMP` (without time zone) forgets *where* the order happened, causing daylight-saving bugs and broken cross-region reports. `TIMESTAMPTZ` remembers the exact UTC instant forever.',
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: '`TIMESTAMP` is writing “Meet at 7 PM” without saying which city. `TIMESTAMPTZ` is sending a calendar invite that automatically adjusts to every guest’s time zone.',
+            },
+          },
+          {
+            heading: '3. Real-World Use Cases',
+            body: [
+              '• **`TEXT`:** Dish names, customer names, delivery notes, addresses.',
+              '• **`TIMESTAMPTZ`:** `created_at`, `paid_at`, `delivered_at`, audit logs.',
+              '• **`INTERVAL`:** Measuring delivery duration or filtering the last 7 days.',
+            ],
+          },
+          {
+            heading: '4. Step-by-Step Example',
+            body: ['Measure ByteBite delivery times over the past 7 days:'],
             codeBlocks: [
               {
-                title: 'Compute average ByteBite delivery time with INTERVAL',
+                title: 'Safe date math with TIMESTAMPTZ & INTERVAL',
                 language: 'sql',
                 code: `SELECT
     order_id,
@@ -74,57 +126,71 @@ export const postgresPhase2Chapters: Chapter[] = [
 FROM orders
 WHERE delivered_at IS NOT NULL
   AND created_at >= NOW() - INTERVAL '7 days';`,
-                explanation: '`NOW() - INTERVAL \'7 days\'` is readable, index-friendly, and time-zone safe.',
+                expectedOutput: `order_id | created_at             | delivered_at           | delivery_duration
+---------+------------------------+------------------------+------------------
+501      | 2026-12-10 18:00:00+00 | 2026-12-10 18:32:14+00 | 00:32:14`,
+                explanation: 'In PostgreSQL, `TEXT` and `VARCHAR(n)` have identical performance — use `TEXT` plus a `CHECK` if you need a cap.',
               },
             ],
+            callout: {
+              type: 'watch-out',
+              title: 'Common Mistake',
+              text: 'Do not default to `VARCHAR(255)` out of old habit. In PostgreSQL there is zero speed benefit over `TEXT`.',
+            },
           },
         ],
         exercise: {
-          prompt: 'Which timestamp type should you use for order created_at columns in global apps?',
+          prompt: 'Which type should you always use for `created_at` timestamps in global apps?',
           options: ['TIMESTAMP', 'TIMESTAMPTZ', 'DATE', 'TEXT'],
           answer: 'TIMESTAMPTZ',
-          explanation: '`TIMESTAMPTZ` normalizes timestamps to UTC internally and handles daylight saving cleanly.',
+          explanation: '`TIMESTAMPTZ` stores UTC internally and displays accurately in any time zone.',
         },
         toolbox: ['TEXT', 'VARCHAR', 'TIMESTAMPTZ', 'INTERVAL', 'NOW()'],
       },
       {
         id: 'pg-datatypes-ids-booleans',
-        title: 'Primary Identifiers: IDENTITY vs. SERIAL vs. UUID',
-        subtitle: 'Picking the right key strategy for single DBs and microservices',
-        readTimeMinutes: 6,
+        title: 'Identifiers & Flags: IDENTITY vs. SERIAL vs. UUID & BOOLEAN',
+        subtitle: 'Choosing safe internal keys and unguessable public URLs',
+        readTimeMinutes: 7,
         storyHook:
-          'When you put `order_id=101` in a public URL (`/orders/101`), competitors can guess how many orders ByteBite processes every day just by checking `/orders/102`, `/orders/103`! Engineers solve this with **`BIGINT IDENTITY`** internally and **`UUID`** publicly.',
+          'When you put `order_id=101` in a public URL (`/orders/101`), competitors can guess how many orders ByteBite processes every day just by visiting `/orders/102`, `/orders/103`!',
         sections: [
           {
-            heading: 'Modern IDENTITY Over Legacy SERIAL',
+            heading: '1. Simple Definition',
             body: [
-              '`SERIAL` is PostgreSQL legacy syntax with quirky permission behavior. Prefer SQL-standard **`BIGINT GENERATED ALWAYS AS IDENTITY`** for internal primary keys.',
-              'Add a **`UUID DEFAULT gen_random_uuid()`** column for public API IDs or distributed systems where multiple servers generate IDs without coordinating.',
+              '**`BIGINT GENERATED ALWAYS AS IDENTITY`** auto-generates unique sequential integers (`1, 2, 3...`) using the modern SQL standard.',
+              '**`UUID`** generates a 128-bit random-looking unique ID (e.g., `550e8400-e29b-41d4-...`).',
+              '**`BOOLEAN`** stores a strict 1-byte `TRUE`, `FALSE`, or `NULL`.',
             ],
+          },
+          {
+            heading: '2. The Problem It Solves',
+            body: [
+              'Legacy `SERIAL` causes permission and overwrite quirks. Sequential IDs alone leak business volume in public URLs. Pairing internal `BIGINT IDENTITY` with external `UUID` gives you **fast joins AND secure public URLs**.',
+            ],
+          },
+          {
+            heading: '3. Step-by-Step Example',
+            body: ['Use the hybrid ID pattern in ByteBite’s `orders` table:'],
             codeBlocks: [
               {
-                title: 'Best-practice hybrid ID pattern',
+                title: 'Modern hybrid IDs + BOOLEAN flag',
                 language: 'sql',
                 code: `CREATE TABLE orders (
     order_id       BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     public_id      UUID NOT NULL DEFAULT gen_random_uuid() UNIQUE,
     is_contactless BOOLEAN NOT NULL DEFAULT FALSE
 );`,
-                explanation: 'Internal joins stay tiny and fast (8-byte BIGINT), while external URLs stay unguessable (UUID).',
+                explanation: 'Internal joins stay tiny (8 bytes), while URLs expose `/orders/550e8400-...` safely.',
               },
             ],
           },
         ],
         exercise: {
-          prompt: 'Which syntax is the modern SQL-standard replacement for SERIAL in PostgreSQL?',
-          options: [
-            'AUTO_INCREMENT',
-            'BIGINT GENERATED ALWAYS AS IDENTITY',
-            'NEXT_INT',
-            'UNIQUE INT',
-          ],
+          prompt: 'Which syntax is the modern SQL-standard replacement for legacy `SERIAL` in PostgreSQL?',
+          options: ['AUTO_INCREMENT', 'BIGINT GENERATED ALWAYS AS IDENTITY', 'NEXT_INT', 'UNIQUE INT'],
           answer: 'BIGINT GENERATED ALWAYS AS IDENTITY',
-          explanation: 'Identity columns follow the SQL standard and prevent accidental manual ID overwrites.',
+          explanation: 'Identity columns follow the SQL standard and guard against accidental manual ID overwrites.',
         },
         toolbox: ['GENERATED ALWAYS AS IDENTITY', 'UUID', 'gen_random_uuid()', 'BOOLEAN'],
       },
@@ -137,54 +203,64 @@ WHERE delivered_at IS NOT NULL
     title: 'DDL & Constraints: Protecting Data Integrity',
     tagline: 'Let PostgreSQL enforce the rules automatically — even when app code has a bug.',
     summary:
-      'Build airtight schemas with CREATE/ALTER/DROP TABLE, PRIMARY KEY, FOREIGN KEY (and ON DELETE behavior), NOT NULL, UNIQUE, CHECK, and DEFAULT.',
+      'Clear definitions, problems, analogies, and real ByteBite SQL for CREATE/ALTER TABLE, PRIMARY/FOREIGN KEY, ON DELETE rules, UNIQUE, NOT NULL, and CHECK.',
     topics: [
       {
         id: 'pg-ddl-create-alter',
-        title: 'CREATE TABLE, ALTER TABLE & Safe Migrations',
-        subtitle: 'Building and evolving the ByteBite schema without downtime',
+        title: 'CREATE TABLE, ALTER TABLE & Zero-Downtime Changes',
+        subtitle: 'Building and safely evolving ByteBite tables',
         readTimeMinutes: 7,
         visualId: 'pg-constraints',
         storyHook:
-          'ByteBite launches a new feature: “leave at front door” delivery notes. You need to add a column to a live 5-million-row `orders` table **without locking out hungry customers**.',
+          'ByteBite launches “leave at front door” tips on a live 5-million-row `orders` table. You need to add a column **without locking out hungry customers**.',
         sections: [
           {
-            heading: 'Zero-Downtime Column Additions in Postgres 11+',
+            heading: '1. Simple Definition',
             body: [
-              'Adding a nullable column (`ADD COLUMN delivery_note TEXT`) or a column with a **constant `DEFAULT`** (`DEFAULT \'none\'`) is **instantaneous metadata-only** in modern PostgreSQL — it does not rewrite existing rows!',
+              '**DDL (Data Definition Language)** commands define or change table *structure*: **`CREATE TABLE`**, **`ALTER TABLE`**, and **`DROP TABLE`**.',
+              'A **`DEFAULT`** value fills in a fallback automatically when an `INSERT` omits that column.',
             ],
+          },
+          {
+            heading: '2. The Problem It Solves',
+            body: [
+              'Older databases had to rewrite every single row on disk when adding a column with a default value, locking the whole table for minutes. In **PostgreSQL 11+**, adding a column with a constant `DEFAULT` is **instant metadata-only**!',
+            ],
+          },
+          {
+            heading: '3. Step-by-Step Example',
+            body: ['Create the table and safely add a column later:'],
             codeBlocks: [
               {
                 title: 'Create and safely evolve ByteBite orders',
                 language: 'sql',
                 code: `CREATE TABLE orders (
-    order_id    BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    customer_id BIGINT NOT NULL,
-    status      TEXT NOT NULL DEFAULT 'pending',
-    total_usd   NUMERIC(10, 2) NOT NULL,
-    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    order_id   BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    status     TEXT NOT NULL DEFAULT 'pending',
+    total_usd  NUMERIC(10, 2) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- Instant metadata-only change in PostgreSQL 11+
 ALTER TABLE orders
 ADD COLUMN tip_usd NUMERIC(10, 2) NOT NULL DEFAULT 0.00;`,
-                explanation: 'Always avoid `DROP TABLE` in production without backups; prefer `ALTER TABLE` migrations.',
+                explanation: 'Always avoid `DROP TABLE` in production without a verified backup.',
               },
             ],
           },
         ],
         exercise: {
-          prompt: 'Adding a new column with a constant DEFAULT in PostgreSQL 11+ is fast because:',
+          prompt: 'Why is adding a column with a constant DEFAULT instant in PostgreSQL 11+?',
           options: [
-            'It deletes old rows first',
             'It updates metadata without rewriting every existing row',
+            'It deletes old rows first',
             'It ignores existing rows',
             'It skips WAL logging',
           ],
           answer: 'It updates metadata without rewriting every existing row',
-          explanation: 'PostgreSQL records the default value in the catalog and returns it seamlessly for older rows.',
+          explanation: 'PostgreSQL records the default in system metadata and serves it seamlessly for older rows.',
         },
-        toolbox: ['CREATE TABLE', 'ALTER TABLE', 'DEFAULT', 'Zero-downtime DDL'],
+        toolbox: ['DDL', 'CREATE TABLE', 'ALTER TABLE', 'DEFAULT'],
       },
       {
         id: 'pg-pk-fk-cascade',
@@ -192,59 +268,79 @@ ADD COLUMN tip_usd NUMERIC(10, 2) NOT NULL DEFAULT 0.00;`,
         subtitle: 'Preventing orphan orders and accidental mass deletions',
         readTimeMinutes: 8,
         storyHook:
-          'A customer deletes their ByteBite account. What happens to their 50 historical orders? If you pick `ON DELETE CASCADE`, you accidentally wipe out **accounting and tax records**! Choose your `ON DELETE` strategy deliberately.',
+          'A customer deletes their ByteBite account. If your foreign key uses `ON DELETE CASCADE`, PostgreSQL silently **wipes out 50 historical orders needed for taxes and accounting!**',
         sections: [
           {
-            heading: 'Comparing ON DELETE Actions',
+            heading: '1. Simple Definition',
             body: [
-              '**`RESTRICT` / `NO ACTION`** (safe default): blocks deleting a parent row while child rows still exist.',
-              '**`CASCADE`**: deletes child rows automatically (great for `order_items` when a draft `order` is deleted, dangerous for financial records!).',
-              '**`SET NULL`**: keeps the order row for revenue history, but clears `customer_id` to `NULL`.',
+              'A **`PRIMARY KEY`** uniquely identifies every row in a table (must be unique + NOT NULL).',
+              'A **`FOREIGN KEY`** links a column in one table (`orders.customer_id`) to a primary key in another table (`customers.customer_id`), guaranteeing you cannot reference a non-existent customer.',
             ],
+          },
+          {
+            heading: '2. Comparing ON DELETE Rules',
+            body: [
+              '• **`RESTRICT` (safest default):** Blocks deleting a parent row while child rows exist (great for customers with orders).',
+              '• **`CASCADE`:** Deletes child rows automatically (good for draft cart items, dangerous for financial orders!).',
+              '• **`SET NULL`:** Keeps the order row for revenue history, setting `customer_id` to `NULL`.',
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: 'A `FOREIGN KEY` is like a **library checkout rule**: you cannot lend out Book ID `#9999` if that book does not exist in the catalog.',
+            },
+          },
+          {
+            heading: '3. Step-by-Step Example',
+            body: ['Apply different `ON DELETE` rules based on business safety:'],
             codeBlocks: [
               {
-                title: 'Foreign keys matching business rules',
+                title: 'Named foreign keys matching business intent',
                 language: 'sql',
-                code: `-- Keep orders for accounting; block deleting customers with orders
-ALTER TABLE orders
+                code: `ALTER TABLE orders
 ADD CONSTRAINT fk_orders_customer
 FOREIGN KEY (customer_id) REFERENCES customers(customer_id)
 ON DELETE RESTRICT;
 
--- Delete draft line items automatically if parent order is removed
 ALTER TABLE order_items
 ADD CONSTRAINT fk_items_order
 FOREIGN KEY (order_id) REFERENCES orders(order_id)
 ON DELETE CASCADE;`,
-                explanation: 'Naming constraints explicitly (`fk_orders_customer`) makes error logs immediately clear.',
+                explanation: 'Explicit names (`fk_orders_customer`) make error logs clear immediately.',
               },
             ],
           },
         ],
         exercise: {
           prompt: 'Which ON DELETE rule keeps historical orders safe when someone tries to delete a customer?',
-          options: ['ON DELETE CASCADE', 'ON DELETE RESTRICT', 'ON DELETE ALL', 'DROP FOREIGN KEY'],
+          options: ['ON DELETE RESTRICT', 'ON DELETE CASCADE', 'ON DELETE ALL', 'DROP FOREIGN KEY'],
           answer: 'ON DELETE RESTRICT',
-          explanation: '`ON DELETE RESTRICT` refuses to delete the customer row as long as orders still reference it.',
+          explanation: '`RESTRICT` blocks deletion while referencing orders still exist.',
         },
-        toolbox: ['PRIMARY KEY', 'FOREIGN KEY', 'ON DELETE RESTRICT', 'ON DELETE CASCADE', 'SET NULL'],
+        toolbox: ['PRIMARY KEY', 'FOREIGN KEY', 'ON DELETE RESTRICT', 'CASCADE', 'SET NULL'],
       },
       {
         id: 'pg-check-unique-notnull',
-        title: 'CHECK, UNIQUE & Composite Constraints',
-        subtitle: 'Stopping negative prices, invalid statuses, and duplicate cart rows',
-        readTimeMinutes: 6,
+        title: 'CHECK, UNIQUE, NOT NULL & Composite Keys',
+        subtitle: 'Stopping negative prices, missing values, and duplicate cart items',
+        readTimeMinutes: 7,
         storyHook:
-          'Without a `UNIQUE` constraint on `(order_id, item_id)`, a double-tapped “Add to Cart” creates two separate rows for the same Margherita Pizza inside the same order.',
+          'A buggy mobile update sends `quantity = -3` and inserts two identical pizza rows into the same order. Database constraints catch bugs **before** bad data ever touches disk.',
         sections: [
           {
-            heading: 'Multi-Column UNIQUE & CHECK Expressions',
+            heading: '1. Simple Definition',
             body: [
-              '`UNIQUE (order_id, item_id)` guarantees each dish appears once per order (just increase `quantity`). `CHECK` validates business invariants on every write.',
+              '• **`NOT NULL`:** Forbids empty/missing values.',
+              '• **`UNIQUE`:** Forbids duplicate values (e.g., two accounts with the same email).',
+              '• **`CHECK (rule)`:** Enforces any custom true/false business rule (e.g., `quantity > 0`).',
             ],
+          },
+          {
+            heading: '2. Step-by-Step Example',
+            body: ['Combine all three on `order_items` using a composite primary key:'],
             codeBlocks: [
               {
-                title: 'CHECK and composite UNIQUE constraints',
+                title: 'Airtight order_items table',
                 language: 'sql',
                 code: `CREATE TABLE order_items (
     order_id   BIGINT NOT NULL REFERENCES orders(order_id),
@@ -253,16 +349,16 @@ ON DELETE CASCADE;`,
     unit_price NUMERIC(10, 2) NOT NULL CHECK (unit_price >= 0),
     PRIMARY KEY (order_id, item_id)
 );`,
-                explanation: 'A composite `PRIMARY KEY (order_id, item_id)` enforces uniqueness and builds a fast B-Tree index automatically.',
+                explanation: 'The composite `PRIMARY KEY (order_id, item_id)` ensures each dish appears only once per order.',
               },
             ],
           },
         ],
         exercise: {
-          prompt: 'Which constraint enforces that quantity inside order_items is always at least 1?',
-          options: ['NOT NULL', 'UNIQUE', 'CHECK (quantity > 0)', 'DEFAULT 1'],
+          prompt: 'Which constraint stops `quantity = 0` or `quantity = -5` from entering order_items?',
+          options: ['CHECK (quantity > 0)', 'UNIQUE', 'NOT NULL', 'DEFAULT 1'],
           answer: 'CHECK (quantity > 0)',
-          explanation: '`CHECK` rejects any INSERT or UPDATE where `quantity <= 0`.',
+          explanation: '`CHECK` validates the expression on every `INSERT` and `UPDATE`.',
         },
         toolbox: ['CHECK', 'UNIQUE', 'NOT NULL', 'Composite Primary Key'],
       },
@@ -275,24 +371,34 @@ ON DELETE CASCADE;`,
     title: 'Aggregation & Grouping: GROUP BY & HAVING',
     tagline: 'Turn thousands of individual receipts into clear city, restaurant, and daily KPIs.',
     summary:
-      'Master COUNT/SUM/AVG/MIN/MAX (and how they treat NULL), GROUP BY rules, WHERE vs HAVING, and PostgreSQL’s FILTER (WHERE ...) clause.',
+      'Clear definitions, problems, analogies, and real ByteBite SQL for aggregates, NULL handling, GROUP BY, WHERE vs HAVING, and FILTER (WHERE ...).',
     topics: [
       {
         id: 'pg-aggregates-null-rules',
         title: 'Aggregate Functions & How They Handle NULL',
-        subtitle: 'Why COUNT(*) and COUNT(col) return different answers',
-        readTimeMinutes: 6,
+        subtitle: 'Why COUNT(*) and COUNT(col) return different numbers',
+        readTimeMinutes: 7,
         storyHook:
-          'You ask PostgreSQL how many ByteBite orders used a promo code. `COUNT(*)` says **500**, while `COUNT(promo_code)` says **142**. Neither is wrong — understanding how aggregates treat `NULL` prevents silent dashboard bugs.',
+          'You ask how many ByteBite orders used a promo code. `COUNT(*)` says **500**, while `COUNT(promo_code)` says **142**. Understanding NULL rules saves your dashboards from silent errors.',
         sections: [
           {
-            heading: 'COUNT(*) vs. COUNT(column) vs. COUNT(DISTINCT)',
+            heading: '1. Simple Definition',
             body: [
-              '**`COUNT(*)`** counts **every row**, including rows with `NULL`s. **`COUNT(promo_code)`** counts only rows where `promo_code` is **NOT NULL**. **`SUM`, `AVG`, `MIN`, `MAX`** all ignore `NULL` values automatically.',
+              '**Aggregate functions** combine many rows into a **single summary number**: `COUNT()`, `SUM()`, `AVG()`, `MIN()`, and `MAX()`.',
             ],
+          },
+          {
+            heading: '2. The Problem with NULLs',
+            body: [
+              '**`COUNT(*)`** counts **every row**. **`COUNT(column)`** skips `NULL` values. `SUM`, `AVG`, `MIN`, and `MAX` also **skip `NULL`s** — so `AVG(tip_usd)` ignores $0/NULL tips unless you write `AVG(COALESCE(tip_usd, 0))`!',
+            ],
+          },
+          {
+            heading: '3. Step-by-Step Example',
+            body: ['Compute five ByteBite KPIs in one scan:'],
             codeBlocks: [
               {
-                title: 'Safe summary stats on ByteBite orders',
+                title: 'Aggregate KPIs with safe DISTINCT counting',
                 language: 'sql',
                 runnable: true,
                 code: `SELECT
@@ -300,18 +406,18 @@ ON DELETE CASCADE;`,
     COUNT(promo_code) AS orders_with_promo,
     COUNT(DISTINCT customer_id) AS unique_buyers,
     SUM(total_usd) AS gross_revenue,
-    ROUND(AVG(total_usd), 2) AS avg_order_value
+    ROUND(AVG(COALESCE(tip_usd, 0)), 2) AS avg_tip_all_orders
 FROM orders;`,
-                explanation: 'Notice `AVG(tip_usd)` ignores NULL tips — use `AVG(COALESCE(tip_usd, 0))` if missing tips mean `$0`!',
+                explanation: '`COALESCE(tip_usd, 0)` ensures missing tips are counted as `$0.00` in the average.',
               },
             ],
           },
         ],
         exercise: {
-          prompt: 'Which expression counts how many distinct customers placed an order?',
-          options: ['COUNT(customer_id)', 'COUNT(*)', 'COUNT(DISTINCT customer_id)', 'SUM(customer_id)'],
+          prompt: 'Which expression counts unique customers who placed at least one order?',
+          options: ['COUNT(DISTINCT customer_id)', 'COUNT(*)', 'COUNT(customer_id)', 'SUM(customer_id)'],
           answer: 'COUNT(DISTINCT customer_id)',
-          explanation: '`COUNT(DISTINCT ...)` deduplicates customer IDs before counting.',
+          explanation: '`COUNT(DISTINCT ...)` removes duplicate customer IDs before counting.',
         },
         toolbox: ['COUNT(*)', 'COUNT(col)', 'COUNT(DISTINCT)', 'SUM / AVG / MIN / MAX'],
       },
@@ -322,17 +428,26 @@ FROM orders;`,
         readTimeMinutes: 8,
         visualId: 'pg-groupby',
         storyHook:
-          'ByteBite’s CEO asks: “Exclude canceled orders, group the rest by city, and show only cities that earned at least **$50**.” That single sentence uses `WHERE`, `GROUP BY`, and `HAVING` together.',
+          'ByteBite’s CEO asks: “Exclude canceled orders, total revenue **per city**, and keep only cities earning at least **$50**.”',
         sections: [
           {
-            heading: 'The Golden Rule of GROUP BY',
+            heading: '1. Simple Definition',
             body: [
-              'Every column in `SELECT` must either be **listed in `GROUP BY`** or wrapped in an **aggregate function** (`SUM`, `COUNT`, `AVG`, etc.).',
-              '**`WHERE`** filters individual rows **before** grouping. **`HAVING`** filters entire buckets **after** grouping.',
+              '**`GROUP BY`** folds rows sharing the same value (e.g., same `city`) into one bucket so aggregates compute per bucket.',
+              '**`WHERE`** filters **individual rows before** grouping. **`HAVING`** filters **grouped buckets after** grouping.',
             ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: '`WHERE` is throwing away torn receipts **before** sorting them into city envelopes. `HAVING` is picking only the city envelopes whose **total** is over $50.',
+            },
+          },
+          {
+            heading: '2. Step-by-Step Example',
+            body: ['Combine `WHERE`, `GROUP BY`, and `HAVING` cleanly:'],
             codeBlocks: [
               {
-                title: 'City KPI report combining WHERE, GROUP BY & HAVING',
+                title: 'City revenue report',
                 language: 'sql',
                 runnable: true,
                 code: `SELECT
@@ -344,68 +459,71 @@ WHERE status <> 'canceled'
 GROUP BY city
 HAVING SUM(total_usd) >= 50
 ORDER BY revenue DESC;`,
-                explanation: 'Filtering `canceled` rows early in `WHERE` shrinks the data before grouping even begins.',
+                explanation: 'Rule: every non-aggregated column in `SELECT` (`city`) must appear in `GROUP BY`.',
               },
             ],
+            callout: {
+              type: 'watch-out',
+              title: 'Classic Interview Mistake',
+              text: 'Writing `WHERE SUM(total_usd) >= 50` throws an error — aggregates do not exist yet during `WHERE`! Always put aggregate filters in **`HAVING`**.',
+            },
           },
         ],
         exercise: {
           prompt: 'Which clause filters out cities with fewer than 10 total orders?',
-          options: [
-            'WHERE COUNT(*) >= 10',
-            'HAVING COUNT(*) >= 10',
-            'GROUP BY COUNT(*) >= 10',
-            'ORDER BY COUNT(*) >= 10',
-          ],
+          options: ['HAVING COUNT(*) >= 10', 'WHERE COUNT(*) >= 10', 'GROUP BY COUNT(*) >= 10', 'ORDER BY COUNT(*) >= 10'],
           answer: 'HAVING COUNT(*) >= 10',
-          explanation: 'Aggregates like `COUNT(*)` are computed during grouping, so they must be filtered in `HAVING`.',
+          explanation: 'Aggregate conditions always belong in `HAVING`.',
         },
         toolbox: ['GROUP BY', 'HAVING', 'WHERE vs HAVING'],
       },
       {
         id: 'pg-filter-clause-pivots',
         title: 'Conditional Aggregates with FILTER (WHERE ...)',
-        subtitle: 'PostgreSQL’s cleaner alternative to CASE WHEN inside COUNT/SUM',
+        subtitle: 'PostgreSQL’s clean shortcut for side-by-side status counts',
         readTimeMinutes: 6,
         storyHook:
-          'Ops wants one table showing each city’s total orders, delivered orders, and canceled orders **side by side** — without running three separate queries.',
+          'Ops wants total orders, delivered orders, and canceled orders **side by side per city** — in one query instead of three.',
         sections: [
           {
-            heading: 'Pivoting Status Counts Cleanly',
+            heading: '1. Simple Definition',
             body: [
-              'Instead of verbose `SUM(CASE WHEN status = \'delivered\' THEN 1 ELSE 0 END)`, PostgreSQL supports SQL-standard **`COUNT(*) FILTER (WHERE ...)`**, which reads like plain English.',
+              '**`FILTER (WHERE condition)`** attaches a condition directly to any aggregate (`COUNT`, `SUM`, `AVG`) so it aggregates only matching rows inside each group.',
             ],
+          },
+          {
+            heading: '2. Step-by-Step Example',
+            body: ['Cleaner and more readable than `SUM(CASE WHEN ... THEN 1 ELSE 0 END)`:'],
             codeBlocks: [
               {
-                title: 'Side-by-side status breakdown per city',
+                title: 'Side-by-side order status pivot per city',
                 language: 'sql',
                 runnable: true,
                 code: `SELECT
     city,
     COUNT(*) AS total_orders,
     COUNT(*) FILTER (WHERE status = 'delivered') AS delivered,
-    COUNT(*) FILTER (WHERE status = 'canceled') AS canceled,
+    COUNT(*) FILTER (WHERE status = 'canceled')  AS canceled,
     SUM(total_usd) FILTER (WHERE status = 'delivered') AS delivered_revenue
 FROM orders
-GROUP BY city
-ORDER BY total_orders DESC;`,
-                explanation: 'You can attach `FILTER (WHERE ...)` to any aggregate function (`COUNT`, `SUM`, `AVG`, `ARRAY_AGG`).',
+GROUP BY city;`,
+                explanation: 'Works on `COUNT`, `SUM`, `AVG`, `MIN`, `MAX`, and `ARRAY_AGG`.',
               },
             ],
           },
         ],
         exercise: {
-          prompt: 'Which PostgreSQL syntax cleanly computes conditional aggregates in one line?',
+          prompt: 'Which PostgreSQL syntax counts only delivered orders inside a GROUP BY query?',
           options: [
-            'COUNT(*) IF status = \'delivered\'',
-            'COUNT(*) FILTER (WHERE status = \'delivered\')',
-            'COUNT(*) HAVING status = \'delivered\'',
+            "COUNT(*) FILTER (WHERE status = 'delivered')",
+            "COUNT(*) IF status = 'delivered'",
+            "COUNT(*) HAVING status = 'delivered'",
             'COUNT(*) GROUP BY status',
           ],
-          answer: 'COUNT(*) FILTER (WHERE status = \'delivered\')',
-          explanation: '`FILTER (WHERE ...)` is concise, readable, and avoids repetitive `CASE WHEN` boilerplate.',
+          answer: "COUNT(*) FILTER (WHERE status = 'delivered')",
+          explanation: '`FILTER (WHERE ...)` is SQL-standard and cleaner than `CASE WHEN`.',
         },
-        toolbox: ['FILTER (WHERE ...)', 'Conditional counts', 'SQL pivoting'],
+        toolbox: ['FILTER (WHERE ...)', 'SQL pivoting'],
       },
     ],
   },
@@ -416,26 +534,41 @@ ORDER BY total_orders DESC;`,
     title: 'Combining Tables with SQL Joins',
     tagline: 'Reconnect ByteBite customers, orders, restaurants, and dishes effortlessly.',
     summary:
-      'Master INNER, LEFT, RIGHT, FULL OUTER, Anti-Joins, multi-table joins, CROSS JOIN, and Self-Joins without duplicating rows accidentally.',
+      'Clear definitions, problems, analogies, Venn diagrams, and real ByteBite SQL for INNER, LEFT, RIGHT, FULL OUTER, Anti-Joins, Self-Joins, and CROSS JOIN.',
     topics: [
       {
         id: 'pg-joins-complete',
         title: 'INNER, LEFT, RIGHT & FULL OUTER Joins',
-        subtitle: 'Visual Venn intuition for every core join type',
+        subtitle: 'Stitching normalized tables back together with Venn clarity',
         readTimeMinutes: 9,
         visualId: 'pg-joins',
         storyHook:
-          'A **normalized** database splits data cleanly across tables. Joins are the glue that stitches `customers`, `orders`, and `menu_items` back together when you ask real business questions.',
+          'Because normalized databases split `customers` and `orders` into separate tables, you need **Joins** to print a customer’s name next to their order total.',
         sections: [
           {
-            heading: 'Choosing the Right Join Type',
+            heading: '1. Simple Definition',
             body: [
-              'Use **`INNER JOIN`** when you want **only matching rows** from both tables. Use **`LEFT JOIN`** when you want **every row from the left table** even if no match exists on the right (missing values appear as `NULL`).',
-              '`FULL OUTER JOIN` keeps everything from both sides — handy for reconciling payment processor exports against ByteBite orders.',
+              'A **JOIN** combines rows from two tables side by side whenever a matching condition (`ON a.id = b.id`) is true:',
+              '• **`INNER JOIN`:** Keeps **only matching rows** in both tables.',
+              '• **`LEFT JOIN`:** Keeps **every row from the left table** (`NULL` if no match on right).',
+              '• **`RIGHT JOIN`:** Opposite of LEFT — keeps every row from the right table.',
+              '• **`FULL OUTER JOIN`:** Keeps **every row from both tables**.',
             ],
+          },
+          {
+            heading: '2. Real-World Use Cases',
+            body: [
+              '• **`INNER JOIN`:** Printing completed invoices (must have both customer and order).',
+              '• **`LEFT JOIN`:** Listing all customers alongside their orders (keeping new signups with 0 orders).',
+              '• **`FULL OUTER JOIN`:** Reconciling Stripe payouts against ByteBite orders to catch mismatches on either side.',
+            ],
+          },
+          {
+            heading: '3. Step-by-Step Example',
+            body: ['Use short aliases (`c`, `o`) for readability:'],
             codeBlocks: [
               {
-                title: 'Join customers, orders, and restaurants',
+                title: 'All customers + their orders (if any)',
                 language: 'sql',
                 runnable: true,
                 code: `SELECT
@@ -447,76 +580,92 @@ FROM customers c
 LEFT JOIN orders o
     ON c.customer_id = o.customer_id
 ORDER BY c.full_name;`,
-                explanation: 'Short aliases (`c`, `o`) prevent ambiguous column errors and keep multi-table queries clean.',
+                explanation: 'Customers without any order still appear with `NULL` in `order_id`, `status`, and `total_usd`.',
               },
             ],
           },
         ],
         exercise: {
-          prompt: 'Which join preserves ALL customers even if they have never placed an order?',
-          options: ['INNER JOIN', 'LEFT JOIN', 'CROSS JOIN', 'NATURAL JOIN'],
+          prompt: 'Which join keeps ALL customers even if they have never placed an order?',
+          options: ['LEFT JOIN', 'INNER JOIN', 'CROSS JOIN', 'NATURAL JOIN'],
           answer: 'LEFT JOIN',
-          explanation: '`LEFT JOIN` keeps every left-table row and fills unmatched right columns with `NULL`.',
+          explanation: '`LEFT JOIN` preserves every left-table row and fills missing right columns with `NULL`.',
         },
         toolbox: ['INNER JOIN', 'LEFT JOIN', 'RIGHT JOIN', 'FULL OUTER JOIN'],
       },
       {
         id: 'pg-joins-antijoin-traps',
         title: 'Anti-Joins & The ON vs. WHERE Trap',
-        subtitle: 'Finding customers with zero orders without breaking LEFT JOIN',
-        readTimeMinutes: 7,
+        subtitle: 'Finding zero-order customers without accidentally breaking LEFT JOIN',
+        readTimeMinutes: 8,
         storyHook:
-          'You write a `LEFT JOIN` to show every customer and their paid orders from today — add `WHERE o.status = \'paid\'` — and suddenly all non-ordering customers vanish! Putting the filter in `ON` vs. `WHERE` completely changes the meaning.',
+          'Marketing asks for “every customer + their paid orders today.” You use `LEFT JOIN`, add `WHERE o.status = \'paid\'`, and suddenly **all zero-order customers disappear!**',
         sections: [
           {
-            heading: 'LEFT JOIN Anti-Join Pattern',
+            heading: '1. Simple Definition & Problem',
             body: [
-              'To find rows in `customers` with **zero matches** in `orders`, combine `LEFT JOIN` with `WHERE o.order_id IS NULL`.',
-              'If instead you want all customers *and* only their *paid* orders, put `AND o.status = \'paid\'` inside the **`ON`** clause — not `WHERE`!',
+              'An **Anti-Join** (`LEFT JOIN ... WHERE right.id IS NULL`) finds rows in the left table that have **zero matches** on the right.',
+              '**The Trap:** Putting a right-table filter inside `WHERE` runs *after* unmatched `NULL` rows were generated — quietly turning your `LEFT JOIN` into an `INNER JOIN`!',
             ],
+          },
+          {
+            heading: '2. Step-by-Step Example',
+            body: ['Compare both patterns carefully:'],
             codeBlocks: [
               {
                 title: 'Anti-join vs. filtered LEFT JOIN',
                 language: 'sql',
                 runnable: true,
-                code: `-- Customers who have NEVER placed an order
+                code: `-- 1. Customers who NEVER ordered (Anti-Join)
 SELECT c.customer_id, c.full_name, c.email
 FROM customers c
 LEFT JOIN orders o ON c.customer_id = o.customer_id
 WHERE o.order_id IS NULL;
 
--- ALL customers + only their paid orders (if any)
+-- 2. ALL customers + only their paid orders (filter in ON!)
 SELECT c.full_name, o.order_id, o.total_usd
 FROM customers c
 LEFT JOIN orders o
     ON c.customer_id = o.customer_id
    AND o.status = 'paid';`,
-                explanation: 'Filters in `ON` run *during* matching; filters in `WHERE` run *after* unmatched NULL rows were created.',
+                explanation: 'Filters in `ON` run during matching; filters in `WHERE` drop rows afterward.',
               },
             ],
           },
         ],
         exercise: {
-          prompt: 'Where should `o.status = \'paid\'` go if you still want to keep customers with zero orders?',
-          options: ['Inside the ON clause', 'Inside the WHERE clause', 'Inside ORDER BY', 'Inside GROUP BY'],
+          prompt: 'Where should `o.status = \'paid\'` go if you want to KEEP customers with zero orders?',
+          options: ['Inside the ON clause', 'Inside the WHERE clause', 'Inside ORDER BY', 'Inside LIMIT'],
           answer: 'Inside the ON clause',
-          explanation: 'Putting the filter in `ON` preserves unmatched left rows with NULL order columns.',
+          explanation: 'Filtering inside `ON` keeps unmatched left-table rows with `NULL` order fields.',
         },
-        toolbox: ['Anti-Join', 'ON vs WHERE trap', 'IS NULL'],
+        toolbox: ['Anti-Join', 'ON vs WHERE trap'],
       },
       {
         id: 'pg-self-cross-joins',
         title: 'Self-Joins & CROSS JOIN Use Cases',
-        subtitle: 'Joining a table to itself and generating date/city grids',
+        subtitle: 'Joining a table to itself and generating complete city × date grids',
         readTimeMinutes: 7,
         storyHook:
-          'ByteBite has a referral program: `customers.referred_by` points to another row inside the **same `customers` table**! A **Self-Join** lets you print every customer alongside the name of the friend who invited them.',
+          'ByteBite tracks friend referrals inside `customers.referred_by`. Both the customer **and** the friend live in the **exact same table**!',
         sections: [
           {
-            heading: 'Aliasing the Same Table Twice',
+            heading: '1. Simple Definition',
             body: [
-              'A Self-Join simply joins `customers c` to `customers r` (referrer). A **`CROSS JOIN`** creates every combination (Cartesian product) — perfect for building a complete `(city × day)` grid before left-joining sales so quiet days show `$0` instead of disappearing.',
+              'A **Self-Join** joins a table to **itself** using two different aliases (e.g., `c` for customer, `r` for referrer).',
+              'A **`CROSS JOIN`** pairs **every row** in table A with **every row** in table B (Cartesian product — no `ON` clause).',
             ],
+          },
+          {
+            heading: '2. Real-World Use Cases',
+            body: [
+              '• **Self-Join:** Referral trees, employee/manager org charts.',
+              '• **CROSS JOIN:** Generating a complete `(city × calendar_day)` grid so zero-sale days appear as `$0` on charts.',
+            ],
+          },
+          {
+            heading: '3. Step-by-Step Example',
+            body: ['Display each customer alongside the friend who referred them:'],
             codeBlocks: [
               {
                 title: 'Customer referral Self-Join',
@@ -527,18 +676,18 @@ LEFT JOIN orders o
 FROM customers c
 LEFT JOIN customers r
     ON c.referred_by = r.customer_id;`,
-                explanation: 'Without two distinct aliases (`c` and `r`), PostgreSQL would not know which copy of `customers` you mean.',
+                explanation: 'Two distinct aliases (`c` and `r`) are required so PostgreSQL knows which copy is which.',
               },
             ],
           },
         ],
         exercise: {
-          prompt: 'When joining a table to itself (Self-Join), what is mandatory?',
-          options: ['Two different table aliases', 'A FULL OUTER JOIN', 'A GIN index', 'UNION ALL'],
-          answer: 'Two different table aliases',
-          explanation: 'Distinct aliases distinguish the two roles of the same table in the query.',
+          prompt: 'What is mandatory when writing a Self-Join?',
+          options: ['Two distinct table aliases', 'A FULL OUTER JOIN', 'UNION ALL', 'A GIN index'],
+          answer: 'Two distinct table aliases',
+          explanation: 'Aliases let PostgreSQL distinguish the two roles of the same table.',
         },
-        toolbox: ['Self-Join', 'CROSS JOIN', 'Table aliasing'],
+        toolbox: ['Self-Join', 'CROSS JOIN'],
       },
     ],
   },
@@ -549,126 +698,135 @@ LEFT JOIN customers r
     title: 'Set Operations: UNION, INTERSECT & EXCEPT',
     tagline: 'Stack or compare two result sets vertically like Venn math.',
     summary:
-      'Compare vertical Set Operations against horizontal Joins, optimize UNION vs UNION ALL, and find overlaps/differences with INTERSECT and EXCEPT.',
+      'Clear definitions, problems, analogies, and real ByteBite SQL for UNION, UNION ALL, INTERSECT, EXCEPT, and sorting combined results.',
     topics: [
       {
         id: 'pg-set-operations',
-        title: 'UNION vs. UNION ALL (Speed & Deduplication)',
-        subtitle: 'Stacking iOS and Android ByteBite lists safely',
-        readTimeMinutes: 6,
+        title: 'UNION vs. UNION ALL (Vertical Stacking & Speed)',
+        subtitle: 'Merging iOS and Android ByteBite user lists without wasting CPU',
+        readTimeMinutes: 7,
         visualId: 'pg-set-ops',
         storyHook:
-          'Joins glue tables **side by side** (adding columns). Set operations stack queries **top to bottom** (combining rows). When merging two big event logs, picking `UNION` instead of `UNION ALL` can make a query **5× slower**.',
+          'Joins glue tables **side by side** (more columns). Set operations stack queries **top to bottom** (more rows). Picking `UNION` instead of `UNION ALL` on a big log merge can make it **5× slower**.',
         sections: [
           {
-            heading: 'Column Rules & When to Use UNION ALL',
+            heading: '1. Simple Definition',
             body: [
-              'Both queries must return the **same number of columns** with compatible types. Output column names always come from the **first** query.',
-              '`UNION` deduplicates rows (extra sort/hash cost). **`UNION ALL`** skips deduplication and keeps every row — always default to `UNION ALL` unless you explicitly need duplicates removed.',
+              '• **`UNION`:** Stacks two queries and **removes duplicate rows**.',
+              '• **`UNION ALL`:** Stacks two queries and **keeps every row** (much faster!).',
+              'Both queries must return the **same number of columns** with compatible types.',
             ],
+          },
+          {
+            heading: '2. Step-by-Step Example',
+            body: ['Use `UNION` when you need uniqueness, `UNION ALL` when merging non-overlapping archives:'],
             codeBlocks: [
               {
-                title: 'Combine two ByteBite user sources',
+                title: 'Combine iOS & Android lists and archive tables',
                 language: 'sql',
-                code: `-- Unique email list across iOS & Android
+                code: `-- Unique email list across platforms
 SELECT email FROM ios_users
 UNION
 SELECT email FROM android_users;
 
--- Faster when duplicates are acceptable or impossible
+-- Faster: 2025 and 2026 archives cannot overlap
 SELECT order_id, created_at FROM orders_2025
 UNION ALL
 SELECT order_id, created_at FROM orders_2026;`,
-                explanation: 'Historical partitions like 2025 and 2026 cannot overlap — `UNION ALL` avoids wasted deduplication work.',
+                explanation: 'Output column names always come from the **first** `SELECT`.',
               },
             ],
           },
         ],
         exercise: {
-          prompt: 'Which operator is faster when combining two non-overlapping order archive tables?',
-          options: ['UNION', 'UNION ALL', 'INTERSECT', 'EXCEPT'],
+          prompt: 'Which operator is faster when combining two non-overlapping archive tables?',
+          options: ['UNION ALL', 'UNION', 'INTERSECT', 'EXCEPT'],
           answer: 'UNION ALL',
-          explanation: '`UNION ALL` streams rows directly without spending memory/CPU removing duplicates.',
+          explanation: '`UNION ALL` skips the sort/hash deduplication step.',
         },
-        toolbox: ['UNION', 'UNION ALL', 'Column compatibility'],
+        toolbox: ['UNION', 'UNION ALL', 'Vertical stacking'],
       },
       {
         id: 'pg-intersect-except',
         title: 'INTERSECT & EXCEPT for Data Reconciliation',
-        subtitle: 'Spotting overlaps and missing records between two datasets',
+        subtitle: 'Finding overlaps and spotting missing records fast',
         readTimeMinutes: 6,
         storyHook:
-          'After migrating ByteBite orders to a new billing service, finance asks: “Which orders exist in our database **but are missing** from Stripe?” **`EXCEPT`** answers that in 3 lines.',
+          'After a billing migration, finance asks: “Which paid ByteBite orders are **missing** from Stripe’s `payments` table?” `EXCEPT` answers it in 3 lines.',
         sections: [
           {
-            heading: 'Set Overlap & Difference',
+            heading: '1. Simple Definition',
             body: [
-              '**`INTERSECT`** returns rows appearing in **both** queries. **`EXCEPT`** returns rows in the **first** query that do **not** appear in the second.',
+              '• **`INTERSECT`:** Returns rows present in **both** queries (overlap).',
+              '• **`EXCEPT`:** Returns rows in the **first** query that are **not** in the second (difference).',
             ],
+          },
+          {
+            heading: '2. Step-by-Step Example',
+            body: ['Reconcile orders against payments and find cross-platform users:'],
             codeBlocks: [
               {
-                title: 'Reconcile ByteBite orders vs. payment records',
+                title: 'Data reconciliation with EXCEPT & INTERSECT',
                 language: 'sql',
-                code: `-- Orders marked paid in ByteBite but missing in payments table
+                code: `-- Paid orders missing from payments table
 SELECT order_id FROM orders WHERE status = 'paid'
 EXCEPT
 SELECT order_id FROM payments;
 
--- Customers active on BOTH iOS and Android
+-- Customers using BOTH iOS and Android
 SELECT customer_id FROM ios_users
 INTERSECT
 SELECT customer_id FROM android_users;`,
-                explanation: 'Remember: order matters in `EXCEPT` (`A EXCEPT B` is not the same as `B EXCEPT A`).',
+                explanation: 'Order matters in `EXCEPT`: `A EXCEPT B` differs from `B EXCEPT A`.',
               },
             ],
           },
         ],
         exercise: {
-          prompt: 'Which query finds customers who use iOS but have NEVER used Android?',
-          options: [
-            'ios UNION android',
-            'ios INTERSECT android',
-            'ios EXCEPT android',
-            'android EXCEPT ios',
-          ],
+          prompt: 'Which query finds customers who use iOS but NOT Android?',
+          options: ['ios EXCEPT android', 'ios INTERSECT android', 'ios UNION android', 'android EXCEPT ios'],
           answer: 'ios EXCEPT android',
-          explanation: '`A EXCEPT B` keeps rows in `A` that do not appear in `B`.',
+          explanation: '`A EXCEPT B` keeps rows in `A` absent from `B`.',
         },
         toolbox: ['INTERSECT', 'EXCEPT', 'Data reconciliation'],
       },
       {
         id: 'pg-set-ops-sorting',
         title: 'ORDER BY & LIMIT with Set Operations',
-        subtitle: 'Sorting the combined result rather than just the first branch',
+        subtitle: 'Sorting the final combined result vs. sorting individual branches',
         readTimeMinutes: 5,
         storyHook:
-          'You add `ORDER BY email` to the first query above `UNION` and PostgreSQL throws a syntax error! Learn where `ORDER BY` and parentheses belong.',
+          'Putting `ORDER BY` on the first query above `UNION` throws a syntax error! Learn where parentheses and `ORDER BY` belong.',
         sections: [
           {
-            heading: 'Final Sort vs. Per-Branch Limit',
+            heading: '1. Simple Rule',
             body: [
-              'A bare `ORDER BY` at the very end sorts the **combined result**. To sort/limit each branch *individually* before combining, wrap each branch in **parentheses**.',
+              'A single `ORDER BY` at the very end sorts the **combined result**. Wrap branches in **parentheses `( ... )`** if you need per-branch `ORDER BY` + `LIMIT` before stacking.',
             ],
+          },
+          {
+            heading: '2. Step-by-Step Example',
+            body: ['Fetch the 3 newest and 3 largest orders together:'],
             codeBlocks: [
               {
-                title: 'Top 3 newest orders + top 3 largest orders',
+                title: 'Parenthesized top-N branches',
                 language: 'sql',
-                code: `(SELECT order_id, total_usd, 'newest' AS tag FROM orders ORDER BY created_at DESC LIMIT 3)
+                code: `(SELECT order_id, total_usd, 'newest'  AS tag FROM orders ORDER BY created_at DESC LIMIT 3)
 UNION ALL
-(SELECT order_id, total_usd, 'largest' AS tag FROM orders ORDER BY total_usd DESC LIMIT 3)
+(SELECT order_id, total_usd, 'largest' AS tag FROM orders ORDER BY total_usd  DESC LIMIT 3)
 ORDER BY total_usd DESC;`,
-                explanation: 'Parentheses isolate each branch’s `ORDER BY` / `LIMIT`; the outer `ORDER BY` sorts the final 6 rows.',
+                explanation: 'Parentheses isolate each branch’s `ORDER BY`/`LIMIT`.',
               },
             ],
           },
         ],
         exercise: {
-          prompt: 'Where do column names come from in the result of a UNION query?',
-          options: ['The first SELECT', 'The last SELECT', 'Alphabetical order', 'PostgreSQL randomizes them'],
+          prompt: 'Where do column names come from in a UNION query result?',
+          options: ['The first SELECT', 'The last SELECT', 'Alphabetical order', 'Randomly chosen'],
           answer: 'The first SELECT',
-          explanation: 'Always put your desired column aliases in the top `SELECT` branch.',
+          explanation: 'Always define your desired aliases in the top `SELECT`.',
         },
-        toolbox: ['Parenthesized branches', 'Final ORDER BY', 'Top-N UNION'],
+        toolbox: ['Parenthesized branches', 'Final ORDER BY'],
       },
     ],
   },
@@ -677,26 +835,37 @@ ORDER BY total_usd DESC;`,
     track: 'sql',
     numberLabel: 'Phase 2 · Lesson 11',
     title: 'Subqueries & Common Table Expressions (CTEs)',
-    tagline: 'Break complex queries into readable, reusable building blocks.',
+    tagline: 'Break terrifying nested SQL into clear, readable top-to-bottom steps.',
     summary:
-      'Compare scalar subqueries and EXISTS/NOT EXISTS against WITH CTE chains and recursive CTEs for hierarchical data.',
+      'Clear definitions, problems, analogies, and real ByteBite SQL for subqueries, EXISTS/NOT EXISTS, chained WITH CTEs, and recursive CTEs.',
     topics: [
       {
         id: 'pg-subqueries-exists',
-        title: 'Scalar Subqueries & EXISTS vs. IN',
-        subtitle: 'Avoiding slow or NULL-broken subqueries',
+        title: 'Subqueries & EXISTS vs. IN',
+        subtitle: 'Checking existence fast without falling into the NULL trap',
         readTimeMinutes: 7,
         storyHook:
-          'You want every ByteBite customer who has placed at least one order over `$100`. Comparing `EXISTS` vs. `IN` reveals why senior engineers reach for `EXISTS` (and `NOT EXISTS`) first.',
+          'You want every ByteBite customer who has placed at least one order over `$100`. Comparing `EXISTS` vs. `IN` shows why pros prefer `EXISTS` and `NOT EXISTS`.',
         sections: [
           {
-            heading: 'Why EXISTS Short-Circuits Fast',
+            heading: '1. Simple Definition',
             body: [
-              '`EXISTS (SELECT 1 FROM orders ...)` stops scanning as soon as it finds **a single matching row** for that customer. And unlike `NOT IN`, **`NOT EXISTS`** is 100% immune to the `NULL` trap!',
+              'A **subquery** is a query nested inside another query.',
+              '**`EXISTS`** returns `TRUE` the moment the inner query finds **at least one matching row** (short-circuiting immediately).',
             ],
+          },
+          {
+            heading: '2. The Problem It Solves',
+            body: [
+              '`NOT IN (subquery)` silently returns **ZERO rows** if the subquery contains even a single `NULL`! **`NOT EXISTS`** is 100% immune to that bug.',
+            ],
+          },
+          {
+            heading: '3. Step-by-Step Example',
+            body: ['Find high-value customers with `EXISTS`:'],
             codeBlocks: [
               {
-                title: 'High-value customers using EXISTS',
+                title: 'Short-circuiting EXISTS filter',
                 language: 'sql',
                 code: `SELECT c.customer_id, c.full_name
 FROM customers c
@@ -706,41 +875,50 @@ WHERE EXISTS (
     WHERE o.customer_id = c.customer_id
       AND o.total_usd > 100
 );`,
-                explanation: 'Using `SELECT 1` signals to readers that we only care whether a matching row exists.',
+                explanation: '`SELECT 1` signals we only care whether a row exists, not its columns.',
               },
             ],
           },
         ],
         exercise: {
-          prompt: 'Why is NOT EXISTS safer than NOT IN when filtering against a subquery?',
+          prompt: 'Why is NOT EXISTS safer than NOT IN with a subquery?',
           options: [
-            'NOT IN fails silently if the subquery returns even one NULL',
+            'NOT IN returns zero rows if the subquery includes even one NULL',
             'NOT EXISTS skips WHERE clauses',
-            'NOT IN only works on integers',
+            'NOT IN only works on numbers',
             'NOT EXISTS disables sorting',
           ],
-          answer: 'NOT IN fails silently if the subquery returns even one NULL',
-          explanation: '`x NOT IN (1, NULL)` evaluates to `UNKNOWN` for every row, returning zero results.',
+          answer: 'NOT IN returns zero rows if the subquery includes even one NULL',
+          explanation: '`x NOT IN (1, NULL)` evaluates to `UNKNOWN` for every row.',
         },
-        toolbox: ['Scalar subquery', 'EXISTS', 'NOT EXISTS', 'Short-circuit evaluation'],
+        toolbox: ['Subquery', 'EXISTS', 'NOT EXISTS'],
       },
       {
         id: 'pg-subqueries-ctes',
         title: 'Chaining Named Steps with WITH CTEs',
-        subtitle: 'Writing SQL your teammates will actually enjoy reading',
+        subtitle: 'Turning nested spaghetti SQL into clean step-by-step code',
         readTimeMinutes: 8,
         visualId: 'pg-cte',
         storyHook:
-          'Cramming three nested subqueries inside `FROM (SELECT ... FROM (SELECT ...))` makes code unreadable. A **`WITH` CTE** turns it into three clean steps that read top-to-bottom like English.',
+          'Three nested `FROM (SELECT ... FROM (SELECT ...))` blocks are a nightmare to debug. A **`WITH` CTE** breaks the exact same logic into named steps that read like a recipe.',
         sections: [
           {
-            heading: 'CTE Chaining & Postgres 12+ Inlining',
+            heading: '1. Simple Definition',
             body: [
-              'Separate multiple CTEs with commas after a single `WITH` keyword. Since PostgreSQL 12, non-recursive CTEs are automatically inlined by the planner unless you explicitly specify `AS MATERIALIZED (...)`.',
+              'A **CTE (Common Table Expression)** is a temporary named query defined with **`WITH name AS (...)`** that lives only for the duration of one SQL statement.',
             ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: 'CTEs are like **prep bowls** in cooking: bowl 1 (`paid_orders`), bowl 2 (`city_totals`), final dish (`SELECT ... WHERE revenue > avg`).',
+            },
+          },
+          {
+            heading: '2. Step-by-Step Example',
+            body: ['Find ByteBite cities beating average city revenue:'],
             codeBlocks: [
               {
-                title: 'Above-average ByteBite cities using chained CTEs',
+                title: 'Readable chained CTE pipeline',
                 language: 'sql',
                 runnable: true,
                 code: `WITH paid_orders AS (
@@ -757,38 +935,42 @@ SELECT city, revenue
 FROM city_totals
 WHERE revenue > (SELECT AVG(revenue) FROM city_totals)
 ORDER BY revenue DESC;`,
-                explanation: 'Step 1 filters, Step 2 aggregates, Step 3 compares against the average.',
+                explanation: 'Since PostgreSQL 12, the planner automatically inlines non-recursive CTEs for full performance.',
               },
             ],
           },
         ],
         exercise: {
-          prompt: 'Can a second CTE in the same WITH block reference the first CTE?',
-          options: ['Yes, directly by name', 'No, never', 'Only with a trigger', 'Only on Tuesday'],
-          answer: 'Yes, directly by name',
-          explanation: 'Each CTE can query any earlier CTE defined in the same `WITH` list.',
+          prompt: 'Which keyword starts a Common Table Expression (CTE)?',
+          options: ['WITH', 'TEMP', 'CTE', 'DEFINE'],
+          answer: 'WITH',
+          explanation: 'Every CTE begins with `WITH cte_name AS (...)`.',
         },
-        toolbox: ['WITH (CTE)', 'Chained CTEs', 'MATERIALIZED / NOT MATERIALIZED'],
+        toolbox: ['WITH (CTE)', 'Chained CTEs', 'MATERIALIZED'],
       },
       {
         id: 'pg-recursive-ctes',
-        title: 'Recursive CTEs for Hierarchies & Trees',
-        subtitle: 'Walking category trees and generating date series',
+        title: 'Recursive CTEs for Trees & Hierarchies',
+        subtitle: 'Walking nested categories of any depth in one query',
         readTimeMinutes: 7,
         storyHook:
-          'ByteBite menus have nested categories: `Food -> Asian -> Noodles -> Ramen`. A **`WITH RECURSIVE`** CTE walks arbitrary depth levels in one query — no matter how deep the tree goes!',
+          'ByteBite menu categories nest arbitrarily deep: `Food -> Asian -> Noodles -> Ramen`. Regular joins break at unknown depth; **`WITH RECURSIVE`** handles any depth automatically.',
         sections: [
           {
-            heading: 'Anchor Member + Recursive Member',
+            heading: '1. Simple Definition',
             body: [
-              'Every recursive CTE has two halves glued by `UNION ALL`: (1) the **anchor query** (starting root rows) and (2) the **recursive query** (joining the next child level until no rows remain).',
+              'A **Recursive CTE** references **itself** to walk trees/hierarchies step by step until no child rows remain. It combines an **anchor query** (roots) and a **recursive step** (children) with **`UNION ALL`**.',
             ],
+          },
+          {
+            heading: '2. Step-by-Step Example',
+            body: ['Traverse ByteBite’s category tree tracking each node’s depth:'],
             codeBlocks: [
               {
-                title: 'Walk ByteBite category hierarchy',
+                title: 'Walk nested menu categories',
                 language: 'sql',
                 code: `WITH RECURSIVE category_tree AS (
-    -- Anchor: top-level categories
+    -- Anchor: top-level roots
     SELECT category_id, name, parent_id, 1 AS depth
     FROM categories
     WHERE parent_id IS NULL
@@ -802,16 +984,16 @@ ORDER BY revenue DESC;`,
 )
 SELECT * FROM category_tree
 ORDER BY depth, name;`,
-                explanation: 'Always track `depth` (and guard against cycles in dirty data) so recursion terminates cleanly.',
+                explanation: 'Always track `depth` (and guard against cycles in dirty data) so recursion always stops.',
               },
             ],
           },
         ],
         exercise: {
-          prompt: 'Which set operator connects the anchor and recursive parts of a WITH RECURSIVE CTE?',
-          options: ['INTERSECT', 'EXCEPT', 'UNION ALL (or UNION)', 'CROSS JOIN'],
+          prompt: 'Which operator connects the anchor and recursive parts of a WITH RECURSIVE CTE?',
+          options: ['UNION ALL (or UNION)', 'INTERSECT', 'EXCEPT', 'CROSS JOIN'],
           answer: 'UNION ALL (or UNION)',
-          explanation: 'The recursive term appends newly discovered rows to the working set using `UNION ALL` (or `UNION` to drop duplicates).',
+          explanation: 'The recursive term appends child rows using `UNION ALL` (or `UNION` to drop duplicates).',
         },
         toolbox: ['WITH RECURSIVE', 'Anchor query', 'Tree traversal'],
       },
