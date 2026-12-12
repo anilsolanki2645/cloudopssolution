@@ -35,7 +35,7 @@ export function HomePage({ onOpenTrack }: HomePageProps) {
           Welcome to <strong>CloudOpsSolution</strong>. We build this academy <strong>one technology at a time</strong>
           — clear definitions, real-world problems, analogies, algorithms, and interactive HTML/SVG visuals.
           Master <strong>SQL &amp; PostgreSQL (28 Lessons · 84 Topics)</strong> and{' '}
-          <strong>DBMS Internals (12 Lessons · 36 Topics)</strong>.
+          <strong>DBMS Internals (15 Lessons · 45 Topics)</strong>.
         </p>
 
         <div className="hero-cta-row" style={{ justifyContent: 'center' }}>
@@ -45,7 +45,7 @@ export function HomePage({ onOpenTrack }: HomePageProps) {
           </button>
           <button type="button" className="btn-secondary" onClick={() => onOpenTrack('dbms')}>
             <Layers size={17} />
-            Start DBMS (36 Topics)
+            Start DBMS (45 Topics)
           </button>
         </div>
       </section>

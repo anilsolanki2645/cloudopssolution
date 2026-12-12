@@ -19,6 +19,7 @@ import { postgresPhase4Chapters } from './postgres/phase4Advanced';
 import { postgresPhase5Chapters } from './postgres/phase5Complete';
 import { dbmsPart1Chapters } from './dbms/dbmsPart1';
 import { dbmsPart2Chapters } from './dbms/dbmsPart2';
+import { dbmsPart3Chapters } from './dbms/dbmsPart3';
 import { pythonPart1Chapters } from './python/pythonPart1';
 import { pythonPart2Chapters } from './python/pythonPart2';
 import { pythonPart3Chapters } from './python/pythonPart3';
@@ -35,6 +36,7 @@ export const allSqlChapters: Chapter[] = [
 export const allDbmsChapters: Chapter[] = [
   ...dbmsPart1Chapters,
   ...dbmsPart2Chapters,
+  ...dbmsPart3Chapters,
 ];
 
 export const allPythonChapters: Chapter[] = [
