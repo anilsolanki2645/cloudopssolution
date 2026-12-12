@@ -22,6 +22,8 @@ import { dbmsPart2Chapters } from './dbms/dbmsPart2';
 import { dbmsPart3Chapters } from './dbms/dbmsPart3';
 import { mysqlPart1Chapters } from './mysql/mysqlPart1';
 import { mysqlPart2Chapters } from './mysql/mysqlPart2';
+import { oraclePart1Chapters } from './oracle/oraclePart1';
+import { oraclePart2Chapters } from './oracle/oraclePart2';
 import { pythonPart1Chapters } from './python/pythonPart1';
 import { pythonPart2Chapters } from './python/pythonPart2';
 import { pythonPart3Chapters } from './python/pythonPart3';
@@ -46,6 +48,11 @@ export const allMysqlChapters: Chapter[] = [
   ...mysqlPart2Chapters,
 ];
 
+export const allOracleChapters: Chapter[] = [
+  ...oraclePart1Chapters,
+  ...oraclePart2Chapters,
+];
+
 export const allPythonChapters: Chapter[] = [
   ...pythonPart1Chapters,
   ...pythonPart2Chapters,
@@ -68,6 +75,7 @@ export const allChapters: Chapter[] = [
   ...linuxChapters,
   ...allSqlChapters,
   ...allMysqlChapters,
+  ...allOracleChapters,
   ...allDbmsChapters,
   ...allPythonChapters,
 ];

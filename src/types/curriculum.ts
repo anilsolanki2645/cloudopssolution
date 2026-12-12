@@ -13,6 +13,7 @@ export type TrackId =
   | 'data-quality-finops'
   | 'sql'
   | 'mysql'
+  | 'oracle'
   | 'dbms'
   | 'python'
   | 'linux';
@@ -92,7 +93,10 @@ export type PostgresVisualId =
   | 'dbms-keys-lab'
   | 'mysql-innodb'
   | 'mysql-explain'
-  | 'mysql-vs-pg';
+  | 'mysql-vs-pg'
+  | 'oracle-arch'
+  | 'oracle-vs-all'
+  | 'oracle-package';
 
 export interface Topic {
   id: string;

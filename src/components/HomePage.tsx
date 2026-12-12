@@ -1,4 +1,4 @@
-import { Code2, Database, Layers, Server, Sparkles } from 'lucide-react';
+import { Code2, Cpu, Database, Layers, Server, Sparkles } from 'lucide-react';
 import type { Chapter, TrackId } from '../types/curriculum';
 import type { CareerPathId, GamificationState } from '../utils/gamification';
 import { PostgresVisuals } from './PostgresVisuals';
@@ -29,31 +29,35 @@ export function HomePage({ onOpenTrack, onOpenPractice }: HomePageProps) {
           CloudOpsSolution · Rebuilt One Step at a Time
         </div>
         <h1>
-          Learn <span className="hero-gradient">PostgreSQL, MySQL &amp; DBMS</span> Step by Step
+          Learn <span className="hero-gradient">Databases &amp; SQL</span> Step by Step
         </h1>
         <p className="hero-lead" style={{ margin: '1rem auto 1.75rem', maxWidth: 680 }}>
-          Welcome to <strong>CloudOpsSolution</strong>. Every lesson pairs plain-language explanations,
-          real-world analogies, comparison tables, worked SQL, and interactive HTML/SVG visuals:
-          <strong> PostgreSQL (84 Topics)</strong>, <strong>MySQL 8.x (36 Topics)</strong>, and{' '}
-          <strong>DBMS Internals (45 Topics)</strong>.
+          Welcome to <strong>CloudOpsSolution</strong>. Plain-language explanations, real-world analogies,
+          worked SQL, comparison tables, and interactive HTML/SVG visuals across{' '}
+          <strong>PostgreSQL (84)</strong>, <strong>MySQL 8.x (36)</strong>,{' '}
+          <strong>Oracle 19c/23ai (36)</strong>, and <strong>DBMS Internals (45)</strong>.
         </p>
 
         <div className="hero-cta-row" style={{ justifyContent: 'center' }}>
           <button type="button" className="btn-primary" onClick={() => onOpenTrack('sql')}>
             <Database size={17} />
-            PostgreSQL (84 Topics)
+            PostgreSQL (84)
           </button>
           <button type="button" className="btn-secondary" onClick={() => onOpenTrack('mysql')}>
             <Server size={17} />
-            MySQL 8.x (36 Topics)
+            MySQL (36)
+          </button>
+          <button type="button" className="btn-secondary" onClick={() => onOpenTrack('oracle')}>
+            <Cpu size={17} />
+            Oracle (36)
           </button>
           <button type="button" className="btn-secondary" onClick={() => onOpenTrack('dbms')}>
             <Layers size={17} />
-            DBMS (45 Topics)
+            DBMS (45)
           </button>
           <button type="button" className="btn-secondary" onClick={onOpenPractice}>
             <Code2 size={17} />
-            Practice (60 Q&amp;As + 20 SQL)
+            Practice (80)
           </button>
         </div>
       </section>
