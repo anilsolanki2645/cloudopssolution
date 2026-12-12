@@ -1,4 +1,4 @@
-import { Database, Layers, Sparkles } from 'lucide-react';
+import { Code2, Database, Layers, Sparkles } from 'lucide-react';
 import type { Chapter, TrackId } from '../types/curriculum';
 import type { CareerPathId, GamificationState } from '../utils/gamification';
 import { PostgresVisuals } from './PostgresVisuals';
@@ -20,7 +20,7 @@ interface HomePageProps {
   onOpenLabs: (tab: 'sql' | 'python') => void;
 }
 
-export function HomePage({ onOpenTrack }: HomePageProps) {
+export function HomePage({ onOpenTrack, onOpenPractice }: HomePageProps) {
   return (
     <main className="container">
       <section className="hero" style={{ maxWidth: 920, margin: '2rem auto 0', textAlign: 'center' }}>
@@ -46,6 +46,10 @@ export function HomePage({ onOpenTrack }: HomePageProps) {
           <button type="button" className="btn-secondary" onClick={() => onOpenTrack('dbms')}>
             <Layers size={17} />
             Start DBMS (45 Topics)
+          </button>
+          <button type="button" className="btn-secondary" onClick={onOpenPractice}>
+            <Code2 size={17} />
+            Practice Pack (60 Q&amp;As + 20 SQL)
           </button>
         </div>
       </section>

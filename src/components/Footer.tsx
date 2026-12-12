@@ -1,4 +1,4 @@
-import { Database, Layers } from 'lucide-react';
+import { Code2, Database, Layers } from 'lucide-react';
 import type { TrackId } from '../types/curriculum';
 import type { LegalPageId } from './LegalPages';
 
@@ -14,7 +14,7 @@ interface FooterProps {
 
 const CURRENT_YEAR = new Date().getFullYear();
 
-export function Footer({ onNavigateHome, onSelectTrack, onOpenLegal }: FooterProps) {
+export function Footer({ onNavigateHome, onSelectTrack, onOpenLegal, onOpenPractice }: FooterProps) {
   return (
     <footer
       style={{
@@ -61,6 +61,12 @@ export function Footer({ onNavigateHome, onSelectTrack, onOpenLegal }: FooterPro
             <Layers size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
             DBMS
           </button>
+          {onOpenPractice && (
+            <button type="button" className="preset-chip" onClick={onOpenPractice}>
+              <Code2 size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+              Practice Pack
+            </button>
+          )}
           <button type="button" className="preset-chip" onClick={() => onOpenLegal('about')}>
             About
           </button>

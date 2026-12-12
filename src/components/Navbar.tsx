@@ -1,4 +1,4 @@
-import { Database, Home, Layers, Moon, Sun } from 'lucide-react';
+import { Code2, Database, Home, Layers, Moon, Sun } from 'lucide-react';
 import type { TrackId } from '../types/curriculum';
 
 export type ActiveView = 'home' | 'track' | 'labs' | 'tutorials' | 'practice' | 'legal';
@@ -10,7 +10,7 @@ interface NavbarProps {
   onSelectTrack: (track: TrackId) => void;
   onOpenLabs?: (tab?: 'sql' | 'python') => void;
   onOpenTutorials?: () => void;
-  onOpenPractice?: () => void;
+  onOpenPractice: () => void;
   onOpenSearch?: () => void;
   onOpenFlashcards?: () => void;
   onOpenProgressSync?: () => void;
@@ -27,6 +27,7 @@ export function Navbar({
   activeTrack,
   onNavigateHome,
   onSelectTrack,
+  onOpenPractice,
   theme,
   onToggleTheme,
 }: NavbarProps) {
@@ -68,6 +69,14 @@ export function Navbar({
             <Layers size={15} />
             DBMS
           </button>
+          <button
+            type="button"
+            className={`nav-tab ${activeView === 'practice' ? 'active' : ''}`}
+            onClick={onOpenPractice}
+          >
+            <Code2 size={15} />
+            Practice
+          </button>
         </nav>
 
         <div className="nav-actions">
@@ -105,6 +114,13 @@ export function Navbar({
           onClick={() => onSelectTrack('dbms')}
         >
           DBMS
+        </button>
+        <button
+          type="button"
+          className={`nav-tab ${activeView === 'practice' ? 'active' : ''}`}
+          onClick={onOpenPractice}
+        >
+          Practice
         </button>
       </div>
     </header>

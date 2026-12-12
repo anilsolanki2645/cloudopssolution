@@ -8,7 +8,7 @@ import { LegalPages, type LegalPageId } from './components/LegalPages';
 
 const LiveLabs = lazy(() => import('./components/LiveLabs').then((m) => ({ default: m.LiveLabs })));
 const TutorialsHub = lazy(() => import('./components/TutorialsHub').then((m) => ({ default: m.TutorialsHub })));
-const PracticeHub = lazy(() => import('./components/PracticeHub').then((m) => ({ default: m.PracticeHub })));
+const PracticeHub = lazy(() => import('./components/PgDbmsPractice').then((m) => ({ default: m.PgDbmsPractice })));
 const FlashcardsModal = lazy(() => import('./components/FlashcardsModal').then((m) => ({ default: m.FlashcardsModal })));
 const CheatSheetsModal = lazy(() => import('./components/CheatSheetsModal').then((m) => ({ default: m.CheatSheetsModal })));
 const ProgressSyncModal = lazy(() => import('./components/ProgressSyncModal').then((m) => ({ default: m.ProgressSyncModal })));
@@ -264,20 +264,6 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handlePracticeAwardXp = (key: string, xp: number) => {
-    setSolvedPractice((prev) => {
-      if (prev[key]) return prev;
-      const next = { ...prev, [key]: true };
-      try {
-        localStorage.setItem('cloudopssolution_practice_v1', JSON.stringify(next));
-      } catch {
-        // ignore storage errors
-      }
-      setGamification((g) => recordLearningActivity(g, xp));
-      return next;
-    });
-  };
-
   const handleTutorialComplete = (id: string) => {
     setCompletedTutorials((prev) => {
       if (prev[id]) return prev;
@@ -433,12 +419,8 @@ export function App() {
         )}
 
         {activeView === 'practice' && (
-          <Suspense fallback={<div className="container">Loading Practice Simulators...</div>}>
-            <PracticeHub
-              solvedItems={solvedPractice}
-              onAwardXp={handlePracticeAwardXp}
-              onOpenTutorial={(id) => openTutorials(id)}
-            />
+          <Suspense fallback={<div className="container">Loading Practice Pack...</div>}>
+            <PracticeHub />
           </Suspense>
         )}
 
