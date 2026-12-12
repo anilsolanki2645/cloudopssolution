@@ -38,6 +38,7 @@ import { MysqlExplainVisual, MysqlInnodbVisual, MysqlVsPgVisual } from './MysqlV
 import { OracleArchVisual, OraclePackageVisual, OracleVsAllVisual } from './OracleVisual';
 import { MssqlApplyVisual, MssqlFourWayVisual, MssqlTempVisual } from './SqlServerVisual';
 import { SnowflakeArchVisual, SnowflakeCacheVisual, SnowflakeZeroCopyVisual } from './SnowflakeVisual';
+import { DbxDeltaLogVisual, DbxMedallionVisual, DbxSparkShuffleVisual } from './DatabricksVisual';
 
 export function LessonVisual({ visualId }: { visualId: PostgresVisualId }) {
   switch (visualId) {
@@ -127,6 +128,12 @@ export function LessonVisual({ visualId }: { visualId: PostgresVisualId }) {
       return <SnowflakeCacheVisual />;
     case 'sf-zero-copy':
       return <SnowflakeZeroCopyVisual />;
+    case 'dbx-medallion':
+      return <DbxMedallionVisual />;
+    case 'dbx-delta-log':
+      return <DbxDeltaLogVisual />;
+    case 'dbx-spark-shuffle':
+      return <DbxSparkShuffleVisual />;
     default:
       return null;
   }

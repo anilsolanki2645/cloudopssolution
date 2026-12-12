@@ -1,4 +1,4 @@
-import { Cloud, Code2, Cpu, Database, HardDrive, Home, Layers, Moon, Server, Sun } from 'lucide-react';
+import { Cloud, Code2, Cpu, Database, HardDrive, Home, Layers, Moon, Server, Sparkles, Sun } from 'lucide-react';
 import type { TrackId } from '../types/curriculum';
 
 export type ActiveView = 'home' | 'track' | 'labs' | 'tutorials' | 'practice' | 'legal';
@@ -95,6 +95,14 @@ export function Navbar({
           </button>
           <button
             type="button"
+            className={`nav-tab ${activeView === 'track' && activeTrack === 'databricks' ? 'active' : ''}`}
+            onClick={() => onSelectTrack('databricks')}
+          >
+            <Sparkles size={15} />
+            Databricks
+          </button>
+          <button
+            type="button"
             className={`nav-tab ${activeView === 'track' && activeTrack === 'dbms' ? 'active' : ''}`}
             onClick={() => onSelectTrack('dbms')}
           >
@@ -167,6 +175,13 @@ export function Navbar({
           onClick={() => onSelectTrack('snowflake')}
         >
           Snowflake
+        </button>
+        <button
+          type="button"
+          className={`nav-tab ${activeView === 'track' && activeTrack === 'databricks' ? 'active' : ''}`}
+          onClick={() => onSelectTrack('databricks')}
+        >
+          Databricks
         </button>
         <button
           type="button"

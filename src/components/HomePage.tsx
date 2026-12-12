@@ -36,7 +36,8 @@ export function HomePage({ onOpenTrack, onOpenPractice }: HomePageProps) {
           worked SQL, comparison tables, and interactive HTML/SVG visuals across{' '}
           <strong>PostgreSQL (84)</strong>, <strong>MySQL (36)</strong>,{' '}
           <strong>Oracle (36)</strong>, <strong>SQL Server (36)</strong>,{' '}
-          <strong>Snowflake (36)</strong>, and <strong>DBMS Internals (45)</strong>.
+          <strong>Snowflake (36)</strong>, <strong>Databricks (36)</strong>, and{' '}
+          <strong>DBMS Internals (45)</strong>.
         </p>
 
         <div className="hero-cta-row" style={{ justifyContent: 'center' }}>
@@ -59,6 +60,10 @@ export function HomePage({ onOpenTrack, onOpenPractice }: HomePageProps) {
           <button type="button" className="btn-secondary" onClick={() => onOpenTrack('snowflake')}>
             <Cloud size={17} />
             Snowflake (36)
+          </button>
+          <button type="button" className="btn-secondary" onClick={() => onOpenTrack('databricks')}>
+            <Sparkles size={17} />
+            Databricks (36)
           </button>
           <button type="button" className="btn-secondary" onClick={() => onOpenTrack('dbms')}>
             <Layers size={17} />

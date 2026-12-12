@@ -28,6 +28,8 @@ import { sqlServerPart1Chapters } from './sqlserver/sqlServerPart1';
 import { sqlServerPart2Chapters } from './sqlserver/sqlServerPart2';
 import { snowflakePart1Chapters } from './snowflake/snowflakePart1';
 import { snowflakePart2Chapters } from './snowflake/snowflakePart2';
+import { databricksPart1Chapters } from './databricks/databricksPart1';
+import { databricksPart2Chapters } from './databricks/databricksPart2';
 import { pythonPart1Chapters } from './python/pythonPart1';
 import { pythonPart2Chapters } from './python/pythonPart2';
 import { pythonPart3Chapters } from './python/pythonPart3';
@@ -67,6 +69,11 @@ export const allSnowflakeChapters: Chapter[] = [
   ...snowflakePart2Chapters,
 ];
 
+export const allDatabricksChapters: Chapter[] = [
+  ...databricksPart1Chapters,
+  ...databricksPart2Chapters,
+];
+
 export const allPythonChapters: Chapter[] = [
   ...pythonPart1Chapters,
   ...pythonPart2Chapters,
@@ -92,6 +99,7 @@ export const allChapters: Chapter[] = [
   ...allOracleChapters,
   ...allSqlServerChapters,
   ...allSnowflakeChapters,
+  ...allDatabricksChapters,
   ...allDbmsChapters,
   ...allPythonChapters,
 ];
