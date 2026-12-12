@@ -188,7 +188,7 @@ Table ORDER_ITEMS_STAGING successfully created.`,
         readTimeMinutes: 9,
         visualId: 'sf-zero-copy',
         storyHook:
-          'Before running a risky schema migration on ByteBite’s production `customers` and `orders` database, the team wants an exact copy in `bytebite_qa` to test end-to-end queries. Copying 50 TB in a traditional warehouse takes hours and doubles the storage bill. In Snowflake, **Zero-Copy Cloning** finishes in under 2 seconds and costs **\$0** extra.',
+          'Before running a risky schema migration on ByteBite’s production `customers` and `orders` database, the team wants an exact copy in `bytebite_qa` to test end-to-end queries. Copying 50 TB in a traditional warehouse takes hours and doubles the storage bill. In Snowflake, **Zero-Copy Cloning** finishes in under 2 seconds and costs **$0** extra.',
         sections: [
           {
             heading: '1. Metadata Pointers Instead of Physical File Copies',
@@ -1412,7 +1412,7 @@ Warehouse BYTEBITE_BI_WH successfully created.`,
           {
             heading: '1. Virtual Warehouse Compute Credit Math',
             body: [
-              'Every Snowflake warehouse size doubles the credits consumed per full hour of uptime: `XS = 1`, `S = 2`, `M = 4`, `L = 8`, `XL = 16`, `2XL = 32`, `3XL = 64`, `4XL = 128` credits/hour. Multiply credits by your contract price (typically **\$2–\$4/credit** depending on edition and cloud).',
+              'Every Snowflake warehouse size doubles the credits consumed per full hour of uptime: `XS = 1`, `S = 2`, `M = 4`, `L = 8`, `XL = 16`, `2XL = 32`, `3XL = 64`, `4XL = 128` credits/hour. Multiply credits by your contract price (typically **$2–$4/credit** depending on edition and cloud).',
               'Billing rule: **60-second minimum** each time a warehouse resumes from suspended, then **per-second billing** after the first minute. Never set `AUTO_SUSPEND = 0` (disables auto-suspend completely), and avoid tiny scripts that constantly wake and stop a large warehouse.',
             ],
             tablePreview: {
@@ -1489,7 +1489,7 @@ BYTEBITE_ETL   | 96.50           | 4.10              | 100.60        | 4.2`,
         subtitle: 'Stop runaway ByteBite queries automatically before they blow the monthly budget',
         readTimeMinutes: 8,
         storyHook:
-          'On a Saturday morning, an experimental Snowpark script gets stuck in a retry loop spinning a `2XLARGE` warehouse continuously. Without a **Resource Monitor**, nobody notices until Monday morning — after **\$4,500** in surprise compute credits vanished overnight.',
+          'On a Saturday morning, an experimental Snowpark script gets stuck in a retry loop spinning a `2XLARGE` warehouse continuously. Without a **Resource Monitor**, nobody notices until Monday morning — after **$4,500** in surprise compute credits vanished overnight.',
         sections: [
           {
             heading: '1. The Three Resource Monitor Actions',
