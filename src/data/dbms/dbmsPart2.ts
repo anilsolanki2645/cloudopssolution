@@ -38,18 +38,32 @@ export const dbmsPart2Chapters: Chapter[] = [
       {
         id: 'dbms-join-algorithms',
         title: 'Physical Join Algorithms: Nested Loop, Hash Join & Sort-Merge',
-        subtitle: 'How databases actually execute your SQL JOINs under the hood',
-        readTimeMinutes: 9,
+        subtitle: 'With I/O cost table, worked sizing, and when optimizers pick each',
+        readTimeMinutes: 10,
         visualId: 'dbms-join-algo',
         storyHook:
-          'Writing `INNER JOIN` tells the DBMS *what* to match — not *how*! Under the hood it picks between **Nested Loop**, **Hash Join**, and **Sort-Merge Join**.',
+          'Writing `INNER JOIN` tells the DBMS *what* to match — not *how*! Under the hood, choosing **Nested Loop** instead of **Hash Join** on two 1M-row tables turns a `0.4 s` query into a `12-minute` outage!',
         sections: [
           {
-            heading: '1. The Three Core Join Algorithms',
+            heading: '1. Side-by-Side Comparison Table',
+            body: ['Suppose outer table `R` has `N` rows and inner table `S` has `M` rows:'],
+            tablePreview: {
+              title: 'Physical Join Algorithms Compared',
+              columns: ['Algorithm', 'Time Cost', 'Supports `<, >`?', 'Best Scenario'],
+              rows: [
+                ['Nested Loop (naive)', 'O(N × M)', 'Yes', 'Tiny tables only'],
+                ['Index Nested Loop', 'O(N log M)', 'Yes', 'Small outer + indexed inner FK'],
+                ['Hash Join', 'O(N + M)', 'No (`=` only)', 'Large unsorted equality joins!'],
+                ['Sort-Merge Join', 'O(N + M) pre-sorted', 'Yes', 'Inputs already sorted by B+ Tree'],
+              ],
+            },
+          },
+          {
+            heading: '2. Worked Hash Join Trace (Build & Probe)',
             body: [
-              '• **Nested Loop Join (`O(N × M)` or `O(N log M)` with index):** Loops outer rows, looks up matching inner row. Best when outer table is tiny and inner join column is indexed.',
-              '• **Hash Join (`O(N + M)`):** Builds an in-memory hash table on the **smaller** table, then probes it with every row of the larger table. Fastest for large unsorted equality joins (`=`).',
-              '• **Sort-Merge Join (`O(N + M)` if pre-sorted):** Walks both sorted inputs together with two pointers like zipping a zipper. Great for huge joins or pre-sorted B+ Tree scans.',
+              '• **Build Phase:** Always hash the **SMALLER** table (`customers`: 100k rows) into an in-memory hash table keyed by `customer_id`.',
+              '• **Probe Phase:** Stream the larger table (`orders`: 10M rows) row by row, hashing `o.customer_id` to find matches in **`O(1)`** time!',
+              '*Memory warning:* If the smaller table exceeds `work_mem`, PostgreSQL spills hash batches to disk (**Grace Hash Join**).',
             ],
           },
         ],
@@ -59,7 +73,7 @@ export const dbmsPart2Chapters: Chapter[] = [
           answer: 'Hash Join',
           explanation: 'Hash Join runs in linear `O(N + M)` time by building a hash table on the smaller input.',
         },
-        toolbox: ['Nested Loop Join', 'Hash Join', 'Sort-Merge Join', 'Build vs Probe'],
+        toolbox: ['Nested Loop Join', 'Hash Join', 'Sort-Merge Join', 'Grace Hash Join'],
       },
       {
         id: 'dbms-pushdown-ordering',
@@ -466,17 +480,29 @@ export const dbmsPart2Chapters: Chapter[] = [
       {
         id: 'dbms-2pc',
         title: 'Two-Phase Commit (2PC) for Distributed Transactions',
-        subtitle: 'Atomic commits across two separate database shards',
-        readTimeMinutes: 7,
+        subtitle: 'Step-by-step coordinator protocol, failure modes & why it blocks',
+        readTimeMinutes: 9,
         storyHook:
-          'Alice’s bank account sits on **Shard 1** and Bob’s sits on **Shard 2**. How do both shards agree to **either both commit or both abort**?',
+          'Alice’s account sits on **Shard 1** and Bob’s sits on **Shard 2**. Transferring `$100` must **either commit on BOTH shards or abort on BOTH shards** — never half-and-half!',
         sections: [
           {
-            heading: '1. Prepare Phase & Commit Phase',
+            heading: '1. Prepare Phase & Commit Phase Trace',
+            body: ['Trace a `$100` transfer coordinated between Shard 1 and Shard 2:'],
+            tablePreview: {
+              title: '2PC Message Sequence',
+              columns: ['Phase', 'Coordinator Action', 'Shard 1 & Shard 2 Action'],
+              rows: [
+                ['1. Prepare', 'Sends PREPARE to all shards', 'Lock rows, flush WAL, vote YES or NO'],
+                ['2a. All YES', 'Writes COMMIT log, sends COMMIT', 'Apply commit permanently & release locks'],
+                ['2b. Any NO', 'Writes ABORT log, sends ABORT', 'Roll back changes & release locks'],
+              ],
+            },
+          },
+          {
+            heading: '2. The Famous Weakness of 2PC',
             body: [
-              '1. **Phase 1 (Prepare / Vote):** Coordinator asks all shards: “Can you commit?” Each shard locks rows, writes WAL, and replies `YES` or `NO`.',
-              '2. **Phase 2 (Commit / Abort):** If **ALL** voted `YES`, coordinator sends `COMMIT`. If even **one** voted `NO`, coordinator sends `ABORT` to all.',
-              '**Weakness:** **Blocking protocol!** If the Coordinator crashes between Phase 1 and Phase 2, participants stay locked waiting.',
+              '**2PC is a Blocking Protocol!** If a shard votes `YES` (promising to commit) and then the **Coordinator crashes** before sending Phase 2, that shard **cannot safely commit OR abort** — it stays locked until the coordinator recovers!',
+              '*Modern workaround:* Microservices often use the **Saga Pattern** (compensating undo steps) instead of distributed 2PC locks.',
             ],
           },
         ],
@@ -486,7 +512,7 @@ export const dbmsPart2Chapters: Chapter[] = [
           answer: 'Sends ABORT to all 3 shards',
           explanation: 'Atomicity requires unanimous `YES` votes to commit.',
         },
-        toolbox: ['Two-Phase Commit (2PC)', 'Prepare / Commit', 'Blocking limitation'],
+        toolbox: ['Two-Phase Commit (2PC)', 'Prepare / Commit', 'Blocking limitation', 'Saga pattern'],
       },
     ],
   },
@@ -552,19 +578,31 @@ export const dbmsPart2Chapters: Chapter[] = [
       {
         id: 'dbms-oltp-olap-nosql',
         title: 'Choosing the Right DB: OLTP vs. OLAP vs. NoSQL',
-        subtitle: 'A practical system-design cheat sheet for interviews',
-        readTimeMinutes: 7,
+        subtitle: 'A practical system-design selection matrix for real interviews',
+        readTimeMinutes: 9,
         storyHook:
-          'Using MongoDB for double-entry banking or PostgreSQL for petabyte analytics scans is fighting the wrong tool. Pick the right storage engine on day one!',
+          'Using MongoDB for double-entry banking or PostgreSQL for petabyte analytics scans is fighting the wrong tool. Match your **workload pattern** to the right storage engine!',
         sections: [
           {
-            heading: '1. Quick Selection Matrix',
+            heading: '1. Complete Database Selection Matrix',
+            body: ['Use this exact table whenever a system-design interviewer asks “Which database would you pick?”:'],
+            tablePreview: {
+              title: 'Workload → Right Database Family',
+              columns: ['Category', 'Storage Layout', 'Examples', 'Best For'],
+              rows: [
+                ['RDBMS (OLTP)', 'Row-oriented', 'PostgreSQL, MySQL', 'Orders, banking, ACID app source of truth'],
+                ['Data Warehouse (OLAP)', 'Column-oriented', 'Snowflake, BigQuery, ClickHouse', 'BI dashboards, billions-row aggregations'],
+                ['Key-Value', 'In-memory / Hash', 'Redis, DynamoDB', 'Caching, sessions, rate-limiting'],
+                ['Document', 'JSON / BSON', 'MongoDB', 'Catalogs, CMS, flexible nested docs'],
+                ['Wide-Column', 'LSM-Tree', 'Apache Cassandra', 'Massive multi-region write streams / logs'],
+              ],
+            },
+          },
+          {
+            heading: '2. Why Row vs. Column Matters',
             body: [
-              '• **RDBMS / OLTP (PostgreSQL, MySQL):** Row-oriented, ACID transactions, complex joins, app source of truth.',
-              '• **Data Warehouse / OLAP (Snowflake, BigQuery, ClickHouse):** Columnar storage, blazingly fast scans/aggregations across billions of rows for BI.',
-              '• **Key-Value (Redis, DynamoDB):** Ultra-low latency caching, sessions, shopping carts.',
-              '• **Document (MongoDB):** Flexible nested payloads with self-contained aggregates.',
-              '• **Wide-Column (Cassandra):** Massive append-heavy distributed writes across regions.',
+              '• **Row stores (OLTP)** keep all columns of 1 order together → fetching or updating 1 row takes **1 disk read**.',
+              '• **Column stores (OLAP)** group all `total_usd` values together → `SUM(total_usd)` skips every other column and compresses **10× tighter**!',
             ],
           },
         ],

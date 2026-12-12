@@ -82,17 +82,40 @@ export const dbmsPart1Chapters: Chapter[] = [
         id: 'dbms-3schema-independence',
         title: 'ANSI-SPARC 3-Schema & Data Independence',
         subtitle: 'Changing disk storage or adding columns without breaking apps',
-        readTimeMinutes: 7,
+        readTimeMinutes: 9,
         visualId: 'dbms-3schema',
         storyHook:
-          'When a DBA moves a table to faster SSDs or adds a B+ Tree index, **zero lines of SQL** in your application need to change. That magic is **Data Independence**.',
+          'When a DBA moves a table to faster SSDs or adds a B+ Tree index, **zero lines of SQL** in your mobile app need to change. That superpower is called **Data Independence**.',
         sections: [
           {
-            heading: '1. Simple Definition',
+            heading: '1. The 3 Schema Levels Explained',
             body: [
-              '• **Logical Data Independence:** Ability to change the **Conceptual Schema** (e.g., add a new column or split a table) without rewriting external views/apps.',
-              '• **Physical Data Independence:** Ability to change the **Internal Schema** (e.g., add an index, change compression or storage disk) without changing queries or logical tables.',
+              '• **External (View) Level:** Customized slices for different users (`driver_view` sees delivery address; `finance_view` sees revenue only).',
+              '• **Conceptual (Logical) Level:** The complete blueprint of all tables, data types, keys, and relationships — *independent of how bytes sit on disk*.',
+              '• **Internal (Physical) Level:** Actual 8 KB pages, B+ Trees, compression, and disk files.',
             ],
+          },
+          {
+            heading: '2. Logical vs. Physical Data Independence',
+            body: [
+              '• **Physical Data Independence (Easy & common):** Change the Internal level (add an index, move files to NVMe SSD, switch heap → clustered) without modifying any table schema or SQL query.',
+              '• **Logical Data Independence (Harder):** Change the Conceptual level (add a column, split one table into two with a compatibility `VIEW`) without breaking existing apps.',
+            ],
+            tablePreview: {
+              title: 'Quick Test: Which Independence Is This?',
+              columns: ['Change Made', 'Level Modified', 'Type of Independence'],
+              rows: [
+                ['Add a B+ Tree index on orders.city', 'Internal (Physical)', 'Physical Data Independence'],
+                ['Move DB files to faster SSD storage', 'Internal (Physical)', 'Physical Data Independence'],
+                ['Add a nullable column to orders', 'Conceptual (Logical)', 'Logical Data Independence'],
+                ['Split customers into 2 tables + View', 'Conceptual (Logical)', 'Logical Data Independence'],
+              ],
+            },
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: 'A restaurant **menu** is the External level, the **recipe book** is the Conceptual level, and **where the chef stores pans in the kitchen** is the Internal level. Rearranging pans never changes the menu!',
+            },
           },
         ],
         exercise: {
@@ -245,18 +268,33 @@ CREATE TABLE enrollments (
       {
         id: 'dbms-er-cardinality',
         title: 'ER Diagrams: Entities, Attributes & Cardinality',
-        subtitle: 'Weak entities, composite/multivalued attributes, and participation rules',
-        readTimeMinutes: 7,
+        subtitle: 'Strong vs. weak entities, attribute types, and participation rules',
+        readTimeMinutes: 9,
         storyHook:
-          'Before building an app, engineers sketch an **ER (Entity-Relationship) diagram** so everyone agrees on rules like “can an order exist without a customer?”',
+          'Before writing a single `CREATE TABLE`, engineers draw an **ER (Entity-Relationship) diagram** so product managers and developers agree on rules like: “Can an order exist without a customer?”',
         sections: [
           {
-            heading: '1. Core ER Concepts',
+            heading: '1. Entities & Attribute Types',
             body: [
-              '• **Strong Entity:** Exists independently (`Customer`, `Order`). **Weak Entity:** Depends on an owner entity (`OrderItem` cannot exist without `Order`).',
-              '• **Cardinality:** `1:1`, `1:N`, `M:N` max links between entities.',
-              '• **Total Participation (double line):** Every row *must* participate (every order MUST belong to a customer). **Partial Participation:** Optional.',
+              '• **Strong Entity:** Exists on its own with its own Primary Key (`Customer`, `Restaurant`, `Order`).',
+              '• **Weak Entity:** Cannot exist or be uniquely identified without a parent owner (`OrderItem` needs `Order`; `Dependent` needs `Employee`).',
+              '• **Attribute Types:** *Simple* (`age`), *Composite* (`full_name` → `first + last`), *Multivalued* (`phone_numbers` list), *Derived* (`age` computed from `birth_date` — usually NOT stored!).',
             ],
+          },
+          {
+            heading: '2. Cardinality & Participation Cheat Sheet',
+            body: [
+              '**Cardinality** defines the *maximum* links; **Participation** defines the *minimum* (optional vs. mandatory).',
+            ],
+            tablePreview: {
+              title: 'ByteBite ER Relationships',
+              columns: ['Relationship', 'Cardinality', 'Participation Example'],
+              rows: [
+                ['User ↔ Profile', '1:1 (One-to-One)', 'Every user has at most 1 profile'],
+                ['Customer → Order', '1:N (One-to-Many)', 'Customer: Partial (0 orders OK); Order: Total (MUST have customer)'],
+                ['Order ↔ MenuItem', 'M:N (Many-to-Many)', 'One order has many dishes; one dish sits in many orders'],
+              ],
+            },
           },
         ],
         exercise: {
@@ -265,23 +303,38 @@ CREATE TABLE enrollments (
           answer: 'Weak Entity',
           explanation: 'Weak entities rely on an identifying owner entity for existence and identity.',
         },
-        toolbox: ['ER Diagram', 'Strong / Weak Entity', 'Cardinality', 'Participation'],
+        toolbox: ['ER Diagram', 'Strong / Weak Entity', 'Cardinality', 'Total vs Partial Participation'],
       },
       {
         id: 'dbms-er-to-table',
         title: 'ER-to-Relational Mapping Rules (Step-by-Step)',
-        subtitle: 'Converting any ER diagram directly into clean SQL tables',
-        readTimeMinutes: 7,
+        subtitle: 'Converting any ER diagram directly into working SQL tables',
+        readTimeMinutes: 9,
         storyHook:
-          'Drawing boxes and diamonds is great — converting them into exact SQL tables using 4 mechanical rules guarantees zero design bugs!',
+          'Drawing boxes and diamonds is great — converting them cleanly into exact SQL tables using 4 mechanical rules guarantees zero design bugs!',
         sections: [
           {
             heading: '1. The 4 Mapping Rules',
             body: [
-              '1. **Strong Entity** → One table with its attributes & Primary Key.',
-              '2. **1:N Relationship** → Put the `1`-side Primary Key as a `FOREIGN KEY` on the **`N`-side** table.',
-              '3. **M:N Relationship** → Create a **new bridge table** containing both FKs as a composite Primary Key.',
-              '4. **Multivalued Attribute** (e.g., multiple phone numbers) → Move to a separate child table `(user_id, phone)`.',
+              '1. **Strong Entity** → Create one table with its simple attributes and Primary Key.',
+              '2. **1:N Relationship** → Put the `1`-side Primary Key as a `FOREIGN KEY` on the **`N`-side** table (never duplicate rows on the `1`-side!).',
+              '3. **M:N Relationship** → Create a **new bridge/junction table** holding both foreign keys as a composite Primary Key.',
+              '4. **Multivalued Attribute** (e.g., multiple phone numbers) → Move to a child table `(user_id, phone)`.',
+            ],
+          },
+          {
+            heading: '2. Worked SQL Example',
+            body: ['Converting ByteBite `Customer (1) — Places — (N) Order (M) — Contains — (N) MenuItem`:'],
+            codeBlocks: [
+              {
+                title: 'Exact ER-to-Table SQL Output',
+                language: 'sql',
+                code: `CREATE TABLE customers (customer_id BIGINT PRIMARY KEY, full_name TEXT);
+CREATE TABLE customer_phones (customer_id BIGINT REFERENCES customers, phone TEXT, PRIMARY KEY (customer_id, phone));
+CREATE TABLE orders (order_id BIGINT PRIMARY KEY, customer_id BIGINT NOT NULL REFERENCES customers);
+CREATE TABLE order_items (order_id BIGINT REFERENCES orders, item_id BIGINT REFERENCES menu_items, qty INT, PRIMARY KEY (order_id, item_id));`,
+                explanation: 'Notice: `customer_id` sits on the `N`-side (`orders`), and M:N becomes `order_items`.',
+              },
             ],
           },
         ],
@@ -308,17 +361,27 @@ CREATE TABLE enrollments (
         id: 'dbms-ra-core-ops',
         title: 'Core Operators: Selection (σ), Projection (π) & Rename (ρ)',
         subtitle: 'How DBMS optimizers represent SQL queries as math trees',
-        readTimeMinutes: 7,
+        readTimeMinutes: 8,
         storyHook:
           'Before PostgreSQL executes your SQL, it translates `SELECT name FROM orders WHERE total > 50` into a **Relational Algebra tree** using `π` and `σ`!',
         sections: [
           {
-            heading: '1. Simple Definitions',
-            body: [
-              '• **Selection (`σ_cond(R)`):** Filters **rows** horizontally (equivalent to SQL `WHERE`).',
-              '• **Projection (`π_cols(R)`):** Picks **columns** vertically and removes duplicate tuples (like SQL `SELECT DISTINCT`).',
-              '• **Rename (`ρ_S(R)`):** Renames a table or columns (like SQL `AS`).',
-            ],
+            heading: '1. Simple Definitions & SQL Mapping',
+            body: ['Think of Relational Algebra as SQL boiled down to pure math operators:'],
+            tablePreview: {
+              title: 'Operator ↔ SQL Cheat Sheet',
+              columns: ['Symbol', 'Name', 'SQL Equivalent', 'What It Does'],
+              rows: [
+                ['σ_cond(R)', 'Selection', 'WHERE cond', 'Filters rows horizontally'],
+                ['π_cols(R)', 'Projection', 'SELECT DISTINCT cols', 'Picks columns vertically (removes dupes!)'],
+                ['ρ_S(R)', 'Rename', 'AS S', 'Renames a relation or columns'],
+                ['R ∪ S', 'Union', 'UNION', 'Stacks compatible tables (no dupes)'],
+              ],
+            },
+          },
+          {
+            heading: '2. Worked Translation Example',
+            body: ['Translate a real ByteBite query into Relational Algebra step by step:'],
             codeBlocks: [
               {
                 title: 'SQL ↔ Relational Algebra equivalence',
@@ -327,8 +390,11 @@ CREATE TABLE enrollments (
   SELECT DISTINCT city FROM orders WHERE status = 'paid';
 
 Relational Algebra:
-  π_city ( σ_{status = 'paid'} (orders) )`,
-                explanation: 'Notice `σ` sits **inside** `π` so rows are filtered BEFORE projecting columns.',
+  π_city ( σ_{status = 'paid'} (orders) )
+
+Step 1 (inner): σ filters out unpaid rows.
+Step 2 (outer): π keeps only the city column & drops duplicate cities.`,
+                explanation: 'Notice `σ` runs **first** (inside) so fewer rows enter `π`!',
               },
             ],
           },
@@ -450,19 +516,32 @@ Relational Algebra:
       {
         id: 'dbms-bcnf-3nf',
         title: '1NF, 2NF, 3NF & BCNF (Boyce-Codd Normal Form)',
-        subtitle: 'The exact rule separating 3NF from stricter BCNF',
-        readTimeMinutes: 9,
+        subtitle: 'Worked example showing a table that passes 3NF yet FAILS BCNF',
+        readTimeMinutes: 10,
         visualId: 'pg-normalization',
         storyHook:
-          'Most tutorials stop at 3NF — interviewers love asking: **“What is BCNF and how is it stricter than 3NF?”**',
+          'Most tutorials stop at 3NF — interviewers love asking: **“Show me a real table that IS in 3NF but NOT in BCNF!”**',
         sections: [
           {
-            heading: '1. Exact Checklists',
+            heading: '1. Exact Normal Form Checklist',
+            body: ['Every normal form is strictly stronger than the one before it (`BCNF ⊂ 3NF ⊂ 2NF ⊂ 1NF`):'],
+            tablePreview: {
+              title: '1NF → 2NF → 3NF → BCNF Rule Table',
+              columns: ['Form', 'Rule for Every Non-Trivial FD X → Y'],
+              rows: [
+                ['1NF', 'Every cell holds a single atomic value (no lists/arrays)'],
+                ['2NF', '1NF + no partial dependency on part of a composite key'],
+                ['3NF', '2NF + either X is a Super Key OR Y is a prime attribute'],
+                ['BCNF', '3NF + X MUST be a Super Key (zero exceptions!)'],
+              ],
+            },
+          },
+          {
+            heading: '2. Classic 3NF-Yes / BCNF-No Example',
             body: [
-              '• **1NF:** Atomic single values per cell.',
-              '• **2NF:** 1NF + no **partial dependency** (non-prime attribute depending on part of a composite key).',
-              '• **3NF:** 2NF + for every non-trivial `X → Y`, either `X` is a **Super Key** OR `Y` is a **prime attribute** (part of some Candidate Key).',
-              '• **BCNF:** Stricter! For every non-trivial `X → Y`, **`X` MUST be a Super Key** (no exceptions!).',
+              'Suppose `Enroll(student, subject, teacher)` has rules: `(student, subject) → teacher` AND **`teacher → subject`** (each teacher teaches only 1 subject!).',
+              '• **Is it in 3NF?** Check `teacher → subject`: `subject` is part of Candidate Key `(student, subject)` (*prime attribute*), so **YES, 3NF passes!**',
+              '• **Is it in BCNF?** Check `teacher → subject`: is `teacher` a Super Key? **NO!** (One teacher teaches many students.) So **BCNF FAILS** — split into `(student, teacher)` and `(teacher, subject)`!',
             ],
           },
         ],
@@ -472,7 +551,7 @@ Relational Algebra:
           answer: 'A Super Key',
           explanation: 'BCNF removes every anomaly where a non-key attribute determines another attribute.',
         },
-        toolbox: ['1NF / 2NF / 3NF', 'BCNF', 'Partial & Transitive Deps'],
+        toolbox: ['1NF / 2NF / 3NF', 'BCNF', '3NF vs BCNF proof'],
       },
       {
         id: 'dbms-lossless-4nf',
@@ -514,17 +593,33 @@ Relational Algebra:
         id: 'dbms-buffer-pool',
         title: 'Buffer Pool Manager & Replacement (LRU, Clock, MRU)',
         subtitle: 'Keeping hot pages in RAM while dodging sequential-scan pollution',
-        readTimeMinutes: 7,
+        readTimeMinutes: 9,
         storyHook:
-          'A single overnight backup scans 100 GB of cold archive rows. With naive **LRU**, that one scan **flushes every hot customer page out of RAM**!',
+          'A single overnight backup scans 100 GB of cold archive rows. With naive **LRU**, that one scan **flushes every hot customer page out of RAM** — making morning logins crawl!',
         sections: [
           {
-            heading: '1. Key Replacement Policies',
+            heading: '1. Key Replacement Policies Compared',
+            body: ['When the RAM Buffer Pool is full and a new 8 KB page arrives from disk, which victim page gets evicted?'],
+            tablePreview: {
+              title: 'Buffer Replacement Policy Comparison',
+              columns: ['Policy', 'Evicts Which Page?', 'Strength', 'Weakness'],
+              rows: [
+                ['LRU', 'Untouched the longest', 'Great for hot active rows', 'Sequential flooding kills cache!'],
+                ['Clock Sweep', 'First page with usage_count = 0', 'Fast low-lock approximation (Postgres!)', 'Slightly coarser than pure LRU'],
+                ['MRU', 'Most recently used page', 'Best for repeated looping scans', 'Terrible for random lookups'],
+              ],
+            },
+          },
+          {
+            heading: '2. How PostgreSQL Protects Against Sequential Flooding',
             body: [
-              '• **LRU (Least Recently Used):** Evicts the page untouched the longest. Great for normal workloads, weak during huge sequential scans (*sequential flooding*).',
-              '• **Clock (Second-Chance):** Fast low-overhead approximation of LRU using a circular reference bit (**used by PostgreSQL**!).',
-              '• **MRU (Most Recently Used):** Evicts the newest page — surprisingly optimal for repeated looping scans!',
+              'PostgreSQL uses a small **ring buffer** (`256 KB`) for huge sequential scans and `VACUUM`, so scanning a 50 GB archive table never evicts your hot `orders` index pages out of Shared Buffers!',
             ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: 'If you’re studying with 5 favorite textbooks on a small desk (RAM), reading a 500-page phone book once shouldn’t throw all 5 textbooks onto the floor!',
+            },
           },
         ],
         exercise: {
@@ -533,7 +628,7 @@ Relational Algebra:
           answer: 'Clock (Second-Chance)',
           explanation: 'Clock Sweep uses usage-count bits with minimal lock contention across CPU cores.',
         },
-        toolbox: ['Buffer Pool', 'LRU', 'Clock Sweep', 'Sequential flooding'],
+        toolbox: ['Buffer Pool', 'LRU', 'Clock Sweep', 'Sequential flooding', 'Ring buffer'],
       },
       {
         id: 'dbms-slotted-pages',
@@ -604,28 +699,78 @@ Relational Algebra:
       {
         id: 'dbms-dense-sparse',
         title: 'Dense vs. Sparse & Clustered vs. Unclustered Indexes',
-        subtitle: 'How many index entries sit on disk and why clustering changes speed',
-        readTimeMinutes: 7,
+        subtitle: 'With real disk-block diagrams, size math, and MySQL vs. PostgreSQL internals',
+        readTimeMinutes: 10,
         storyHook:
-          'A **Clustered Index** (like MySQL InnoDB primary key) physically sorts table rows to match the index order — making range queries fly!',
+          'Imagine a library with **10,000 books** on 100 shelves (100 books per shelf). Should your card catalog list **every single book** (10,000 cards) or just **the first book on each shelf** (100 cards)? That exact tradeoff is **Dense vs. Sparse Indexing** — and how the books sit on the shelves is **Clustered vs. Unclustered**!',
         sections: [
           {
-            heading: '1. Simple Definitions',
+            heading: '1. Dense Index vs. Sparse Index (Worked Example)',
             body: [
-              '• **Dense Index:** One index entry for **every** row in the table (works on unsorted files).',
-              '• **Sparse Index:** One entry per **data block/page** (much smaller, requires the file to be sorted).',
-              '• **Clustered Index:** Table rows are physically stored in index order (**at most 1 per table**).',
-              '• **Secondary (Unclustered) Index:** Separate pointer structure (you can have many per table).',
+              'Suppose our `orders` table has **1,000,000 rows** stored across **10,000 disk pages** (100 rows per page).',
+              '• **Dense Index:** Creates **1 index entry per row** → `1,000,000` index entries! Works even if the table is **unsorted**, and tells you immediately if a key does *not* exist without touching a data page.',
+              '• **Sparse Index:** Creates **1 index entry per disk page** (pointing to the *first* key on that page) → only **`10,000` index entries (100× smaller!)**. **Requirement:** the table *must* be physically sorted on that key!',
             ],
+            tablePreview: {
+              title: 'How a Sparse Index Finds order_id = 250',
+              columns: ['Disk Page', 'Rows Stored on Page', 'Sparse Index Entry?'],
+              rows: [
+                ['Page 1', 'order_id: 1 .. 100', 'Yes → (key: 1, ptr: Page 1)'],
+                ['Page 2', 'order_id: 101 .. 200', 'Yes → (key: 101, ptr: Page 2)'],
+                ['Page 3', 'order_id: 201 .. 300', 'Yes → (key: 201, ptr: Page 3)  ← Jump here!'],
+                ['Page 4', 'order_id: 301 .. 400', 'Yes → (key: 301, ptr: Page 4)'],
+              ],
+              caption: 'To find 250: Sparse Index picks the largest key ≤ 250 (which is 201), jumps straight to Page 3, and scans just that 1 page!',
+            },
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: 'A **Dense Index** is a book index listing *every single word on every page*. A **Sparse Index** is the **tab labels on the side of a dictionary** (`A`, `B`, `C`...) — tiny, fast, and works only because words are alphabetized!',
+            },
+          },
+          {
+            heading: '2. Clustered vs. Unclustered (Secondary) Index',
+            body: [
+              '• **Clustered Index:** The **actual table rows** on disk are physically sorted in the exact order of the index key! Because a table can only be sorted in *one* physical order, you can have **at most 1 Clustered Index per table**.',
+              '• **Unclustered (Secondary) Index:** The index is a *separate* sorted structure containing `(key, pointer_to_row)`. Rows in the table sit in random order — so you can create **many** secondary indexes (`email`, `city`, `created_at`).',
+              '**Real-world difference:** **MySQL InnoDB** automatically clusters every table by its `PRIMARY KEY`. **PostgreSQL** stores tables in an unordered Heap (all indexes are secondary by default; `CLUSTER table USING idx;` is a one-time physical sort!).',
+            ],
+            tablePreview: {
+              title: 'Complete Comparison Cheat Sheet',
+              columns: ['Index Property', 'Dense', 'Sparse', 'Clustered', 'Unclustered'],
+              rows: [
+                ['Entries stored', '1 per row', '1 per page', 'Rows ordered by key', '1 pointer per row'],
+                ['Requires sorted table?', 'No', 'YES (mandatory)', 'Defines sort order', 'No'],
+                ['Max per table', 'Many', '1 (on sort key)', 'At most 1', 'Many'],
+                ['Range scan speed', 'Good (random I/O)', 'Great', 'Blazing (sequential I/O)', 'Slower (random hops)'],
+              ],
+            },
+          },
+          {
+            heading: '3. Common Interview Mistakes',
+            body: [
+              '• **Mistake 1:** Thinking a Sparse Index works on an unsorted heap table — it **cannot**! If rows are shuffled, binary-searching page headers misses rows.',
+              '• **Mistake 2:** Saying “Every Primary Key in every DB is clustered.” True in **MySQL InnoDB** and **SQL Server**; **FALSE in PostgreSQL** (heap table!).',
+            ],
+            callout: {
+              type: 'watch-out',
+              title: 'Memory Rule for Exams',
+              text: 'If a question says **“table sorted on X, 1 entry per block”** → **Primary / Sparse Clustered Index**. If it says **“secondary index on non-ordering column Y”** → **ALWAYS Dense + Unclustered**!',
+            },
           },
         ],
         exercise: {
-          prompt: 'How many **Clustered** indexes can a single table have?',
-          options: ['At most 1', 'Up to 16', 'Unlimited', '0'],
-          answer: 'At most 1',
-          explanation: 'Physical table rows can only be sorted in one order on disk at a time.',
+          prompt: 'Why MUST a **secondary (non-clustering)** index always be **Dense** rather than Sparse?',
+          options: [
+            'Because table rows are NOT sorted by the secondary key, so skipping entries would miss matching rows',
+            'Because secondary indexes cannot store integers',
+            'Because Sparse indexes only work on NULL columns',
+            'Because Dense indexes use zero RAM',
+          ],
+          answer: 'Because table rows are NOT sorted by the secondary key, so skipping entries would miss matching rows',
+          explanation: 'A Sparse index relies on matching rows sitting together in sorted order on the same page.',
         },
-        toolbox: ['Dense vs Sparse', 'Clustered vs Unclustered'],
+        toolbox: ['Dense Index', 'Sparse Index', 'Clustered Index', 'Unclustered / Secondary Index', 'MySQL InnoDB vs PostgreSQL'],
       },
       {
         id: 'dbms-bplustree-algo',
@@ -682,17 +827,34 @@ Relational Algebra:
       {
         id: 'dbms-hashing-algos',
         title: 'Static Hashing vs. Extendible Hashing',
-        subtitle: 'Growing hash tables dynamically without full-table rehashing',
-        readTimeMinutes: 7,
+        subtitle: 'Worked bit-prefix example showing dynamic bucket splitting',
+        readTimeMinutes: 9,
         storyHook:
-          'When a static hash table fills up, you have to pause everything and rehash **all 10 million rows** into a bigger array. **Extendible Hashing** splits only **one overflowing bucket**!',
+          'When a **Static Hash table** overflows, you have to pause everything and rehash **all 10 million rows** into a larger bucket array! **Extendible Hashing** splits only the **one overflowing bucket**.',
         sections: [
           {
-            heading: '1. Simple Comparison',
+            heading: '1. How Static Hashing Breaks Down',
             body: [
-              '• **Static Hashing:** Fixed bucket count `N`; overflows form slow linked chains.',
-              '• **Extendible Hashing:** Uses a bit-prefix **Directory** (`global depth`) pointing to buckets (`local depth`). When a bucket overflows, only that bucket splits — doubling the directory pointer array only if `local_depth == global_depth`.',
+              'Static hashing computes `bucket = hash(key) % N` where `N` is fixed forever. As rows grow, overflow chains pile up (`O(N)` scan!), forcing a slow full-table rebuild.',
             ],
+          },
+          {
+            heading: '2. Extendible Hashing (Worked Directory Example)',
+            body: [
+              'Extendible hashing keeps a **Directory** of pointers indexed by the **first `d` bits** (*Global Depth*) of `hash(key)`. Each bucket tracks its own *Local Depth `l`*.',
+              '• When a bucket overflows and **`l < d`**: split ONLY that bucket into 2 buckets (no directory doubling needed!).',
+              '• When a bucket overflows and **`l == d`**: **double the Directory pointer array** (`d → d + 1`), then split only the overflowing bucket (existing buckets stay untouched and simply share two pointers!).',
+            ],
+            tablePreview: {
+              title: 'Static Hashing vs. Extendible Hashing',
+              columns: ['Feature', 'Static Hashing', 'Extendible Hashing'],
+              rows: [
+                ['Bucket count', 'Fixed forever', 'Grows dynamically on demand'],
+                ['Overflow handling', 'Slow linked overflow chains', 'Splits single overflowing bucket'],
+                ['Full-table rehash?', 'Yes (expensive!)', 'Never!'],
+                ['Range queries (BETWEEN)', 'Poor', 'Poor (use B+ Tree!)'],
+              ],
+            },
           },
         ],
         exercise: {

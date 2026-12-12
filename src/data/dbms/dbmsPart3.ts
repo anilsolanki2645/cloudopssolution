@@ -69,20 +69,33 @@ export const dbmsPart3Chapters: Chapter[] = [
       {
         id: 'dbms-view-serializability',
         title: 'View Serializability & Blind Writes',
-        subtitle: 'Schedules that are safe even when Precedence Graphs have a cycle',
-        readTimeMinutes: 8,
+        subtitle: 'Worked example proving a cyclic Precedence Graph can STILL be safe',
+        readTimeMinutes: 10,
         storyHook:
-          'Every Conflict Serializable schedule is View Serializable — **but not vice versa!** The difference comes down to **Blind Writes** (writing `X` without reading `X` first).',
+          'Every Conflict Serializable schedule is View Serializable — **but NOT vice versa!** The secret exception is **Blind Writes** (writing `X` without reading `X` first).',
         sections: [
           {
             heading: '1. The 3 View Equivalence Rules',
             body: [
-              'Schedule `S` is **View Equivalent** to serial schedule `S\'` iff for every data item `X`:',
-              '1. **Initial Read:** Same transaction reads the original initial value of `X`.',
-              '2. **Updated Read (Read-From):** If `Ti` reads a value written by `Tj` in `S`, it must read from `Tj` in `S\'` too.',
+              'Schedule `S` is **View Equivalent** to a serial schedule `S\'` iff for every data item `X`:',
+              '1. **Initial Read:** Same transaction reads the original starting value of `X`.',
+              '2. **Updated Read (Read-From):** If `Ti` reads what `Tj` wrote in `S`, it reads from `Tj` in `S\'` too.',
               '3. **Final Write:** Same transaction performs the very last write to `X`.',
-              '*Shortcut:* Checking View Serializability is **NP-Complete** in general; if a schedule has **no blind writes**, Conflict = View!',
             ],
+          },
+          {
+            heading: '2. Classic Worked Example (Blind Writes!)',
+            body: [
+              'Consider `S`: **`R1(A), W2(A), W1(A), W3(A)`**',
+              '• Notice **`W2(A)`** and **`W3(A)`** are **Blind Writes** (neither read `A` first!).',
+              '• **Conflict Serializability:** `R1(A)` before `W2(A)` (`T1 → T2`) AND `W2(A)` before `W1(A)` (`T2 → T1`) → **CYCLE! NOT Conflict Serializable.**',
+              '• **View Serializability:** Compare with serial schedule **`T1 → T2 → T3`**: `T1` still performs the Initial Read of `A`, and `T3` still performs the Final Write of `A` → **YES, View Serializable!**',
+            ],
+            callout: {
+              type: 'watch-out',
+              title: 'Golden Exam Shortcut',
+              text: 'If a schedule has **NO blind writes**, then Conflict Serializable ⇔ View Serializable! Only look for View Serializability when you spot a blind write.',
+            },
           },
         ],
         exercise: {
@@ -230,15 +243,33 @@ export const dbmsPart3Chapters: Chapter[] = [
         id: 'dbms-lsm-bloom',
         title: 'LSM-Trees & Bloom Filters (RocksDB / Cassandra)',
         subtitle: 'Why write-heavy modern engines beat B+ Trees on ingestion speed',
-        readTimeMinutes: 8,
+        readTimeMinutes: 10,
         storyHook:
-          'Random B+ Tree disk updates stall under millions of writes per second. **LSM-Trees** turn every random write into a **fast sequential append**!',
+          'Random B+ Tree disk updates stall under millions of writes per second. **LSM-Trees (Log-Structured Merge Trees)** turn every random write into a **fast sequential append**!',
         sections: [
           {
-            heading: '1. How an LSM-Tree Works',
+            heading: '1. Full Write Path & Read Path',
             body: [
-              '• **Write path:** Append to WAL + insert into an in-memory sorted **`MemTable`**. When full, flush sequentially to an immutable sorted **`SSTable`** on disk. Background **Compaction** merges SSTables later.',
-              '• **Read optimization (`Bloom Filter`):** A tiny probabilistic bit array that tells reads in `O(1)` time: **“Key is DEFINITELY NOT in this SSTable”** (zero wasted disk reads — small false-positive rate, **zero false negatives!**).',
+              '• **Write Path (`O(1)` sequential!):** Append to WAL (crash safety) → insert into sorted in-memory **`MemTable`**. When full, flush sequentially to disk as an immutable sorted **`SSTable`**. Background **Compaction** merges SSTables and discards overwritten/deleted keys (*tombstones*).',
+              '• **Read Path:** Check `MemTable` first → newest `SSTable` → older `SSTable`s.',
+            ],
+            tablePreview: {
+              title: 'B+ Tree vs. LSM-Tree Tradeoff',
+              columns: ['Metric', 'B+ Tree (Postgres / MySQL)', 'LSM-Tree (Cassandra / RocksDB)'],
+              rows: [
+                ['Write speed', 'Moderate (random page edits)', 'Blazingly fast (sequential append)'],
+                ['Read speed', 'Blazingly fast (1 lookup path)', 'Slightly slower (checks multiple SSTables)'],
+                ['Space amplification', 'Low–Moderate (page fragmentation)', 'Low (tightly compressed SSTables)'],
+                ['Best workload', 'Balanced OLTP & reads', 'Logs, IoT, metrics, write-heavy streams'],
+              ],
+            },
+          },
+          {
+            heading: '2. How Bloom Filters Eliminate Wasted Disk Reads',
+            body: [
+              'Before reading an `SSTable` on disk, the engine checks its tiny in-memory **Bloom Filter** (bit array + `k` hash functions):',
+              '• Returns **`FALSE`:** Key is **100% DEFINITELY NOT** in this SSTable → skip disk read completely!',
+              '• Returns **`TRUE`:** Key *might* be there (small false-positive rate) → check the SSTable.',
             ],
           },
         ],
@@ -253,22 +284,36 @@ export const dbmsPart3Chapters: Chapter[] = [
           answer: 'The key is DEFINITELY NOT present (zero false negatives)',
           explanation: 'Bloom Filters can occasionally say “maybe” (false positive), never wrongly say “no” (zero false negatives).',
         },
-        toolbox: ['LSM-Tree', 'MemTable / SSTable', 'Compaction', 'Bloom Filter'],
+        toolbox: ['LSM-Tree', 'MemTable / SSTable', 'Compaction / Tombstones', 'Bloom Filter'],
       },
       {
         id: 'dbms-bitmap-columnar',
         title: 'Bitmap Indexes & Columnar Compression (RLE & Dictionary)',
         subtitle: 'How Snowflake, BigQuery & ClickHouse scan billions of rows in seconds',
-        readTimeMinutes: 7,
+        readTimeMinutes: 9,
         storyHook:
-          'A `status` column with only 4 distinct values (`pending`, `paid`, `delivered`, `canceled`) repeated across 1 billion rows compresses from **10 GB down to a few megabytes**!',
+          'A `status` column with only 4 distinct values repeated across 1 billion rows compresses from **10 GB down to a few megabytes**!',
         sections: [
           {
-            heading: '1. Analytics Storage Tricks',
+            heading: '1. Bitmap Index Worked Example',
+            body: ['Suppose 6 orders have `status` = `[paid, pending, paid, delivered, paid, canceled]`:'],
+            tablePreview: {
+              title: 'Bitmap Vectors (1 bit per row)',
+              columns: ['Value', 'Bit Vector (rows 1..6)'],
+              rows: [
+                ['paid', '1 0 1 0 1 0'],
+                ['pending', '0 1 0 0 0 0'],
+                ['delivered', '0 0 0 1 0 0'],
+                ['canceled', '0 0 0 0 0 1'],
+              ],
+              caption: 'Combining WHERE status=\'paid\' AND country=\'US\' executes a single blazing-fast CPU bitwise AND instruction!',
+            },
+          },
+          {
+            heading: '2. Columnar Compression Techniques',
             body: [
-              '• **Bitmap Index:** Stores a compact bit vector (`0100101...`) per distinct low-cardinality value (`status`, `country`). Combining `WHERE status=\'paid\' AND country=\'US\'` uses lightning-fast bitwise **`AND`**!',
-              '• **Run-Length Encoding (RLE):** Stores `(\'US\', 50000)` instead of repeating `\'US\'` 50,000 times.',
-              '• **Dictionary Encoding:** Replaces repeated strings (`\'California\'`) with tiny integer IDs (`7`) plus a small lookup dictionary.',
+              '• **Run-Length Encoding (RLE):** Instead of storing `US, US, US, US, US`, store **`(US, 5)`** — massive savings on sorted columns!',
+              '• **Dictionary Encoding:** Replace repeated strings (`California` = 10 bytes) with tiny integer codes (`7` = 1 byte) plus a small lookup dictionary.',
             ],
           },
         ],
