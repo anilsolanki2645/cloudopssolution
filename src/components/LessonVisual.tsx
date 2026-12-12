@@ -24,6 +24,7 @@ import {
   RlsVisual,
   VacuumVisual,
 } from './LessonVisualPhase4';
+import { NormalizationVisual, PartitioningVisual } from './LessonVisualPhase5';
 
 export function LessonVisual({ visualId }: { visualId: PostgresVisualId }) {
   switch (visualId) {
@@ -71,6 +72,10 @@ export function LessonVisual({ visualId }: { visualId: PostgresVisualId }) {
       return <RlsVisual />;
     case 'pg-replication':
       return <ReplicationVisual />;
+    case 'pg-normalization':
+      return <NormalizationVisual />;
+    case 'pg-partitioning':
+      return <PartitioningVisual />;
     default:
       return null;
   }

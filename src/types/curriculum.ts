@@ -78,7 +78,9 @@ export type PostgresVisualId =
   | 'pg-mvcc'
   | 'pg-vacuum'
   | 'pg-rls'
-  | 'pg-replication';
+  | 'pg-replication'
+  | 'pg-normalization'
+  | 'pg-partitioning';
 
 export interface Topic {
   id: string;
