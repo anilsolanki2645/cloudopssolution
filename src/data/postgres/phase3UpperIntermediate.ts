@@ -8,25 +8,51 @@ export const postgresPhase3Chapters: Chapter[] = [
     title: 'Window Functions: Rankings & Running Totals',
     tagline: 'Calculate rankings, moving averages, and period-over-period deltas without collapsing rows.',
     summary:
-      'Master OVER(), PARTITION BY, ROW_NUMBER, RANK, DENSE_RANK, LAG/LEAD, FIRST_VALUE/LAST_VALUE, and window frames (ROWS BETWEEN).',
+      'Clear definitions, problems, analogies, and real ByteBite SQL for ROW_NUMBER/RANK/DENSE_RANK, LAG/LEAD, and running totals/moving averages.',
     topics: [
       {
         id: 'pg-window-rankings',
         title: 'Ranking Functions: ROW_NUMBER, RANK & DENSE_RANK',
         subtitle: 'Solving top-N per group queries cleanly',
-        readTimeMinutes: 8,
+        readTimeMinutes: 9,
         visualId: 'pg-window',
         storyHook:
-          'Unlike `GROUP BY` — which collapses 10 rows into 1 — **Window Functions** keep every single row visible while computing rankings inside each restaurant or city.',
+          'ByteBite’s app wants to show the **top 2 highest-rated dishes inside every restaurant** — while still displaying each dish’s individual name and price.',
         sections: [
           {
-            heading: 'Handling Ties with Confidence',
+            heading: '1. Simple Definition',
             body: [
-              'Use **`PARTITION BY restaurant_id`** to reset the counter for each restaurant. Pick `ROW_NUMBER()` when you need strictly unique ranks, `RANK()` for Olympic-style gaps (`1, 1, 3`), or `DENSE_RANK()` for gapless ranks (`1, 1, 2`).',
+              'A **Window Function** performs a calculation across a group of related rows **without collapsing them** into one summary row (unlike `GROUP BY`).',
+              '`OVER (PARTITION BY restaurant_id ORDER BY rating DESC)` defines the *window*: split rows by restaurant, then rank highest rating first inside each restaurant.',
             ],
+          },
+          {
+            heading: '2. The Problem It Solves (Ties)',
+            body: [
+              '• **`ROW_NUMBER()`:** Always assigns unique numbers (`1, 2, 3, 4`) — arbitrary tie-break.',
+              '• **`RANK()`:** Gives ties the same rank, then **skips** a number (`1, 1, 3, 4`).',
+              '• **`DENSE_RANK()`:** Gives ties the same rank with **no gaps** (`1, 1, 2, 3`).',
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: 'Think of Olympic medals: if two runners tie for Gold (`#1`), `RANK()` skips Silver and awards Bronze (`#3`). `DENSE_RANK()` awards Silver (`#2`) to the next runner.',
+            },
+          },
+          {
+            heading: '3. Real-World Use Cases',
+            body: [
+              '• Top-N products/dishes per category or store.',
+              '• Deduplicating imported rows (`ROW_NUMBER() = 1` keeping the latest timestamp).',
+              '• Leaderboards for drivers, sales reps, or students.',
+            ],
+          },
+          {
+            heading: '4. Step-by-Step Example',
+            body: ['Wrap window functions in a CTE whenever you need to filter on the rank:'],
             codeBlocks: [
               {
-                title: 'Top 2 highest-rated dishes per restaurant',
+                title: 'Top 2 dishes per ByteBite restaurant',
                 language: 'sql',
                 runnable: true,
                 code: `WITH ranked AS (
@@ -43,13 +69,18 @@ export const postgresPhase3Chapters: Chapter[] = [
 SELECT * FROM ranked
 WHERE rnk <= 2
 ORDER BY restaurant_id, rnk;`,
-                explanation: 'Because window functions run after `WHERE`, wrap them in a CTE before filtering `WHERE rnk <= 2`.',
+                explanation: 'SQL evaluates `WHERE` before window functions, so you **cannot** write `WHERE DENSE_RANK() ... <= 2` directly.',
               },
             ],
+            callout: {
+              type: 'watch-out',
+              title: 'Common Beginner Mistake',
+              text: 'Putting a window function inside `WHERE` throws an error (`window functions are not allowed in WHERE`). Always wrap it in a CTE or subquery first.',
+            },
           },
         ],
         exercise: {
-          prompt: 'Two ByteBite dishes tie at 4.9 stars. What rank does DENSE_RANK() give the next dish (4.7)?',
+          prompt: 'Two dishes tie at 4.9 stars. What rank does DENSE_RANK() give the next dish (4.7)?',
           options: ['2', '3', '4', '1'],
           answer: '2',
           explanation: '`DENSE_RANK()` never leaves gaps after ties (`1, 1, 2`).',
@@ -60,34 +91,62 @@ ORDER BY restaurant_id, rnk;`,
         id: 'pg-window-lag-lead',
         title: 'LAG, LEAD & Day-Over-Day Growth',
         subtitle: 'Comparing each row with its previous or next neighbor',
-        readTimeMinutes: 7,
+        readTimeMinutes: 8,
         storyHook:
-          'Finance asks: “For each day, show ByteBite revenue, yesterday’s revenue, and the exact percentage change.” Without `LAG()`, you would need an ugly self-join on `date - 1 day`.',
+          'Finance asks: “Show ByteBite’s daily revenue, **yesterday’s revenue**, and the exact dollar change side by side.”',
         sections: [
           {
-            heading: 'Zero Self-Joins for Trend Math',
+            heading: '1. Simple Definition',
             body: [
-              '`LAG(col, 1, 0)` looks 1 row backward (defaulting to `0` on the very first row instead of `NULL`). `LEAD(col, 1)` looks 1 row forward.',
+              '**`LAG(col, n, default)`** looks **`n` rows backward** inside the ordered window.',
+              '**`LEAD(col, n, default)`** looks **`n` rows forward** inside the ordered window.',
             ],
+          },
+          {
+            heading: '2. The Problem It Solves',
+            body: [
+              'Without `LAG()`/`LEAD()`, comparing consecutive rows required a slow, messy **Self-Join** matching `day = prev_day + 1` (which breaks whenever a day is missing!).',
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: 'Standing in a movie ticket line, `LAG()` is asking the person **right behind you** how much they spent; `LEAD()` is asking the person **in front of you**.',
+            },
+          },
+          {
+            heading: '3. Real-World Use Cases',
+            body: [
+              '• Day-over-day / month-over-month revenue growth.',
+              '• Measuring minutes between consecutive orders from the same customer.',
+              '• Detecting sudden status changes (e.g., `pending → canceled`).',
+            ],
+          },
+          {
+            heading: '4. Step-by-Step Example',
+            body: ['Compare today’s revenue against yesterday’s revenue:'],
             codeBlocks: [
               {
-                title: 'Daily revenue vs. previous day',
+                title: 'Daily revenue diff with LAG()',
                 language: 'sql',
                 code: `SELECT
     order_date,
     daily_revenue,
-    LAG(daily_revenue) OVER (ORDER BY order_date) AS prev_day,
-    daily_revenue - LAG(daily_revenue) OVER (ORDER BY order_date) AS diff_usd
+    LAG(daily_revenue, 1, 0) OVER (ORDER BY order_date) AS prev_day,
+    daily_revenue - LAG(daily_revenue, 1, 0) OVER (ORDER BY order_date) AS diff_usd
 FROM daily_sales
 ORDER BY order_date;`,
-                explanation: 'Also handy for measuring time gap between a customer’s consecutive orders.',
+                expectedOutput: `order_date | daily_revenue | prev_day | diff_usd
+-----------+---------------+----------+---------
+2026-12-01 |       1200.00 |     0.00 |  1200.00
+2026-12-02 |       1450.00 |  1200.00 |   250.00`,
+                explanation: 'The optional 3rd argument (`0`) replaces the `NULL` on the very first row.',
               },
             ],
           },
         ],
         exercise: {
-          prompt: 'Which window function reads a value from the PREVIOUS row in the ordered window?',
-          options: ['LEAD()', 'LAG()', 'FIRST_VALUE()', 'NTILE()'],
+          prompt: 'Which function reads a value from the PREVIOUS row in an ordered window?',
+          options: ['LAG()', 'LEAD()', 'FIRST_VALUE()', 'NTILE()'],
           answer: 'LAG()',
           explanation: '`LAG()` peeks backward; `LEAD()` peeks forward.',
         },
@@ -96,19 +155,31 @@ ORDER BY order_date;`,
       {
         id: 'pg-window-frames',
         title: 'Running Totals & Moving Averages (Window Frames)',
-        subtitle: 'Using ROWS BETWEEN for 7-day rolling revenue',
-        readTimeMinutes: 7,
+        subtitle: 'Cumulative revenue and 7-day rolling averages with ROWS BETWEEN',
+        readTimeMinutes: 8,
         storyHook:
-          'Daily food-delivery sales spike on Friday nights and dip on Tuesdays. A **7-day moving average** smooths out weekly noise so leadership sees the true growth trend.',
+          'Food-delivery sales spike on Fridays and dip on Tuesdays. A **7-day moving average** smooths out weekly swings so leadership sees the real growth curve.',
         sections: [
           {
-            heading: 'Controlling the Sliding Window Frame',
+            heading: '1. Simple Definition',
             body: [
-              'Add **`ROWS BETWEEN 6 PRECEDING AND CURRENT ROW`** to average exactly the last 7 rows. For cumulative running totals, omit the frame or use `UNBOUNDED PRECEDING`.',
+              'A **window frame** (`ROWS BETWEEN start AND end`) specifies *exactly which neighboring rows* are included in `SUM()`, `AVG()`, `MIN()`, or `MAX()` for the current row.',
             ],
+          },
+          {
+            heading: '2. Real-World Use Cases',
+            body: [
+              '• **Cumulative running total:** `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`.',
+              '• **7-day moving average:** `ROWS BETWEEN 6 PRECEDING AND CURRENT ROW`.',
+              '• **3-day centered smoothing:** `ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING`.',
+            ],
+          },
+          {
+            heading: '3. Step-by-Step Example',
+            body: ['Compute both cumulative revenue and a 7-day rolling average in one query:'],
             codeBlocks: [
               {
-                title: 'Running total + 7-day moving average',
+                title: 'Running total + 7-day rolling average',
                 language: 'sql',
                 code: `SELECT
     order_date,
@@ -122,21 +193,26 @@ ORDER BY order_date;`,
         ROWS BETWEEN 6 PRECEDING AND CURRENT ROW
     ), 2) AS avg_7_day
 FROM daily_sales;`,
-                explanation: 'Using `ROWS` (physical rows) instead of default `RANGE` prevents surprising sums when duplicate dates appear.',
+                explanation: 'Always specify `ROWS` (physical rows) instead of default `RANGE` when duplicate dates could exist.',
               },
             ],
+            callout: {
+              type: 'watch-out',
+              title: 'Common Mistake',
+              text: 'Omitting `ROWS BETWEEN` defaults to `RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`, which groups tied dates together and can cause surprising jumps in running totals.',
+            },
           },
         ],
         exercise: {
-          prompt: 'Which frame computes a moving average of the current day plus the 6 previous rows?',
+          prompt: 'Which frame averages the current row plus the 6 previous rows (7 days total)?',
           options: [
             'ROWS BETWEEN 6 PRECEDING AND CURRENT ROW',
             'ROWS BETWEEN 6 FOLLOWING AND CURRENT ROW',
-            'GROUP BY 7 DAYS',
+            'GROUP BY 7',
             'LIMIT 7',
           ],
           answer: 'ROWS BETWEEN 6 PRECEDING AND CURRENT ROW',
-          explanation: '6 preceding rows + 1 current row = 7-row rolling window.',
+          explanation: '6 preceding rows + 1 current row = 7 rows.',
         },
         toolbox: ['Running total', 'Moving average', 'ROWS BETWEEN', 'UNBOUNDED PRECEDING'],
       },
@@ -149,7 +225,7 @@ FROM daily_sales;`,
     title: 'Semi-Structured Data: JSON & JSONB',
     tagline: 'Store flexible toppings, dietary tags, and API payloads inside PostgreSQL with GIN speed.',
     summary:
-      'Compare JSON vs JSONB, master extraction/containment operators, index JSONB with GIN, and unnest JSON arrays with jsonb_array_elements.',
+      'Clear definitions, problems, analogies, and real ByteBite SQL for JSON vs JSONB, extraction/containment operators, patching JSONB, and GIN indexes.',
     topics: [
       {
         id: 'pg-jsonb-operators',
@@ -158,16 +234,30 @@ FROM daily_sales;`,
         readTimeMinutes: 8,
         visualId: 'pg-jsonb',
         storyHook:
-          'Pizzas have crust types; ramen has broth richness; smoothies have protein scoops. Adding 60 mostly-NULL columns hurts readability. **`JSONB`** lets ByteBite store custom metadata cleanly while keeping full SQL power.',
+          'Pizzas have crust types; ramen has broth richness; smoothies have protein scoops. Adding 60 mostly-NULL columns creates a bloated table — **`JSONB`** stores custom metadata cleanly.',
         sections: [
           {
-            heading: 'Why JSONB Beats JSON Almost Every Time',
+            heading: '1. Simple Definition',
             body: [
-              '`JSON` stores raw text (re-parsed on every read). **`JSONB`** stores parsed binary JSON — dramatically faster to query, removes duplicate keys, and supports **GIN indexes**.',
+              '**`JSON`** stores raw JSON text as typed (slower to read, keeps whitespace).',
+              '**`JSONB`** (Binary JSON) stores parsed structured JSON — **faster to query, deduplicates keys, and supports GIN indexes**. Almost always choose `JSONB`!',
             ],
+          },
+          {
+            heading: '2. Operator Cheat Sheet',
+            body: [
+              '• **`->`** returns the value still wrapped as `JSONB` (`"high"`).',
+              '• **`->>`** extracts clean plain **`TEXT`** (`high`).',
+              '• **`@>`** checks *containment* (“does this JSONB contain that key/value?”).',
+              '• **`#>>`** walks nested paths (`\'{nutrition,cal}\'`) and returns plain `TEXT`.',
+            ],
+          },
+          {
+            heading: '3. Step-by-Step Example',
+            body: ['Query dietary tags and calories from ByteBite’s `meta` JSONB column:'],
             codeBlocks: [
               {
-                title: 'Extract and filter JSONB fields cleanly',
+                title: 'Extract and filter JSONB metadata',
                 language: 'sql',
                 code: `SELECT
     dish_name,
@@ -175,89 +265,110 @@ FROM daily_sales;`,
     (meta #>> '{nutrition,cal}')::INT AS calories
 FROM menu_items
 WHERE meta @> '{"vegan": true}';`,
-                explanation: '`->` returns JSONB (quoted); `->>` returns plain `TEXT`. Cast with `::INT` when doing math.',
+                explanation: 'Cast extracted text with `::INT` before doing math or numeric comparisons.',
               },
             ],
+            callout: {
+              type: 'watch-out',
+              title: 'Common Mistake',
+              text: 'Do not shove **every** column into one giant `JSONB` blob! Keep core fields (`order_id`, `customer_id`, `total_usd`, `status`) as real typed columns with constraints.',
+            },
           },
         ],
         exercise: {
-          prompt: 'Which operator extracts a JSONB field as clean plain TEXT?',
-          options: ['->', '->>', '@>', '::'],
+          prompt: 'Which operator extracts a JSONB field as plain TEXT?',
+          options: ['->>', '->', '@>', '::'],
           answer: '->>',
-          explanation: '`->` keeps JSONB wrapping; `->>` returns plain `TEXT`.',
+          explanation: '`->` returns JSONB; `->>` returns clean `TEXT`.',
         },
-        toolbox: ['JSONB', '->', '->>', '@>', '#>>'],
+        toolbox: ['JSON vs JSONB', '->', '->>', '@>', '#>>'],
       },
       {
         id: 'pg-jsonb-updating',
         title: 'Updating JSONB Keys & Unnesting Arrays',
-        subtitle: 'Patching nested preferences and querying tag arrays',
+        subtitle: 'Patching nested fields and expanding JSON lists into rows',
         readTimeMinutes: 7,
         storyHook:
-          'A restaurant marks a dish as `gluten_free: true` without overwriting its other JSON metadata. Use **`jsonb_set`** or the **`||` merge operator** to patch a single key cleanly.',
+          'A restaurant marks a dish as `gluten_free: true`. You want to update **just that one key** without accidentally erasing `spice` or `nutrition`!',
         sections: [
           {
-            heading: 'Partial Updates Without Overwriting',
+            heading: '1. Simple Definition',
             body: [
-              'Use `meta || \'{"gluten_free": true}\'::jsonb` to merge top-level keys, and `meta - \'old_key\'` to delete a key. To turn a JSON array like `["spicy", "vegan"]` into SQL rows, use **`jsonb_array_elements_text()`**.',
+              '• **`||`** merges new/updated top-level keys into an existing JSONB object.',
+              '• **`-`** removes a top-level key.',
+              '• **`jsonb_set(col, path, val)`** updates a deeply nested key safely.',
+              '• **`jsonb_array_elements_text()`** turns a JSON array (`["spicy","vegan"]`) into normal SQL rows.',
             ],
+          },
+          {
+            heading: '2. Step-by-Step Example',
+            body: ['Patch a single key and expand dish tag arrays:'],
             codeBlocks: [
               {
-                title: 'Merge a key and expand JSON array tags',
+                title: 'Patch JSONB & expand array tags',
                 language: 'sql',
-                code: `-- Add or update a single key
+                code: `-- Merge a single top-level key
 UPDATE menu_items
 SET meta = meta || '{"gluten_free": true}'::jsonb
 WHERE item_id = 42;
 
--- Turn JSON array tags into relational rows
+-- Remove an obsolete key
+UPDATE menu_items
+SET meta = meta - 'old_promo_flag'
+WHERE item_id = 42;
+
+-- Expand JSON array into SQL rows
 SELECT m.dish_name, tag
 FROM menu_items m,
      jsonb_array_elements_text(m.meta -> 'tags') AS tag;`,
-                explanation: '`||` merges shallow keys atomically; `jsonb_set()` handles deeply nested paths.',
+                explanation: '`||` keeps every untouched key intact.',
               },
             ],
           },
         ],
         exercise: {
-          prompt: 'Which operator merges new top-level keys into an existing JSONB column?',
-          options: ['+', '||', '&&', '@@'],
+          prompt: 'Which operator merges new top-level keys into an existing JSONB column without erasing others?',
+          options: ['||', '+', '&&', '@@'],
           answer: '||',
-          explanation: '`meta || \'{"key": "val"}\'::jsonb` updates or appends keys without wiping existing ones.',
+          explanation: '`meta || \'{"key": "val"}\'::jsonb` patches only the specified keys.',
         },
-        toolbox: ['|| merge', 'jsonb_set()', 'jsonb_array_elements_text()'],
+        toolbox: ['|| merge', '- remove key', 'jsonb_set()', 'jsonb_array_elements_text()'],
       },
       {
         id: 'pg-jsonb-gin-indexing',
         title: 'Indexing JSONB with GIN (Fast Containment Queries)',
-        subtitle: 'Scanning millions of JSON payloads in milliseconds',
+        subtitle: 'Searching millions of flexible JSON payloads in milliseconds',
         readTimeMinutes: 6,
         storyHook:
-          'Without an index, `WHERE meta @> \'{"vegan": true}\'` scans every row in `menu_items`. Adding one **GIN index** turns a 400 ms scan into a 0.5 ms lookup.',
+          'Without an index, `WHERE meta @> \'{"vegan": true}\'` scans every single dish in ByteBite. One **GIN index** drops query time from `400 ms` to `< 1 ms`.',
         sections: [
           {
-            heading: 'Default GIN vs. jsonb_path_ops',
+            heading: '1. Simple Definition',
             body: [
-              '`USING GIN (meta)` supports `@>`, `?`, `?|`, `?&`. For purely `@>` containment queries, **`USING GIN (meta jsonb_path_ops)`** builds a smaller, faster index!',
+              'A **GIN (Generalized Inverted Index)** indexes every key and value inside a JSONB document — like the index at the back of a textbook mapping every keyword to the page numbers where it appears.',
             ],
+          },
+          {
+            heading: '2. Step-by-Step Example',
+            body: ['Use `jsonb_path_ops` for smaller, faster indexes when you only filter with `@>`:'],
             codeBlocks: [
               {
-                title: 'Create a compact fast GIN index',
+                title: 'Compact GIN index on JSONB',
                 language: 'sql',
                 code: `CREATE INDEX idx_menu_meta_gin
 ON menu_items USING GIN (meta jsonb_path_ops);`,
-                explanation: 'Remember: `->>` equality queries need a B-Tree expression index, while `@>` uses GIN.',
+                explanation: 'Note: if you filter by `meta ->> \'spice\' = \'high\'`, add a B-Tree expression index instead of GIN.',
               },
             ],
           },
         ],
         exercise: {
-          prompt: 'Which index type accelerates JSONB containment (`@>`) queries?',
-          options: ['Hash', 'GIN', 'BRIN', 'Unique'],
+          prompt: 'Which index type accelerates JSONB `@>` containment queries?',
+          options: ['GIN', 'Hash', 'Unique', 'BRIN'],
           answer: 'GIN',
-          explanation: 'Generalized Inverted Indexes (GIN) map keys/values directly to matching row IDs.',
+          explanation: 'GIN indexes keys/values directly for instant containment lookups.',
         },
-        toolbox: ['GIN index', 'jsonb_path_ops', 'Expression index'],
+        toolbox: ['GIN index', 'jsonb_path_ops', 'Inverted index'],
       },
     ],
   },
@@ -268,64 +379,85 @@ ON menu_items USING GIN (meta jsonb_path_ops);`,
     title: 'Views & Materialized Views',
     tagline: 'Save reusable SQL as virtual tables — or cache heavy BI queries on disk.',
     summary:
-      'Compare regular VIEWs (security, abstraction, live reads) with MATERIALIZED VIEWs and zero-downtime CONCURRENTLY refreshes.',
+      'Clear definitions, problems, analogies, and real ByteBite SQL for regular VIEWs, MATERIALIZED VIEWs, and zero-downtime CONCURRENTLY refresh.',
     topics: [
       {
         id: 'pg-views-regular',
         title: 'Regular Views: Abstraction & Security Barriers',
-        subtitle: 'Hiding PII emails and reusable joins behind clean virtual tables',
-        readTimeMinutes: 6,
+        subtitle: 'Reusing complex SQL and hiding private PII columns cleanly',
+        readTimeMinutes: 7,
         storyHook:
-          'ByteBite analysts need customer order stats — **without seeing phone numbers or hashed passwords**. Granting access to a clean `VIEW` exposes only approved columns while keeping underlying queries live.',
+          'ByteBite analysts need order revenue stats — **without seeing customer emails or phone numbers**. Granting access to a `VIEW` hides private fields automatically.',
         sections: [
           {
-            heading: 'Zero Duplicated Storage',
+            heading: '1. Simple Definition',
             body: [
-              'A regular `VIEW` stores **only the SQL definition**, not data. Every `SELECT * FROM v_active_orders` re-runs the underlying query against fresh live rows.',
+              'A **regular `VIEW`** is a saved SQL query that behaves like a read-only virtual table. It stores **no rows of its own** — every time you query it, PostgreSQL runs the saved SQL live.',
             ],
+          },
+          {
+            heading: '2. Real-World Use Cases',
+            body: [
+              '• **Security:** Exposing non-sensitive columns while blocking access to PII.',
+              '• **Clean reuse:** Saving a complicated 4-table join so 10 dashboards share one definition.',
+            ],
+          },
+          {
+            heading: '3. Step-by-Step Example',
+            body: ['Create a clean analyst view without customer contact details:'],
             codeBlocks: [
               {
-                title: 'Safe analyst view hiding private PII',
+                title: 'Create a reusable safe view',
                 language: 'sql',
                 code: `CREATE OR REPLACE VIEW v_public_order_summary AS
 SELECT
-    o.order_id,
-    o.city,
-    o.status,
-    o.total_usd,
-    o.created_at
-FROM orders o
-WHERE o.status <> 'canceled';`,
-                explanation: 'In PostgreSQL 15+, add `WITH (security_invoker = true)` so Row-Level Security policies apply to the caller.',
+    order_id,
+    city,
+    status,
+    total_usd,
+    created_at
+FROM orders
+WHERE status <> 'canceled';`,
+                explanation: 'In PostgreSQL 15+, add `WITH (security_invoker = true)` so caller permissions and RLS apply.',
               },
             ],
           },
         ],
         exercise: {
-          prompt: 'Does a regular PostgreSQL VIEW store a separate copy of the table rows on disk?',
-          options: ['Yes, updated hourly', 'No, it stores only the query definition', 'Yes, compressed', 'Only for JOINs'],
+          prompt: 'Does a regular VIEW store a duplicated copy of the rows on disk?',
+          options: ['No, it stores only the query definition', 'Yes, copied nightly', 'Yes, zipped', 'Only for JOINs'],
           answer: 'No, it stores only the query definition',
-          explanation: 'Regular views execute their SQL dynamically against live tables on every query.',
+          explanation: 'Regular views execute live against underlying tables on every read.',
         },
-        toolbox: ['CREATE VIEW', 'Data abstraction', 'security_invoker'],
+        toolbox: ['CREATE VIEW', 'PII masking', 'security_invoker'],
       },
       {
         id: 'pg-views-materialized',
         title: 'Materialized Views for Instant BI Dashboards',
-        subtitle: 'Precomputing 6-table joins into 5 ms reads',
+        subtitle: 'Caching heavy aggregations on disk for 5 ms dashboard loads',
         readTimeMinutes: 7,
         visualId: 'pg-views',
         storyHook:
-          'When a manager opens ByteBite’s revenue dashboard, re-scanning 5 million rows every page load takes 4 seconds. A **`MATERIALIZED VIEW`** saves the aggregated result on disk so reads finish in milliseconds.',
+          'ByteBite’s CEO dashboard re-aggregates 5 million rows on every page reload (4 seconds each time). A **`MATERIALIZED VIEW`** saves the answer on disk so it loads in `5 ms`.',
         sections: [
           {
-            heading: 'Trading Freshness for Raw Speed',
+            heading: '1. Simple Definition',
             body: [
-              'You can add normal **B-Tree indexes** directly on a Materialized View, just like a real table. The tradeoff: data stays at the last snapshot until you run `REFRESH MATERIALIZED VIEW`.',
+              'A **`MATERIALIZED VIEW`** stores the **actual query result rows on disk** like a physical snapshot table — and you can even add B-Tree indexes on top of it.',
+              'Tradeoff: reads are blazingly fast, but data reflects the last time you ran `REFRESH`.',
             ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: 'A regular `VIEW` is calling the chef to count eggs every single time you ask. A `MATERIALIZED VIEW` is writing the count on a **whiteboard** and updating the whiteboard every 10 minutes.',
+            },
+          },
+          {
+            heading: '2. Step-by-Step Example',
+            body: ['Create an indexed daily KPI snapshot:'],
             codeBlocks: [
               {
-                title: 'Daily KPI materialized view + index',
+                title: 'Indexed Materialized View',
                 language: 'sql',
                 code: `CREATE MATERIALIZED VIEW mv_daily_city_kpis AS
 SELECT
@@ -339,59 +471,58 @@ GROUP BY city, DATE_TRUNC('day', created_at);
 
 CREATE UNIQUE INDEX idx_mv_city_day
 ON mv_daily_city_kpis (city, order_day);`,
-                explanation: 'Schedule refreshes every 5–15 minutes via cron, Airflow, or `pg_cron`.',
+                explanation: 'Now dashboards read a few thousand tiny summary rows instead of millions of raw orders.',
               },
             ],
           },
         ],
         exercise: {
-          prompt: 'When should you choose a MATERIALIZED VIEW over a regular VIEW?',
+          prompt: 'When is a MATERIALIZED VIEW better than a regular VIEW?',
           options: [
-            'When you need zero-lag live data on every millisecond',
-            'When a heavy aggregation is read often and slight staleness is acceptable',
-            'When storing raw passwords',
+            'Heavy queries read frequently where slight staleness is acceptable',
+            'When you need real-time millisecond accuracy on every write',
+            'When storing passwords',
             'Never',
           ],
-          answer: 'When a heavy aggregation is read often and slight staleness is acceptable',
-          explanation: 'Materialized views cache expensive results on disk for blazingly fast repeated reads.',
+          answer: 'Heavy queries read frequently where slight staleness is acceptable',
+          explanation: 'Caching precomputed rows trades instant read speed for scheduled freshness.',
         },
-        toolbox: ['MATERIALIZED VIEW', 'Snapshot caching', 'Indexing views'],
+        toolbox: ['MATERIALIZED VIEW', 'Snapshot caching', 'Whiteboard analogy'],
       },
       {
         id: 'pg-views-refresh-concurrently',
         title: 'Zero-Downtime Refresh: CONCURRENTLY',
-        subtitle: 'Rebuilding snapshots without locking out dashboard users',
+        subtitle: 'Updating cached snapshots without blocking dashboard readers',
         readTimeMinutes: 5,
         storyHook:
-          'Running a plain `REFRESH MATERIALIZED VIEW` acquires an `ACCESS EXCLUSIVE` lock — freezing every executive dashboard until the rebuild completes. Add one keyword (`CONCURRENTLY`) to keep reads flowing.',
+          'A plain `REFRESH MATERIALIZED VIEW` locks out **every reader** until the rebuild finishes. Adding one keyword (`CONCURRENTLY`) keeps dashboards live during the refresh.',
         sections: [
           {
-            heading: 'The UNIQUE Index Requirement',
+            heading: '1. Simple Definition & Requirement',
             body: [
-              '`REFRESH MATERIALIZED VIEW CONCURRENTLY` diffs old vs. new rows in the background and swaps only changed rows. It requires at least one **`UNIQUE` index** covering non-NULL columns.',
+              '**`REFRESH MATERIALIZED VIEW CONCURRENTLY`** computes the new snapshot and updates only changed rows **without blocking `SELECT` queries**. It requires at least one **`UNIQUE` index** on the view.',
             ],
+          },
+          {
+            heading: '2. Step-by-Step Example',
+            body: ['Refresh safely while dashboards keep reading:'],
             codeBlocks: [
               {
-                title: 'Non-blocking refresh',
+                title: 'Non-blocking refresh command',
                 language: 'sql',
                 code: `REFRESH MATERIALIZED VIEW CONCURRENTLY mv_daily_city_kpis;`,
-                explanation: 'Takes slightly longer CPU time than a plain refresh, with zero blocking for readers!',
+                explanation: 'Trigger this on a schedule via cron, Airflow, or `pg_cron`.',
               },
             ],
           },
         ],
         exercise: {
-          prompt: 'What is mandatory to run REFRESH MATERIALIZED VIEW CONCURRENTLY?',
-          options: [
-            'A UNIQUE index on the materialized view',
-            'Disabling WAL',
-            'A trigger on INSERT',
-            'Dropping all other views',
-          ],
+          prompt: 'What is required to run REFRESH MATERIALIZED VIEW CONCURRENTLY?',
+          options: ['A UNIQUE index on the materialized view', 'Disabling WAL', 'A trigger', 'Superuser role'],
           answer: 'A UNIQUE index on the materialized view',
-          explanation: 'PostgreSQL needs a unique key to match existing rows against refreshed rows safely.',
+          explanation: 'PostgreSQL needs a unique key to diff old vs. new rows safely without locking readers.',
         },
-        toolbox: ['REFRESH CONCURRENTLY', 'Non-blocking refresh', 'UNIQUE index'],
+        toolbox: ['REFRESH CONCURRENTLY', 'Non-blocking refresh'],
       },
     ],
   },
@@ -402,59 +533,69 @@ ON mv_daily_city_kpis (city, order_day);`,
     title: 'Full-Text Search Built Into PostgreSQL',
     tagline: 'Google-style ranked dish search without deploying a separate search cluster.',
     summary:
-      'Use tsvector, tsquery, @@, websearch_to_tsquery, ts_rank, and GIN indexes on ByteBite dish descriptions.',
+      'Clear definitions, problems, analogies, and real ByteBite SQL for tsvector, tsquery, websearch_to_tsquery, ts_rank, weights, and GIN indexes.',
     topics: [
       {
         id: 'pg-full-text-search',
         title: 'tsvector, tsquery & Linguistic Stemming',
-        subtitle: 'Why ILIKE misses real searches — and how Postgres FTS fixes it',
+        subtitle: 'Why ILIKE misses real user searches — and how Postgres FTS solves it',
         readTimeMinutes: 7,
         visualId: 'pg-fts',
         storyHook:
-          'A customer types “grilled noodles.” `ILIKE \'%grilled noodles%\'` misses “Spicy Grilled Thai Noodles.” PostgreSQL stems words (`grilled -> grill`, `noodles -> noodl`) and matches them regardless of order.',
+          'A hungry user types “grilled noodles.” `ILIKE \'%grilled noodles%\'` completely misses **“Spicy Grilled Thai Noodles.”**',
         sections: [
           {
-            heading: 'Documents (tsvector) vs. Queries (tsquery)',
+            heading: '1. Simple Definition',
             body: [
-              'Use `to_tsvector(\'english\', text)` to turn text into normalized stemmed tokens (*lexemes*). Use `websearch_to_tsquery(\'english\', user_input)` for safe real-world user input (supports quotes and `-exclude` without syntax errors!).',
+              '• **`tsvector`:** Converts a document into normalized root words (*stemming*: `grilled → grill`, `noodles → noodl`) and removes noise words (“the”, “and”).',
+              '• **`tsquery`:** Represents the user’s search terms combined with AND/OR/NOT logic.',
+              '• **`@@`:** The match operator checking if a `tsvector` satisfies a `tsquery`.',
             ],
+          },
+          {
+            heading: '2. Step-by-Step Example',
+            body: ['Use **`websearch_to_tsquery()`** for real user input — it never crashes on stray punctuation and understands `-exclude`:'],
             codeBlocks: [
               {
-                title: 'Safe user-facing search query',
+                title: 'Safe Google-style dish search',
                 language: 'sql',
                 code: `SELECT dish_name
 FROM menu_items
 WHERE to_tsvector('english', dish_name || ' ' || description)
       @@ websearch_to_tsquery('english', 'grilled noodles -pork');`,
-                explanation: '`websearch_to_tsquery` handles messy user typing safely — never crashes on stray punctuation.',
+                explanation: 'Finds dishes containing both “grill” and “noodl” while excluding anything mentioning “pork.”',
               },
             ],
           },
         ],
         exercise: {
-          prompt: 'Which operator matches a tsvector document against a tsquery?',
-          options: ['LIKE', '@@', '~=', '&&'],
+          prompt: 'Which operator checks whether a tsvector document matches a tsquery?',
+          options: ['@@', 'LIKE', '~=', '&&'],
           answer: '@@',
-          explanation: '`document_tsvector @@ query_tsquery` returns TRUE when the search matches.',
+          explanation: '`document_tsvector @@ query_tsquery` returns TRUE on match.',
         },
-        toolbox: ['tsvector', 'tsquery', '@@', 'websearch_to_tsquery'],
+        toolbox: ['tsvector', 'tsquery', '@@', 'websearch_to_tsquery', 'Stemming'],
       },
       {
         id: 'pg-fts-ranking',
         title: 'Relevance Ranking with ts_rank & Weights',
-        subtitle: 'Putting dish title matches above description matches',
+        subtitle: 'Putting dish title matches above casual description mentions',
         readTimeMinutes: 6,
         storyHook:
-          'A dish named **“Spicy Ramen”** should appear *above* a mild salad whose description casually mentions “goes well with spicy ramen.” **`setweight()`** + **`ts_rank()`** handles this natively.',
+          'A dish named **“Spicy Ramen”** should appear *above* a mild salad whose description casually mentions “pairs well with spicy ramen.”',
         sections: [
           {
-            heading: 'Boosting Title Matches with Weight A vs. B',
+            heading: '1. Simple Definition',
             body: [
-              'PostgreSQL supports four weights: `A` (highest), `B`, `C`, and `D` (lowest). Assign `A` to `dish_name` and `B` to `description`.',
+              '**`setweight()`** tags important columns (title = **`A`**, highest; description = **`B`**). **`ts_rank()`** scores each matching row so the best matches sort first.',
             ],
+          },
+          {
+            heading: '2. Step-by-Step Example',
+            body: ['Boost title hits above description hits:'],
             codeBlocks: [
               {
-                title: 'Weighted search ranking',
+                title: 'Weighted relevance ranking',
                 language: 'sql',
                 code: `SELECT
     dish_name,
@@ -466,18 +607,18 @@ WHERE to_tsvector('english', dish_name || ' ' || description)
 FROM menu_items
 ORDER BY relevance DESC
 LIMIT 10;`,
-                explanation: 'Title hits score noticeably higher than incidental description mentions.',
+                explanation: 'Weights range from `A` (strongest) down to `D` (weakest).',
               },
             ],
           },
         ],
         exercise: {
-          prompt: 'Which weight gives the HIGHEST relevance boost inside setweight()?',
+          prompt: 'Which weight gives the HIGHEST relevance score in setweight()?',
           options: ['A', 'B', 'C', 'D'],
           answer: 'A',
-          explanation: 'Weights descend from `A` (highest) to `D` (lowest).',
+          explanation: '`A` is the highest weight, `D` is the lowest.',
         },
-        toolbox: ['ts_rank()', 'setweight()', 'Relevance boosting'],
+        toolbox: ['ts_rank()', 'setweight()', 'Weights A–D'],
       },
       {
         id: 'pg-fts-gin-generated',
@@ -485,16 +626,20 @@ LIMIT 10;`,
         subtitle: 'Making full-text search sub-millisecond in production',
         readTimeMinutes: 6,
         storyHook:
-          'Computing `to_tsvector()` on the fly for 500,000 dishes is slow. Storing it as a **`GENERATED ALWAYS ... STORED`** column with a **GIN index** makes searches lightning fast.',
+          'Re-computing `to_tsvector()` on 500,000 dishes on every keystroke is slow. Saving it as a **generated column + GIN index** makes searches instant.',
         sections: [
           {
-            heading: 'Auto-Updated Search Vector Column',
+            heading: '1. Simple Definition',
             body: [
-              'Generated columns recompute automatically whenever `dish_name` or `description` changes — zero triggers needed.',
+              'A **`GENERATED ALWAYS AS (...) STORED`** column updates itself automatically whenever `dish_name` or `description` changes — zero manual triggers needed!',
             ],
+          },
+          {
+            heading: '2. Step-by-Step Example',
+            body: ['Add the stored vector column and index it with GIN:'],
             codeBlocks: [
               {
-                title: 'Generated tsvector + GIN index',
+                title: 'Auto-synced tsvector + GIN index',
                 language: 'sql',
                 code: `ALTER TABLE menu_items
 ADD COLUMN search_vec tsvector
@@ -504,18 +649,18 @@ GENERATED ALWAYS AS (
 
 CREATE INDEX idx_menu_search_gin
 ON menu_items USING GIN (search_vec);`,
-                explanation: 'Queries using `WHERE search_vec @@ q` jump straight into the GIN index.',
+                explanation: 'Queries matching `WHERE search_vec @@ q` jump straight into the GIN index.',
               },
             ],
           },
         ],
         exercise: {
-          prompt: 'Which index type is standard for accelerating PostgreSQL tsvector columns?',
-          options: ['B-Tree', 'GIN', 'Hash', 'Unique'],
+          prompt: 'Which index type accelerates PostgreSQL tsvector searches?',
+          options: ['GIN', 'B-Tree', 'Hash', 'Unique'],
           answer: 'GIN',
-          explanation: 'GIN maps each stemmed word directly to all rows containing it.',
+          explanation: 'GIN maps every normalized word token to its matching rows.',
         },
-        toolbox: ['GENERATED ALWAYS ... STORED', 'GIN index', 'Auto-synced vectors'],
+        toolbox: ['GENERATED ALWAYS ... STORED', 'GIN index'],
       },
     ],
   },
@@ -526,7 +671,7 @@ ON menu_items USING GIN (search_vec);`,
     title: 'PL/pgSQL: Functions & Stored Procedures',
     tagline: 'Run safe, atomic business logic right next to your data.',
     summary:
-      'Build functions and stored procedures with DECLARE, BEGIN/END, IF/ELSE, FOR loops, EXCEPTION handling, and FOR UPDATE row locks.',
+      'Clear definitions, problems, analogies, and real ByteBite SQL for PL/pgSQL functions, stored procedures, FOR UPDATE row locks, and EXCEPTION handling.',
     topics: [
       {
         id: 'pg-plpgsql-basics',
@@ -535,16 +680,20 @@ ON menu_items USING GIN (search_vec);`,
         readTimeMinutes: 8,
         visualId: 'pg-plpgsql',
         storyHook:
-          'Checking a wallet balance in Python, then sending a second `UPDATE` query, creates a window where two simultaneous taps can **double-spend the same $20**! Wrapping it in a PL/pgSQL function with `FOR UPDATE` makes it airtight.',
+          'Checking a balance in Python, then sending a second `UPDATE` query, lets two simultaneous taps **double-spend the same $20**! Running the check + deduct inside one PL/pgSQL function fixes it.',
         sections: [
           {
-            heading: 'Inside a PL/pgSQL Block',
+            heading: '1. Simple Definition',
             body: [
-              'Declare local variables in `DECLARE`, write SQL and `IF/ELSE` logic inside `BEGIN ... END`, and use `RAISE EXCEPTION` to abort and roll back cleanly on invalid business states.',
+              '**`PL/pgSQL`** is PostgreSQL’s built-in procedural language adding **variables (`DECLARE`), `IF/ELSE`, loops, and error handling (`EXCEPTION`)** right next to SQL.',
             ],
+          },
+          {
+            heading: '2. Step-by-Step Example',
+            body: ['Lock the row with `FOR UPDATE`, verify balance, and deduct atomically:'],
             codeBlocks: [
               {
-                title: 'Atomic ByteBite wallet charge function',
+                title: 'Safe ByteBite wallet charge function',
                 language: 'sql',
                 code: `CREATE OR REPLACE FUNCTION charge_wallet(
     p_customer_id BIGINT,
@@ -571,58 +720,64 @@ BEGIN
     RETURN v_balance;
 END;
 $$;`,
-                explanation: '`FOR UPDATE` locks just that one customer’s row until the transaction finishes.',
+                explanation: '`FOR UPDATE` locks just that single customer row until `COMMIT` or `ROLLBACK`.',
               },
             ],
           },
         ],
         exercise: {
-          prompt: 'Why does `SELECT ... FOR UPDATE` prevent double-spending in charge_wallet()?',
+          prompt: 'Why does `SELECT ... FOR UPDATE` stop wallet double-spending?',
           options: [
-            'It locks the customer row until COMMIT/ROLLBACK so concurrent requests wait',
-            'It deletes the customer row',
-            'It creates a backup file',
-            'It disables constraints',
+            'It locks the customer row until the transaction finishes so concurrent requests wait',
+            'It deletes the row',
+            'It turns off constraints',
+            'It creates a CSV backup',
           ],
-          answer: 'It locks the customer row until COMMIT/ROLLBACK so concurrent requests wait',
-          explanation: 'Row-level locking serializes concurrent updates to the same wallet balance.',
+          answer: 'It locks the customer row until the transaction finishes so concurrent requests wait',
+          explanation: 'Row locking serializes simultaneous updates on the exact same balance.',
         },
-        toolbox: ['DECLARE / BEGIN / END', 'IF / ELSE', 'RAISE EXCEPTION', 'FOR UPDATE'],
+        toolbox: ['PL/pgSQL', 'DECLARE / BEGIN / END', 'IF / ELSE', 'FOR UPDATE'],
       },
       {
         id: 'pg-plpgsql-procedures',
-        title: 'Functions vs. Stored Procedures (CALL & Transactions)',
-        subtitle: 'When to return values vs. manage batch COMMITs',
+        title: 'Functions vs. Stored Procedures (CALL & Commits)',
+        subtitle: 'Returning values vs. managing multi-batch COMMITs',
         readTimeMinutes: 6,
         storyHook:
-          'You want a nightly job that archives 1 million old ByteBite logs in batches of 10,000 rows, committing after each batch so locks stay short. Only a **Stored Procedure** can `COMMIT` inside a loop.',
+          'You need a nightly cleanup job that deletes 1 million old ByteBite sessions in safe batches, committing after each batch. Only a **Stored Procedure** can `COMMIT` mid-execution.',
         sections: [
           {
-            heading: 'Key Differences',
+            heading: '1. Simple Definition',
             body: [
-              '**Functions (`SELECT fn()`)** return a value or table and cannot run `COMMIT`/`ROLLBACK`. **Procedures (`CALL proc()`)** do not return a normal query result set, but can commit/rollback mid-execution.',
+              '• **Function (`SELECT fn()`):** Returns a value/table; **cannot** run `COMMIT`/`ROLLBACK` inside.',
+              '• **Stored Procedure (`CALL proc()`):** No normal return table; **can** run `COMMIT`/`ROLLBACK` inside.',
             ],
+          },
+          {
+            heading: '2. Step-by-Step Example',
+            body: ['Create and invoke a batch cleanup procedure:'],
             codeBlocks: [
               {
-                title: 'Batch cleanup stored procedure',
+                title: 'Stored procedure with internal COMMIT',
                 language: 'sql',
                 code: `CREATE OR REPLACE PROCEDURE prune_old_sessions()
 LANGUAGE plpgsql AS $$
 BEGIN
-    DELETE FROM user_sessions WHERE expires_at < NOW() - INTERVAL '30 days';
+    DELETE FROM user_sessions
+    WHERE expires_at < NOW() - INTERVAL '30 days';
     COMMIT;
 END;
 $$;
 
 CALL prune_old_sessions();`,
-                explanation: 'Invoke procedures with `CALL`, functions with `SELECT`.',
+                explanation: 'Use `CALL` for procedures and `SELECT` for functions.',
               },
             ],
           },
         ],
         exercise: {
           prompt: 'Which object allows COMMIT and ROLLBACK inside its body?',
-          options: ['Function', 'Stored Procedure', 'View', 'CTE'],
+          options: ['Stored Procedure', 'Function', 'View', 'CTE'],
           answer: 'Stored Procedure',
           explanation: 'Procedures invoked via `CALL` support explicit transaction control.',
         },
@@ -631,19 +786,23 @@ CALL prune_old_sessions();`,
       {
         id: 'pg-plpgsql-exceptions',
         title: 'Safe Error Handling with EXCEPTION Blocks',
-        subtitle: 'Catching unique violations cleanly instead of crashing jobs',
+        subtitle: 'Handling duplicate errors gracefully without crashing the whole batch',
         readTimeMinutes: 6,
         storyHook:
-          'During a bulk coupon import, one malformed row should be logged — not crash the other 9,999 valid coupons. PL/pgSQL’s **`EXCEPTION WHEN ...`** block acts like `try/catch`.',
+          'Importing 10,000 promo codes shouldn’t crash on row #9,999 just because one coupon already exists.',
         sections: [
           {
-            heading: 'Savepoint Overhead Note',
+            heading: '1. Simple Definition',
             body: [
-              'Every `BEGIN ... EXCEPTION ... END` block creates an internal subtransaction (savepoint). Use it for genuinely unexpected or per-row errors, not inside tight 1-million-row loops if `ON CONFLICT` can handle duplicates faster!',
+              'An **`EXCEPTION WHEN ...`** block works like `try / catch` — catching specific PostgreSQL errors (like `unique_violation`) so your code can log and recover cleanly.',
             ],
+          },
+          {
+            heading: '2. Step-by-Step Example',
+            body: ['Catch `unique_violation` cleanly — and remember `ON CONFLICT` is faster for tight loops:'],
             codeBlocks: [
               {
-                title: 'Catching specific error codes',
+                title: 'Catch specific error name',
                 language: 'sql',
                 code: `BEGIN
     INSERT INTO coupons (code, discount_pct) VALUES ('SAVE20', 20);
@@ -651,16 +810,16 @@ EXCEPTION
     WHEN unique_violation THEN
         RAISE NOTICE 'Coupon SAVE20 already exists — skipping.';
 END;`,
-                explanation: 'Always catch specific error names (`unique_violation`, `division_by_zero`) rather than hiding bugs with `WHEN OTHERS`.',
+                explanation: 'Avoid broad `WHEN OTHERS` blocks that silently hide unexpected bugs.',
               },
             ],
           },
         ],
         exercise: {
-          prompt: 'What is the preferred faster alternative to catching unique_violation in a tight insert loop?',
+          prompt: 'Which approach is faster than catching unique_violation in a tight 1-million-row insert loop?',
           options: ['INSERT ... ON CONFLICT', 'DROP INDEX', 'TRUNCATE', 'CURSOR'],
           answer: 'INSERT ... ON CONFLICT',
-          explanation: '`ON CONFLICT` avoids subtransaction overhead and handles duplicates atomically.',
+          explanation: 'Every `EXCEPTION` block creates an internal subtransaction; `ON CONFLICT` avoids that overhead.',
         },
         toolbox: ['EXCEPTION WHEN', 'unique_violation', 'RAISE NOTICE'],
       },
@@ -673,25 +832,35 @@ END;`,
     title: 'Triggers & Automatic Audit Trails',
     tagline: 'React automatically to INSERT, UPDATE, or DELETE — even from manual admin edits.',
     summary:
-      'Build BEFORE/AFTER triggers using OLD and NEW records, prevent unnecessary writes with WHEN clauses, and understand trigger pitfalls.',
+      'Clear definitions, problems, analogies, and real ByteBite SQL for AFTER audit triggers, BEFORE updated_at triggers, and avoiding hidden trigger pitfalls.',
     topics: [
       {
         id: 'pg-triggers-audit',
         title: 'AFTER Triggers & Automatic Audit Logs',
         subtitle: 'Never lose track of who changed a ByteBite menu price',
-        readTimeMinutes: 7,
+        readTimeMinutes: 8,
         visualId: 'pg-triggers',
         storyHook:
-          'A restaurant asks: “Why did our pizza jump from $14 to $18?” An **`AFTER UPDATE` trigger** logs every price change automatically into `price_audit_log` — whether the edit came from the web app, an API, or a manual `psql` session.',
+          'A restaurant asks: “Our pizza jumped from $14 to $18 yesterday — who changed it?” An **`AFTER UPDATE` trigger** writes an audit record automatically regardless of which app made the edit.',
         sections: [
           {
-            heading: 'Two-Step Setup: Function + Trigger',
+            heading: '1. Simple Definition',
             body: [
-              'First create a function with `RETURNS TRIGGER`. Then attach it to a table with `CREATE TRIGGER`. Inside, **`OLD`** holds the row before the edit and **`NEW`** holds the row after.',
+              'A **trigger** is a function PostgreSQL runs **automatically** whenever an `INSERT`, `UPDATE`, or `DELETE` happens on a table.',
+              'Inside a row-level trigger, **`OLD`** holds the row *before* the edit, and **`NEW`** holds the row *after*.',
             ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: 'A trigger is like a **security camera above the cash register**: it records every change automatically, no matter who opens the drawer.',
+            },
+          },
+          {
+            heading: '2. Step-by-Step Example',
+            body: ['Two steps: (1) create trigger function, (2) attach trigger with a `WHEN` filter so it runs only when the price actually changes:'],
             codeBlocks: [
               {
-                title: 'Price-change audit log trigger',
+                title: 'Automatic price-change audit trigger',
                 language: 'sql',
                 code: `CREATE OR REPLACE FUNCTION log_price_change()
 RETURNS TRIGGER LANGUAGE plpgsql AS $$
@@ -707,16 +876,16 @@ AFTER UPDATE OF price_usd ON menu_items
 FOR EACH ROW
 WHEN (OLD.price_usd IS DISTINCT FROM NEW.price_usd)
 EXECUTE FUNCTION log_price_change();`,
-                explanation: 'Putting `WHEN (OLD.price_usd IS DISTINCT FROM NEW.price_usd)` skips firing the trigger entirely when only the description changed!',
+                explanation: '`IS DISTINCT FROM` handles `NULL` values safely.',
               },
             ],
           },
         ],
         exercise: {
-          prompt: 'Which two special variables hold the row before and after an UPDATE inside a row-level trigger?',
-          options: ['BEFORE / AFTER', 'OLD / NEW', 'SRC / DST', 'PREV / CURR'],
-          answer: 'OLD / NEW',
-          explanation: '`OLD` is the existing row; `NEW` is the updated row.',
+          prompt: 'Which two special records hold the row before and after an UPDATE inside a trigger?',
+          options: ['OLD and NEW', 'BEFORE and AFTER', 'SRC and DST', 'PREV and NEXT'],
+          answer: 'OLD and NEW',
+          explanation: '`OLD` is the previous row; `NEW` is the updated row.',
         },
         toolbox: ['AFTER UPDATE', 'OLD / NEW', 'WHEN clause', 'Audit logs'],
       },
@@ -726,16 +895,20 @@ EXECUTE FUNCTION log_price_change();`,
         subtitle: 'Modifying incoming rows before they hit disk',
         readTimeMinutes: 6,
         storyHook:
-          'Stop trusting every microservice to remember `SET updated_at = NOW()`. A 5-line **`BEFORE UPDATE` trigger** stamps it automatically on every single edit.',
+          'Stop hoping every developer remembers `SET updated_at = NOW()` on every `UPDATE`. A 5-line **`BEFORE UPDATE` trigger** stamps it reliably every time.',
         sections: [
           {
-            heading: 'BEFORE vs. AFTER',
+            heading: '1. Simple Definition',
             body: [
-              'Use **`BEFORE`** triggers when you want to **modify `NEW`** or validate/reject the row before it is written. Use **`AFTER`** triggers for side effects like audit logs (where the row is guaranteed written and constraints passed).',
+              'A **`BEFORE`** trigger runs *before* the row is written to disk, so it can **modify `NEW` values** or cancel the write by returning `NULL`.',
             ],
+          },
+          {
+            heading: '2. Step-by-Step Example',
+            body: ['Attach a reusable `touch_updated_at()` function to `orders`:'],
             codeBlocks: [
               {
-                title: 'Reusable updated_at trigger function',
+                title: 'Auto updated_at timestamp trigger',
                 language: 'sql',
                 code: `CREATE OR REPLACE FUNCTION touch_updated_at()
 RETURNS TRIGGER LANGUAGE plpgsql AS $$
@@ -749,44 +922,46 @@ CREATE TRIGGER trg_orders_touch
 BEFORE UPDATE ON orders
 FOR EACH ROW
 EXECUTE FUNCTION touch_updated_at();`,
-                explanation: 'Returning `NULL` from a `BEFORE` row trigger silently cancels that row’s write!',
+                explanation: 'Only `BEFORE` triggers can alter `NEW`.',
               },
             ],
           },
         ],
         exercise: {
-          prompt: 'Which trigger timing lets you modify `NEW.updated_at` before the row is written to disk?',
+          prompt: 'Which trigger timing lets you modify `NEW.updated_at` before the row is saved?',
           options: ['BEFORE UPDATE', 'AFTER UPDATE', 'AFTER DELETE', 'ON SELECT'],
           answer: 'BEFORE UPDATE',
-          explanation: 'Only `BEFORE` triggers can alter the `NEW` record prior to storage.',
+          explanation: 'By `AFTER UPDATE`, the row has already been written.',
         },
         toolbox: ['BEFORE UPDATE', 'Auto updated_at', 'Modifying NEW'],
       },
       {
         id: 'pg-triggers-pitfalls',
         title: 'Trigger Best Practices & Avoiding Hidden Loops',
-        subtitle: 'Keeping triggers fast, predictable, and debuggable',
+        subtitle: 'Keeping triggers fast, safe, and easy to debug',
         readTimeMinutes: 5,
         storyHook:
-          'A trigger on Table A updates Table B, whose trigger updates Table A — boom, infinite recursion! Follow three golden rules so triggers stay your friend instead of a debugging nightmare.',
+          'A trigger on Table A updates Table B, whose trigger updates Table A — boom, infinite loop! Three simple rules keep triggers healthy in production.',
         sections: [
           {
-            heading: 'Three Production Trigger Rules',
+            heading: '1. Three Golden Rules',
             body: [
-              '1. **Keep triggers tiny & fast** — slow triggers slow down every `INSERT`/`UPDATE`. 2. **Never send emails or HTTP calls** directly inside a trigger (use an outbox table instead). 3. **Document them clearly** and inspect active triggers anytime in `psql` with `\\d table_name`.',
+              '1. **Keep triggers tiny & fast:** Every millisecond inside a trigger slows down every `INSERT`/`UPDATE`.',
+              '2. **Never call HTTP APIs / send emails inside a trigger:** Network latency holds DB locks and emails cannot be rolled back if the transaction fails! Write to an **outbox table** instead.',
+              '3. **Inspect them regularly:** Run `\\d table_name` in `psql` so teammates are never surprised by hidden side effects.',
             ],
           },
         ],
         exercise: {
           prompt: 'Why should you avoid calling an external email API directly inside a PostgreSQL trigger?',
           options: [
-            'Slow network calls hold database locks and cannot be rolled back if the transaction fails',
-            'PostgreSQL forbids HTTP words in comments',
+            'Slow network calls hold locks and cannot be rolled back on failure',
+            'PostgreSQL blocks the word email',
             'Emails require BIGINT',
-            'Triggers only run on weekends',
+            'Triggers cannot run on weekdays',
           ],
-          answer: 'Slow network calls hold database locks and cannot be rolled back if the transaction fails',
-          explanation: 'Write an event row to an outbox table inside the transaction, and let a background worker send the email.',
+          answer: 'Slow network calls hold locks and cannot be rolled back on failure',
+          explanation: 'Use the **outbox pattern**: insert an event row and let a background worker send the email.',
         },
         toolbox: ['Outbox pattern', 'Trigger safety', 'Avoid recursion'],
       },
