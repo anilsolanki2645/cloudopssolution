@@ -58,7 +58,7 @@ export function App() {
 
   const [activeView, setActiveView] = useState<ActiveView>('home');
   const [activeTrack, setActiveTrack] = useState<TrackId>('sql');
-  const [activeChapterId, setActiveChapterId] = useState<string>('sql-intro');
+  const [activeChapterId, setActiveChapterId] = useState<string>('pg-p1-ch1-intro');
   const [activeTopicId, setActiveTopicId] = useState<string>('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [flashcardsOpen, setFlashcardsOpen] = useState(false);

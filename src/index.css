@@ -2199,13 +2199,200 @@ button {
   .pg-row-winner,
   .pg-group-cards,
   .pg-cell.found,
-  .pg-tree-node.found {
+  .pg-tree-node.found,
+  .lv-explain,
+  .lv-upsert-grid {
     animation: none !important;
   }
   .pg-meter-fill,
   .pg-venn-circle,
   .pg-tree-node,
-  .pg-cell {
+  .pg-cell,
+  .lv-node {
     transition: none !important;
+  }
+}
+
+/* =========================================================
+   Inline Lesson Visual Diagrams (.lv-*)
+   ========================================================= */
+.lv-card {
+  margin: 1.25rem 0 1.6rem;
+  padding: 1.15rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.lv-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.9rem;
+}
+
+.lv-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--accent-sql);
+  background: var(--accent-sql-soft);
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+}
+
+.lv-inline-code {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--brand);
+  background: var(--brand-soft);
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--radius-sm);
+}
+
+.lv-flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.lv-flow-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.lv-node {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text);
+  font-size: 0.78rem;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.lv-node span {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.lv-node.done {
+  border-color: var(--accent-sql);
+}
+
+.lv-node.active {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand);
+  transform: translateY(-2px);
+}
+
+.lv-arrow {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.lv-arrow.lit {
+  color: var(--accent-sql);
+}
+
+.lv-explain {
+  margin-top: 0.85rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border-left: 3px solid var(--brand);
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+  animation: pgFadeSlideUp 0.28s ease both;
+}
+
+.lv-pill-row,
+.lv-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.lv-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.lv-toggle input {
+  accent-color: var(--accent-sql);
+}
+
+.lv-upsert-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.7rem;
+  animation: pgFadeSlideUp 0.3s ease both;
+}
+
+.lv-upsert-box {
+  padding: 0.75rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  min-width: 0;
+  word-break: break-word;
+}
+
+.lv-upsert-box.ok {
+  border-color: var(--success);
+  background: var(--success-soft);
+}
+
+.lv-upsert-box.warn {
+  border-color: var(--warning);
+  background: var(--warning-soft);
+}
+
+@media (max-width: 768px) {
+  .lv-card {
+    padding: 0.9rem;
+  }
+  .lv-flow {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .lv-flow-item {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .lv-arrow {
+    align-self: center;
+    transform: rotate(90deg);
+  }
+  .lv-upsert-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

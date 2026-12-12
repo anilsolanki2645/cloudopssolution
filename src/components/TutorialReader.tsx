@@ -23,6 +23,7 @@ import {
   Table as TableIcon,
 } from 'lucide-react';
 import type { Chapter, CodeBlock, PencilQuiz, TrackId } from '../types/curriculum';
+import { LessonVisual } from './LessonVisual';
 
 interface TutorialReaderProps {
   track: TrackId;
@@ -460,6 +461,9 @@ export function TutorialReader({
           </div>
           <p>{renderFormattedText(activeTopic.storyHook)}</p>
         </section>
+
+        {/* Interactive Visual Graphic / Animation */}
+        {activeTopic.visualId && <LessonVisual visualId={activeTopic.visualId} />}
 
         {/* Content Sections */}
         {activeTopic.sections.map((sec, idx) => (

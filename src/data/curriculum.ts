@@ -12,17 +12,14 @@ import { terraformSreChapters } from './terraformSre';
 import { interviewArenaChapters } from './interviewArena';
 import { dataQualityFinopsChapters } from './dataQualityFinops';
 import { linuxChapters } from './linux';
-import { sqlPart1Chapters } from './sql/sqlPart1';
-import { sqlPart2Chapters } from './sql/sqlPart2';
-import { sqlPart3Chapters } from './sql/sqlPart3';
+import { postgresPhase1Chapters } from './postgres/phase1Beginner';
 import { pythonPart1Chapters } from './python/pythonPart1';
 import { pythonPart2Chapters } from './python/pythonPart2';
 import { pythonPart3Chapters } from './python/pythonPart3';
 
+// Active PostgreSQL track (legacy tracks kept hidden in src/data/sql)
 export const allSqlChapters: Chapter[] = [
-  ...sqlPart1Chapters,
-  ...sqlPart2Chapters,
-  ...sqlPart3Chapters,
+  ...postgresPhase1Chapters,
 ];
 
 export const allPythonChapters: Chapter[] = [

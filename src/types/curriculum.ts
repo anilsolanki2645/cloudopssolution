@@ -56,12 +56,20 @@ export interface TopicSection {
   tablePreview?: TablePreview;
 }
 
+export type PostgresVisualId =
+  | 'pg-architecture'
+  | 'pg-select-pipeline'
+  | 'pg-where-filter'
+  | 'pg-pagination'
+  | 'pg-upsert';
+
 export interface Topic {
   id: string;
   title: string;
   subtitle?: string;
   readTimeMinutes: number;
   pdfPages?: string;
+  visualId?: PostgresVisualId;
   storyHook: string;
   sections: TopicSection[];
   dumbQuestions?: DumbQuestion[];
