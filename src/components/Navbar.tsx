@@ -36,7 +36,7 @@ export function Navbar({
       <div className="navbar-inner">
         <button type="button" className="brand-btn" onClick={onNavigateHome}>
           <span className="brand-icon">
-            <img src="/logo.jpg" alt="CloudOpsSolution logo" className="brand-logo-img" />
+            <img src="/logo.png" alt="CloudOpsSolution logo" className="brand-logo-img" />
           </span>
           <span>
             <span className="brand-name">CloudOpsSolution</span>

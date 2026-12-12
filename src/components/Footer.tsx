@@ -38,9 +38,9 @@ export function Footer({ onNavigateHome, onSelectTrack, onOpenLegal, onOpenPract
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', fontWeight: 800, fontSize: '1.02rem' }}>
             <img
-              src="/logo.jpg"
+              src="/logo.png"
               alt="CloudOpsSolution logo"
-              style={{ width: 30, height: 30, borderRadius: 8, objectFit: 'cover' }}
+              style={{ width: 32, height: 32, borderRadius: 8, objectFit: 'contain', background: '#0b1120', padding: 2 }}
             />
             <span>CloudOpsSolution</span>
           </div>
