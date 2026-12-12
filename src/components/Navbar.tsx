@@ -1,4 +1,4 @@
-import { Code2, Cpu, Database, Home, Layers, Moon, Server, Sun } from 'lucide-react';
+import { Code2, Cpu, Database, HardDrive, Home, Layers, Moon, Server, Sun } from 'lucide-react';
 import type { TrackId } from '../types/curriculum';
 
 export type ActiveView = 'home' | 'track' | 'labs' | 'tutorials' | 'practice' | 'legal';
@@ -40,7 +40,7 @@ export function Navbar({
           </span>
           <span>
             <span className="brand-name">CloudOpsSolution</span>
-            <span className="brand-sub">PostgreSQL · MySQL · Oracle · DBMS</span>
+            <span className="brand-sub">Big 4 SQL &amp; DBMS Academy</span>
           </span>
         </button>
 
@@ -76,6 +76,14 @@ export function Navbar({
           >
             <Cpu size={15} />
             Oracle
+          </button>
+          <button
+            type="button"
+            className={`nav-tab ${activeView === 'track' && activeTrack === 'sqlserver' ? 'active' : ''}`}
+            onClick={() => onSelectTrack('sqlserver')}
+          >
+            <HardDrive size={15} />
+            SQL Server
           </button>
           <button
             type="button"
@@ -137,6 +145,13 @@ export function Navbar({
           onClick={() => onSelectTrack('oracle')}
         >
           Oracle
+        </button>
+        <button
+          type="button"
+          className={`nav-tab ${activeView === 'track' && activeTrack === 'sqlserver' ? 'active' : ''}`}
+          onClick={() => onSelectTrack('sqlserver')}
+        >
+          SQL Server
         </button>
         <button
           type="button"

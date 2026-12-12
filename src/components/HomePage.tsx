@@ -1,4 +1,4 @@
-import { Code2, Cpu, Database, Layers, Server, Sparkles } from 'lucide-react';
+import { Code2, Cpu, Database, HardDrive, Layers, Server, Sparkles } from 'lucide-react';
 import type { Chapter, TrackId } from '../types/curriculum';
 import type { CareerPathId, GamificationState } from '../utils/gamification';
 import { PostgresVisuals } from './PostgresVisuals';
@@ -34,8 +34,9 @@ export function HomePage({ onOpenTrack, onOpenPractice }: HomePageProps) {
         <p className="hero-lead" style={{ margin: '1rem auto 1.75rem', maxWidth: 680 }}>
           Welcome to <strong>CloudOpsSolution</strong>. Plain-language explanations, real-world analogies,
           worked SQL, comparison tables, and interactive HTML/SVG visuals across{' '}
-          <strong>PostgreSQL (84)</strong>, <strong>MySQL 8.x (36)</strong>,{' '}
-          <strong>Oracle 19c/23ai (36)</strong>, and <strong>DBMS Internals (45)</strong>.
+          <strong>PostgreSQL (84)</strong>, <strong>MySQL (36)</strong>,{' '}
+          <strong>Oracle (36)</strong>, <strong>SQL Server (36)</strong>, and{' '}
+          <strong>DBMS Internals (45)</strong>.
         </p>
 
         <div className="hero-cta-row" style={{ justifyContent: 'center' }}>
@@ -50,6 +51,10 @@ export function HomePage({ onOpenTrack, onOpenPractice }: HomePageProps) {
           <button type="button" className="btn-secondary" onClick={() => onOpenTrack('oracle')}>
             <Cpu size={17} />
             Oracle (36)
+          </button>
+          <button type="button" className="btn-secondary" onClick={() => onOpenTrack('sqlserver')}>
+            <HardDrive size={17} />
+            SQL Server (36)
           </button>
           <button type="button" className="btn-secondary" onClick={() => onOpenTrack('dbms')}>
             <Layers size={17} />

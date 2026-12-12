@@ -1,4 +1,4 @@
-import { Code2, Cpu, Database, Layers, Server } from 'lucide-react';
+import { Code2, Cpu, Database, HardDrive, Layers, Server } from 'lucide-react';
 import type { TrackId } from '../types/curriculum';
 import type { LegalPageId } from './LegalPages';
 
@@ -64,6 +64,10 @@ export function Footer({ onNavigateHome, onSelectTrack, onOpenLegal, onOpenPract
           <button type="button" className="preset-chip" onClick={() => onSelectTrack('oracle')}>
             <Cpu size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
             Oracle
+          </button>
+          <button type="button" className="preset-chip" onClick={() => onSelectTrack('sqlserver')}>
+            <HardDrive size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+            SQL Server
           </button>
           <button type="button" className="preset-chip" onClick={() => onSelectTrack('dbms')}>
             <Layers size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />

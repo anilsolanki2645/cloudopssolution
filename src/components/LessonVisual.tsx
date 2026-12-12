@@ -36,6 +36,7 @@ import {
 import { DbmsKeysLab } from './DbmsKeysLab';
 import { MysqlExplainVisual, MysqlInnodbVisual, MysqlVsPgVisual } from './MysqlVisual';
 import { OracleArchVisual, OraclePackageVisual, OracleVsAllVisual } from './OracleVisual';
+import { MssqlApplyVisual, MssqlFourWayVisual, MssqlTempVisual } from './SqlServerVisual';
 
 export function LessonVisual({ visualId }: { visualId: PostgresVisualId }) {
   switch (visualId) {
@@ -113,6 +114,12 @@ export function LessonVisual({ visualId }: { visualId: PostgresVisualId }) {
       return <OracleVsAllVisual />;
     case 'oracle-package':
       return <OraclePackageVisual />;
+    case 'mssql-apply':
+      return <MssqlApplyVisual />;
+    case 'mssql-temp-vs-var':
+      return <MssqlTempVisual />;
+    case 'mssql-4way':
+      return <MssqlFourWayVisual />;
     default:
       return null;
   }
