@@ -774,7 +774,7 @@ FETCH FIRST 3 ROWS WITH TIES;`,
                 code: `-- Literal % sign using ESCAPE
 SELECT item_id, item_name, price
 FROM menu_items
-WHERE item_name LIKE '%50\%%' ESCAPE '\\';
+WHERE item_name LIKE '%50\\%%' ESCAPE '\\';
 
 -- Case-insensitive search (use a function-based index in prod!)
 SELECT item_id, item_name
