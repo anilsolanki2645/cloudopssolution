@@ -545,27 +545,58 @@ ON mv_daily_city_kpis (city, order_day);`,
           'A hungry user types “grilled noodles.” `ILIKE \'%grilled noodles%\'` completely misses **“Spicy Grilled Thai Noodles.”**',
         sections: [
           {
-            heading: '1. Simple Definition',
+            heading: '1. Simple Definition & The Problem It Solves',
             body: [
-              '• **`tsvector`:** Converts a document into normalized root words (*stemming*: `grilled → grill`, `noodles → noodl`) and removes noise words (“the”, “and”).',
-              '• **`tsquery`:** Represents the user’s search terms combined with AND/OR/NOT logic.',
-              '• **`@@`:** The match operator checking if a `tsvector` satisfies a `tsquery`.',
+              'Standard `ILIKE \'%grilled noodles%\'` only matches the exact substring in the exact order typed — so it misses **“Spicy Grilled Thai Noodles”** and cannot understand plurals or word endings like *grilling* vs. *grilled*. PostgreSQL’s built-in **Full-Text Search (FTS)** solves this with real linguistic parsing.',
+              '• **`tsvector`:** Converts text into sorted root tokens (*stemming*: `grilled → grill`, `noodles → noodl`) and strips noise words like “the” or “and.”',
+              '• **`tsquery`:** Represents the user’s search expression with boolean operators (`&` AND, `|` OR, `!` NOT).',
+              '• **`@@`:** The match operator that returns `TRUE` when a `tsvector` satisfies a `tsquery`.',
             ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: '`ILIKE` is like reading an entire cookbook cover-to-cover looking for an exact phrase. `tsvector` is the **back-of-the-book index** that maps root words like “grill” and “noodl” directly to every matching dish page.',
+            },
           },
           {
-            heading: '2. Step-by-Step Example',
-            body: ['Use **`websearch_to_tsquery()`** for real user input — it never crashes on stray punctuation and understands `-exclude`:'],
+            heading: '2. Step-by-Step Example: Safe User Search',
+            body: [
+              'Always parse raw user input with **`websearch_to_tsquery()`** instead of `to_tsquery()`. It understands quoted phrases, `or`, and `-exclude` flags — and never throws syntax errors on messy punctuation:',
+            ],
             codeBlocks: [
               {
                 title: 'Safe Google-style dish search',
                 language: 'sql',
-                code: `SELECT dish_name
+                code: `SELECT dish_name, price_usd
 FROM menu_items
 WHERE to_tsvector('english', dish_name || ' ' || description)
       @@ websearch_to_tsquery('english', 'grilled noodles -pork');`,
-                explanation: 'Finds dishes containing both “grill” and “noodl” while excluding anything mentioning “pork.”',
+                explanation:
+                  'Matches any dish whose stemmed tokens contain both `grill` and `noodl` while excluding any row mentioning `pork`.',
               },
             ],
+          },
+          {
+            heading: '3. ILIKE vs. Full-Text Search',
+            body: [
+              'Pick the right tool based on what the search box expects — exact code/SKU fragments or natural-language food queries:',
+            ],
+            tablePreview: {
+              title: 'Comparing Search Approaches on ByteBite',
+              columns: ['Capability', 'ILIKE', 'Full-Text Search (tsvector)'],
+              rows: [
+                ['Word stemming (grilled / grill)', 'No', 'Yes'],
+                ['Words in any order', 'No', 'Yes'],
+                ['Exclude words (-pork)', 'Manual NOT ILIKE', 'Built into websearch_to_tsquery'],
+                ['Handles NULL cleanly?', 'Watch concatenation', 'Use coalesce(description, \'\')'],
+              ],
+              caption: 'Always wrap nullable columns in `coalesce(col, \'\')` before concatenating them into `to_tsvector()`.',
+            },
+            callout: {
+              type: 'watch-out',
+              title: 'NULL Concatenation Wipes Out the Whole Vector',
+              text: 'In SQL, `\'Spicy Ramen\' || \' \' || NULL` evaluates to **`NULL`**, silently hiding any dish without a description from search results! Wrap optional text columns with `coalesce(description, \'\')`.',
+            },
           },
         ],
         exercise: {
@@ -585,31 +616,68 @@ WHERE to_tsvector('english', dish_name || ' ' || description)
           'A dish named **“Spicy Ramen”** should appear *above* a mild salad whose description casually mentions “pairs well with spicy ramen.”',
         sections: [
           {
-            heading: '1. Simple Definition',
+            heading: '1. Simple Definition & The Problem It Solves',
             body: [
-              '**`setweight()`** tags important columns (title = **`A`**, highest; description = **`B`**). **`ts_rank()`** scores each matching row so the best matches sort first.',
+              'Finding matching dishes is only half of good search — **ordering them by relevance** is what makes ByteBite feel smart. Without ranking, a mild cucumber salad whose description casually mentions “pairs well with spicy ramen” can appear above the actual **“Spicy Ramen”** entrée.',
+              '**`setweight()`** tags each field by importance from **`A` (highest)** down to **`D` (lowest)**. **`ts_rank()`** then calculates a numeric score based on how often terms match and how heavily those columns are weighted.',
             ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: 'Think of `setweight()` like newspaper formatting: a word in the **headline (`A`)** matters far more than a passing mention in the **caption (`B`)** or a **footnote (`D`)**.',
+            },
           },
           {
-            heading: '2. Step-by-Step Example',
-            body: ['Boost title hits above description hits:'],
+            heading: '2. Step-by-Step Example: Weighted Ranking',
+            body: [
+              'Combine a weight-`A` vector for `dish_name` with a weight-`B` vector for `description`, then sort descending by `relevance`:',
+            ],
             codeBlocks: [
               {
                 title: 'Weighted relevance ranking',
                 language: 'sql',
-                code: `SELECT
+                code: `WITH search AS (
+    SELECT websearch_to_tsquery('english', 'spicy ramen') AS q
+)
+SELECT
     dish_name,
     ts_rank(
         setweight(to_tsvector('english', dish_name), 'A') ||
         setweight(to_tsvector('english', coalesce(description, '')), 'B'),
-        websearch_to_tsquery('english', 'spicy ramen')
+        search.q
     ) AS relevance
-FROM menu_items
+FROM menu_items, search
+WHERE (
+    setweight(to_tsvector('english', dish_name), 'A') ||
+    setweight(to_tsvector('english', coalesce(description, '')), 'B')
+) @@ search.q
 ORDER BY relevance DESC
 LIMIT 10;`,
-                explanation: 'Weights range from `A` (strongest) down to `D` (weakest).',
+                explanation: 'Filtering with `@@` first guarantees PostgreSQL only scores matching rows instead of ranking the entire menu.',
               },
             ],
+          },
+          {
+            heading: '3. Practical Weight Guidelines',
+            body: [
+              'Use `ts_rank_cd()` instead of `ts_rank()` if you also want **word proximity** (words appearing right next to each other) to boost the score even higher.',
+            ],
+            tablePreview: {
+              title: 'Recommended ByteBite Search Weights',
+              columns: ['Weight', 'Column', 'Default Multiplier'],
+              rows: [
+                ['A (Highest)', 'dish_name', '1.0'],
+                ['B', 'cuisine / category tags', '0.4'],
+                ['C', 'description', '0.2'],
+                ['D (Lowest)', 'restaurant notes / extras', '0.1'],
+              ],
+              caption: 'You can even pass a custom array to `ts_rank(\'{0.1, 0.2, 0.5, 1.0}\', vec, q)` if default weights need tuning.',
+            },
+            callout: {
+              type: 'watch-out',
+              title: 'Don’t Forget the WHERE Clause',
+              text: 'If you put `ts_rank()` in `SELECT` and `ORDER BY` **without** filtering via `WHERE search_vec @@ q`, PostgreSQL ranks non-matching rows with score `0` and returns random irrelevant dishes in your top 10!',
+            },
           },
         ],
         exercise: {
@@ -747,32 +815,72 @@ $$;`,
           'You need a nightly cleanup job that deletes 1 million old ByteBite sessions in safe batches, committing after each batch. Only a **Stored Procedure** can `COMMIT` mid-execution.',
         sections: [
           {
-            heading: '1. Simple Definition',
+            heading: '1. Simple Definition & The Problem It Solves',
             body: [
-              '• **Function (`SELECT fn()`):** Returns a value/table; **cannot** run `COMMIT`/`ROLLBACK` inside.',
-              '• **Stored Procedure (`CALL proc()`):** No normal return table; **can** run `COMMIT`/`ROLLBACK` inside.',
+              'A regular PostgreSQL **function** (`SELECT fn()`) always runs inside the caller’s single transaction — meaning it **cannot** run `COMMIT` or `ROLLBACK`. If a nightly job tries to delete 1 million expired ByteBite sessions in one shot, it locks huge batches of rows and bloats WAL logs.',
+              '• **Function (`SELECT fn()`):** Returns a scalar value or table; usable inside SQL expressions; **cannot** manage transactions.',
+              '• **Stored Procedure (`CALL proc()`):** Designed for multi-step workflows and batch maintenance; **can** execute `COMMIT` and `ROLLBACK` mid-body.',
             ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: 'A function is a **calculator button** you press to get an immediate answer back. A stored procedure is a **nightly janitor checklist** that cleans one hallway, locks the door, signs off (`COMMIT`), and then moves to the next hallway.',
+            },
           },
           {
-            heading: '2. Step-by-Step Example',
-            body: ['Create and invoke a batch cleanup procedure:'],
+            heading: '2. Step-by-Step Example: Batch Cleanup Procedure',
+            body: [
+              'Delete old ByteBite sessions in safe chunks of 10,000 rows, committing after each batch so locks release quickly:',
+            ],
             codeBlocks: [
               {
-                title: 'Stored procedure with internal COMMIT',
+                title: 'Stored procedure with internal COMMIT loop',
                 language: 'sql',
-                code: `CREATE OR REPLACE PROCEDURE prune_old_sessions()
+                code: `CREATE OR REPLACE PROCEDURE prune_old_sessions(p_batch_size INT DEFAULT 10000)
 LANGUAGE plpgsql AS $$
+DECLARE
+    v_deleted INT;
 BEGIN
-    DELETE FROM user_sessions
-    WHERE expires_at < NOW() - INTERVAL '30 days';
-    COMMIT;
+    LOOP
+        DELETE FROM user_sessions
+        WHERE session_id IN (
+            SELECT session_id FROM user_sessions
+            WHERE expires_at < NOW() - INTERVAL '30 days'
+            LIMIT p_batch_size
+        );
+        GET DIAGNOSTICS v_deleted = ROW_COUNT;
+        COMMIT;
+        EXIT WHEN v_deleted = 0;
+    END LOOP;
 END;
 $$;
 
-CALL prune_old_sessions();`,
-                explanation: 'Use `CALL` for procedures and `SELECT` for functions.',
+CALL prune_old_sessions(10000);`,
+                explanation: '`GET DIAGNOSTICS ... ROW_COUNT` checks how many rows were removed so the loop stops cleanly when done.',
               },
             ],
+          },
+          {
+            heading: '3. Function vs. Stored Procedure Summary',
+            body: [
+              'Choose the simplest option that fits your job: functions for returning computed data or enforcing atomic single-transaction logic; procedures for chunked admin jobs.',
+            ],
+            tablePreview: {
+              title: 'Key Differences in PostgreSQL',
+              columns: ['Feature', 'Function', 'Stored Procedure'],
+              rows: [
+                ['How to run it', 'SELECT my_fn()', 'CALL my_proc()'],
+                ['Use inside WHERE / SELECT', 'Yes', 'No'],
+                ['Returns a result table', 'Yes (RETURNS TABLE)', 'INOUT params only'],
+                ['COMMIT / ROLLBACK inside body', 'Not allowed', 'Allowed'],
+              ],
+              caption: 'Never call a procedure inside an explicit `BEGIN ... END` block if the procedure executes `COMMIT`.',
+            },
+            callout: {
+              type: 'watch-out',
+              title: 'Cannot Commit Inside a Caller Transaction',
+              text: 'If you run `BEGIN; CALL prune_old_sessions();`, PostgreSQL raises **`invalid transaction termination`**. Run procedures that commit directly at the top level outside a manual transaction block.',
+            },
           },
         ],
         exercise: {
@@ -898,17 +1006,25 @@ EXECUTE FUNCTION log_price_change();`,
           'Stop hoping every developer remembers `SET updated_at = NOW()` on every `UPDATE`. A 5-line **`BEFORE UPDATE` trigger** stamps it reliably every time.',
         sections: [
           {
-            heading: '1. Simple Definition',
+            heading: '1. Simple Definition & The Problem It Solves',
             body: [
-              'A **`BEFORE`** trigger runs *before* the row is written to disk, so it can **modify `NEW` values** or cancel the write by returning `NULL`.',
+              'Relying on every backend microservice or manual admin query to remember `SET updated_at = NOW()` guarantees stale timestamps sooner or later. Once one service forgets, caching, incremental ETL syncs, and support debugging all break.',
+              'A **`BEFORE`** trigger fires *before* PostgreSQL writes the row to disk. That makes it the only timing that can **safely modify `NEW` column values** (normalize emails, stamp `updated_at`, calculate derived fields) or even cancel the write entirely by returning `NULL`.',
             ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: 'A `BEFORE` trigger is like a **quality-control clerk stamping the date on a form** *before* it gets filed in the cabinet. An `AFTER` trigger only gets to read a photocopy after the folder is already closed.',
+            },
           },
           {
-            heading: '2. Step-by-Step Example',
-            body: ['Attach a reusable `touch_updated_at()` function to `orders`:'],
+            heading: '2. Step-by-Step Example: Auto-Updating updated_at',
+            body: [
+              'Write one reusable `touch_updated_at()` function and attach it to any ByteBite table that has an `updated_at` column:',
+            ],
             codeBlocks: [
               {
-                title: 'Auto updated_at timestamp trigger',
+                title: 'Reusable BEFORE UPDATE timestamp trigger',
                 language: 'sql',
                 code: `CREATE OR REPLACE FUNCTION touch_updated_at()
 RETURNS TRIGGER LANGUAGE plpgsql AS $$
@@ -922,9 +1038,31 @@ CREATE TRIGGER trg_orders_touch
 BEFORE UPDATE ON orders
 FOR EACH ROW
 EXECUTE FUNCTION touch_updated_at();`,
-                explanation: 'Only `BEFORE` triggers can alter `NEW`.',
+                explanation: 'Notice `RETURN NEW;` — forgetting to return `NEW` inside a `BEFORE` trigger silently cancels every update!',
               },
             ],
+          },
+          {
+            heading: '3. BEFORE vs. AFTER Triggers',
+            body: [
+              'Use `BEFORE` triggers when shaping the incoming row itself, and `AFTER` triggers when logging side effects to *other* tables (like audit logs) once the write is guaranteed valid.',
+            ],
+            tablePreview: {
+              title: 'Choosing Trigger Timing',
+              columns: ['Need', 'Use BEFORE', 'Use AFTER'],
+              rows: [
+                ['Modify NEW.column before save', 'Yes', 'No (ignored)'],
+                ['Cancel the row operation', 'Yes (RETURN NULL)', 'No'],
+                ['Write to an audit log table', 'Risky if later check fails', 'Yes (recommended)'],
+                ['Know final DB-generated values', 'May be incomplete', 'Yes'],
+              ],
+              caption: 'Also note: `clock_timestamp()` gives the exact wall-clock instant; `NOW()` stays fixed for the whole transaction.',
+            },
+            callout: {
+              type: 'watch-out',
+              title: 'Always Return NEW in BEFORE Triggers',
+              text: 'If a `BEFORE INSERT` or `BEFORE UPDATE` row trigger falls off the end or returns `NULL`, PostgreSQL **silently skips that row** without throwing an error — a classic headache to debug.',
+            },
           },
         ],
         exercise: {
@@ -944,12 +1082,58 @@ EXECUTE FUNCTION touch_updated_at();`,
           'A trigger on Table A updates Table B, whose trigger updates Table A — boom, infinite loop! Three simple rules keep triggers healthy in production.',
         sections: [
           {
-            heading: '1. Three Golden Rules',
+            heading: '1. Why Triggers Can Surprise Production Teams',
             body: [
-              '1. **Keep triggers tiny & fast:** Every millisecond inside a trigger slows down every `INSERT`/`UPDATE`.',
-              '2. **Never call HTTP APIs / send emails inside a trigger:** Network latency holds DB locks and emails cannot be rolled back if the transaction fails! Write to an **outbox table** instead.',
-              '3. **Inspect them regularly:** Run `\\d table_name` in `psql` so teammates are never surprised by hidden side effects.',
+              'Triggers are powerful precisely because they run invisibly behind every `INSERT`, `UPDATE`, or `DELETE`. That same invisibility makes them dangerous when misused: a slow trigger slows down *every* write on that table, and two tables whose triggers update each other create an **infinite recursion loop** until PostgreSQL aborts with a stack-depth error.',
             ],
+            callout: {
+              type: 'watch-out',
+              title: 'Never Call External APIs Inside a Trigger',
+              text: 'Sending an HTTP webhook or email inside a trigger holds database locks during slow network calls — and if the transaction later rolls back, **you cannot un-send the email!** Always write an event row to an outbox table instead.',
+            },
+          },
+          {
+            heading: '2. Safe Pattern: The Outbox Table + Guarded WHEN Clause',
+            body: [
+              'Instead of sending a ByteBite “order delivered” push notification directly from SQL, insert a tiny event row inside the same atomic transaction. A separate worker polls or listens to send it safely:',
+            ],
+            codeBlocks: [
+              {
+                title: 'Fast, rollback-safe outbox trigger',
+                language: 'sql',
+                code: `CREATE OR REPLACE FUNCTION enqueue_delivery_event()
+RETURNS TRIGGER LANGUAGE plpgsql AS $$
+BEGIN
+    INSERT INTO outbox_events (event_type, order_id)
+    VALUES ('order_delivered', NEW.order_id);
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER trg_orders_delivered_outbox
+AFTER UPDATE OF status ON orders
+FOR EACH ROW
+WHEN (OLD.status IS DISTINCT FROM NEW.status AND NEW.status = 'delivered')
+EXECUTE FUNCTION enqueue_delivery_event();`,
+                explanation: 'The `WHEN` clause ensures the trigger only fires when `status` genuinely transitions to `delivered`.',
+              },
+            ],
+          },
+          {
+            heading: '3. Three Golden Rules Checklist',
+            body: [
+              'Keep these guardrails on every ByteBite code review involving triggers so teammates are never blindsided by hidden database behavior:',
+            ],
+            tablePreview: {
+              title: 'Production Trigger Health Rules',
+              columns: ['Rule', 'What to Do Instead of the Risky Pattern'],
+              rows: [
+                ['Keep them tiny & fast', 'Move heavy joins/reports to background jobs or materialized views'],
+                ['Prevent recursion', 'Use `WHEN (OLD.col IS DISTINCT FROM NEW.col)` or `pg_trigger_depth()`'],
+                ['Stay discoverable', 'Run `\\d orders` in `psql` to review all active triggers before migrations'],
+              ],
+              caption: 'If a trigger only needs to inspect rows once per bulk statement, consider `FOR EACH STATEMENT` with transition tables.',
+            },
           },
         ],
         exercise: {

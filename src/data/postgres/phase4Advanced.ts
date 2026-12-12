@@ -269,21 +269,55 @@ COMMIT;`,
           'Transaction A locks Order 1 and waits for Order 2. Transaction B locks Order 2 and waits for Order 1. Both freeze until PostgreSQL’s **deadlock detector** kills one of them after 1 second!',
         sections: [
           {
-            heading: '1. Simple Definition & Prevention',
+            heading: '1. Simple Definition & The Problem It Solves',
             body: [
-              'A **deadlock** occurs when two transactions hold locks the other needs, forming a circular wait.',
-              '**Golden Fix:** Always lock/update rows in a **consistent sorted order** (e.g., `ORDER BY order_id ASC`) and keep transactions short!',
+              'PostgreSQL lets multiple transactions run concurrently using MVCC, yet two writers updating the **exact same row** must still take turns via locks. A **deadlock** occurs when Transaction A locks Order #1 and waits for Order #2, while Transaction B already holds Order #2 and waits for Order #1.',
+              'Neither transaction can ever finish on its own. After `deadlock_timeout` (default **1 second**), PostgreSQL’s deadlock detector automatically **aborts one transaction** so the other can proceed — returning error `40P01: deadlock detected`.',
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: 'Two drivers meet head-on in a single-lane alley, each refusing to back up until the other moves. **Consistent lock ordering** is like a one-way street sign: everyone always enters in ascending order (`1 → 2`), so head-on standoffs become impossible.',
+            },
+          },
+          {
+            heading: '2. Step-by-Step Prevention in SQL',
+            body: [
+              'Always lock or update multiple rows in a **consistent sorted order** (such as ascending `order_id`), and always guard live schema migrations with `lock_timeout` so a queued DDL statement cannot stall app traffic:',
             ],
             codeBlocks: [
               {
-                title: 'Prevent deadlocks by setting lock_timeout',
+                title: 'Deterministic lock order + safe timeouts',
                 language: 'sql',
                 code: `-- Fail fast instead of queueing behind a stuck migration
 SET lock_timeout = '3s';
-SET statement_timeout = '10s';`,
-                explanation: 'Always set `lock_timeout` during live schema migrations so queued queries never take down your app.',
+SET statement_timeout = '10s';
+
+-- Always lock rows in ascending ID order
+SELECT order_id
+FROM orders
+WHERE order_id IN (102, 101)
+ORDER BY order_id ASC
+FOR UPDATE;`,
+                explanation: 'Locking `101` before `102` in every transaction eliminates circular waits mathematically.',
               },
             ],
+          },
+          {
+            heading: '3. Common Lock Mistakes to Avoid',
+            body: [
+              'Deadlocks and lock pile-ups usually trace back to long transactions holding locks while waiting on slow user input or external APIs.',
+            ],
+            tablePreview: {
+              title: 'Locking Risks vs. Safe ByteBite Habits',
+              columns: ['Risky Habit', 'Safe Production Habit'],
+              rows: [
+                ['Updating IDs in random request order', 'Sort IDs ascending before UPDATE / FOR UPDATE'],
+                ['Holding BEGIN open during Stripe HTTP call', 'Call external API outside the DB transaction'],
+                ['Running ALTER TABLE with no timeout', 'Set `lock_timeout = \'3s\'` and retry if busy'],
+              ],
+              caption: 'Also make sure your application retries transient `40P01` deadlock errors cleanly when they do happen.',
+            },
           },
         ],
         exercise: {
@@ -371,18 +405,57 @@ VACUUM (VERBOSE, ANALYZE) orders;`,
           'You bulk-load 2 million orders into ByteBite and queries suddenly pick awful plans. Why? Because the Query Planner still thinks the table has **0 rows** until **`ANALYZE`** updates its statistics!',
         sections: [
           {
-            heading: '1. Simple Definition',
+            heading: '1. Simple Definition & The Problem It Solves',
             body: [
-              '**`ANALYZE`** samples table rows to record histograms, NULL ratios, and most common values in `pg_statistic`. The Query Planner relies on those stats to choose index scans vs. seq scans.',
+              'PostgreSQL’s Query Planner acts like a GPS — before running your SQL, it estimates how many rows each filter will return so it can choose between an **Index Scan** and a **Sequential Scan**. It gets those estimates from table statistics stored in `pg_statistic`.',
+              '**`ANALYZE`** samples table rows to record row counts, NULL percentages, histograms, and the most common values. Without fresh stats right after a massive bulk load or delete, the planner guesses wildly wrong and picks agonizingly slow execution plans.',
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: 'Running queries without `ANALYZE` is like driving with a **five-year-old traffic map**: the planner sends your rush-hour query down a highway that looks empty on paper but actually has 2 million rows jammed into it.',
+            },
+          },
+          {
+            heading: '2. Step-by-Step Example: Refresh & Inspect Stats',
+            body: [
+              'Run `ANALYZE` immediately after loading millions of ByteBite orders — it takes only seconds, never blocks reads or writes, and fixes bad row estimates right away:',
             ],
             codeBlocks: [
               {
-                title: 'Refresh stats immediately after bulk imports',
+                title: 'Refresh stats and inspect planner estimates',
                 language: 'sql',
-                code: `ANALYZE orders;`,
-                explanation: 'Takes seconds and immediately gives the Query Planner accurate row estimates.',
+                code: `-- Run right after bulk COPY / INSERT
+ANALYZE orders;
+
+-- Inspect estimated live rows vs. last analyze timestamp
+SELECT relname, n_live_tup, last_analyze, last_autoanalyze
+FROM pg_stat_user_tables
+WHERE relname = 'orders';`,
+                explanation: 'Compare `n_live_tup` against your actual table size to verify autoanalyze is keeping pace.',
               },
             ],
+          },
+          {
+            heading: '3. When Autoanalyze Needs a Manual Push',
+            body: [
+              'By default, `autoanalyze` waits until roughly 10% of rows change (+50 rows). On a 50-million-row `orders` table, waiting for 5 million changed rows can leave statistics stale for days.',
+            ],
+            tablePreview: {
+              title: 'Common Symptoms of Stale Statistics',
+              columns: ['Symptom', 'Quick Fix'],
+              rows: [
+                ['`EXPLAIN ANALYZE` shows huge est. vs. actual row gap', 'Run `ANALYZE table_name;`'],
+                ['New bulk-loaded table suddenly ignores indexes', 'Run `ANALYZE` right after `COPY`'],
+                ['Skewed column (e.g., `status = \'pending\'`) misestimated', 'Increase `ALTER TABLE ... ALTER COLUMN ... SET STATISTICS 500;`'],
+              ],
+              caption: 'Note: `ANALYZE` (standalone) updates statistics — completely different from `EXPLAIN ANALYZE`, which executes a query to measure timing.',
+            },
+            callout: {
+              type: 'watch-out',
+              title: 'Don’t Confuse ANALYZE with VACUUM',
+              text: '`VACUUM` reclaims dead tuple slots; **`ANALYZE`** updates planner statistics. After a huge bulk delete or import, running **`VACUUM ANALYZE orders;`** does both cleanly in one pass.',
+            },
           },
         ],
         exercise: {
@@ -402,27 +475,62 @@ VACUUM (VERBOSE, ANALYZE) orders;`,
           'CPU spikes to 100% on ByteBite’s primary DB. In 5 seconds, **`pg_stat_activity`** tells you **exactly which query** is running, who sent it, and how long it has been stuck.',
         sections: [
           {
-            heading: '1. Simple Definition',
+            heading: '1. Simple Definition & The Problem It Solves',
             body: [
-              '**`pg_stat_activity`** is a live system view showing one row per active database connection — state, wait event, user, start time, and SQL text.',
+              'When ByteBite’s primary database suddenly spikes to 100% CPU or checkout requests start timing out, guessing which query caused it wastes precious minutes. **`pg_stat_activity`** is PostgreSQL’s live X-ray: a built-in system view showing one row per active client connection.',
+              'Each row reveals the process ID (`pid`), database user, state (`active`, `idle`, or `idle in transaction`), current **`wait_event`**, how long the query has been running, and the exact SQL text executing right now.',
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: '`pg_stat_activity` is like **Task Manager / Activity Monitor** for your database — immediately showing which single runaway tab is eating all the CPU and letting you close it cleanly.',
+            },
+          },
+          {
+            heading: '2. Step-by-Step Example: Find & Stop Runaway Queries',
+            body: [
+              'Query active sessions sorted longest-first, then always try the **polite cancel** before forcibly killing the connection:',
             ],
             codeBlocks: [
               {
                 title: 'Find & cancel long-running queries',
                 language: 'sql',
-                code: `SELECT pid, usename, state, NOW() - query_start AS duration, query
+                code: `SELECT pid, usename, state, wait_event_type,
+       NOW() - query_start AS duration, query
 FROM pg_stat_activity
 WHERE state <> 'idle'
 ORDER BY duration DESC;
 
--- Polite cancel (preferred)
+-- 1. Polite cancel: stops only the query, keeps connection open
 SELECT pg_cancel_backend(12345);
 
--- Hard terminate (only if cancel fails)
+-- 2. Hard terminate: disconnects the session (last resort)
 SELECT pg_terminate_backend(12345);`,
-                explanation: 'Always try `pg_cancel_backend()` first before terminating the whole connection.',
+                explanation: '`pg_cancel_backend()` sends `SIGINT` to abort just the current statement cleanly.',
               },
             ],
+          },
+          {
+            heading: '3. Reading the `state` Column Fast',
+            body: [
+              'Not every problem query shows up as `active`. One of the most common production outages is an **`idle in transaction`** connection holding a lock while the app waits on something else.',
+            ],
+            tablePreview: {
+              title: 'Decoding pg_stat_activity States',
+              columns: ['State', 'What It Means'],
+              rows: [
+                ['active', 'Currently running a query (or waiting on a lock)'],
+                ['idle', 'Healthy pooled connection waiting for work'],
+                ['idle in transaction', 'App opened BEGIN and forgot to COMMIT — watch out!'],
+                ['idle in transaction (aborted)', 'An error happened inside BEGIN; waiting for ROLLBACK'],
+              ],
+              caption: 'Set `idle_in_transaction_session_timeout = \'60s\'` in production so forgotten transactions never wedge autovacuum.',
+            },
+            callout: {
+              type: 'watch-out',
+              title: 'Try Cancel Before Terminate',
+              text: 'Killing an active backend with `pg_terminate_backend()` breaks the client’s socket pool and can trigger reconnect storms. Always reach for **`pg_cancel_backend(pid)`** first unless the session is stuck `idle in transaction`.',
+            },
           },
         ],
         exercise: {
@@ -453,24 +561,62 @@ SELECT pg_terminate_backend(12345);`,
           'If an app connects as `postgres` superuser, one SQL injection bug can drop every database on the server. Creating **least-privilege roles** limits any blast radius immediately.',
         sections: [
           {
-            heading: '1. Simple Definition',
+            heading: '1. Simple Definition & The Problem It Solves',
             body: [
-              'In PostgreSQL, users and groups are both called **Roles** (`CREATE ROLE`). A role with `LOGIN` acts like a user; a role without `LOGIN` acts like a permission group.',
+              'Connecting your web app or BI dashboard as the **`postgres` superuser** means one bug or leaked credential gives an attacker total control over every table, database, and file extension on the server. The **principle of least privilege** says every service and human gets *only* the exact permissions required to do its job.',
+              'In PostgreSQL, both individual users and permission groups are called **Roles** (`CREATE ROLE`). A role **with `LOGIN`** works like a user account; a role **without `LOGIN`** works like a reusable group.',
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: 'Don’t hand every delivery driver and intern the **master skeleton key** to ByteBite headquarters. Create department keycards (`analyst_readonly`, `app_writer`) and assign individual employees to the right keycard.',
+            },
+          },
+          {
+            heading: '2. Step-by-Step Example: Read-Only Analyst Role',
+            body: [
+              'Grant privileges to the group role first — including **`ALTER DEFAULT PRIVILEGES`** so future tables created by migrations are readable automatically:',
             ],
             codeBlocks: [
               {
-                title: 'Create a read-only analyst role',
+                title: 'Create a reusable read-only role',
                 language: 'sql',
                 code: `CREATE ROLE analyst_readonly;
 GRANT CONNECT ON DATABASE bytebite TO analyst_readonly;
 GRANT USAGE ON SCHEMA public TO analyst_readonly;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO analyst_readonly;
 
+-- Ensure future tables are also readable automatically
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
+GRANT SELECT ON TABLES TO analyst_readonly;
+
+-- Assign an individual analyst
 CREATE ROLE maya_bi WITH LOGIN PASSWORD 'strong-random-pw';
 GRANT analyst_readonly TO maya_bi;`,
-                explanation: 'Group permissions in a role (`analyst_readonly`) and assign humans to that role.',
+                explanation: 'To remove access later, simply run `REVOKE analyst_readonly FROM maya_bi;`.',
               },
             ],
+          },
+          {
+            heading: '3. Common Role Types on ByteBite',
+            body: [
+              'Separating migration rights from runtime app traffic dramatically shrinks your security blast radius:',
+            ],
+            tablePreview: {
+              title: 'Recommended Production Roles',
+              columns: ['Role', 'Allowed Privileges'],
+              rows: [
+                ['app_runtime', 'SELECT, INSERT, UPDATE, DELETE (no DROP / ALTER)'],
+                ['db_migrator', 'CREATE / ALTER tables during CI/CD deploys only'],
+                ['analyst_readonly', 'SELECT only (ideally connected to a read replica)'],
+              ],
+              caption: 'On PostgreSQL 15+, the `public` schema no longer grants `CREATE` to every user by default — a huge security win.',
+            },
+            callout: {
+              type: 'watch-out',
+              title: 'Don’t Forget Schema USAGE',
+              text: 'Granting `SELECT ON ALL TABLES` without **`GRANT USAGE ON SCHEMA public`** still returns `permission denied for schema public`. Database `CONNECT`, schema `USAGE`, and table `SELECT` work together as three locks on the same door.',
+            },
           },
         ],
         exercise: {
@@ -491,9 +637,21 @@ GRANT analyst_readonly TO maya_bi;`,
           'One forgotten `WHERE restaurant_id = current_user_id` in backend code leaks another restaurant’s revenue! **Row-Level Security (RLS)** enforces tenant isolation **inside PostgreSQL itself**.',
         sections: [
           {
-            heading: '1. Simple Definition',
+            heading: '1. Simple Definition & The Problem It Solves',
             body: [
-              '**RLS** attaches automatic `WHERE` rules (*policies*) directly to a table so every `SELECT`/`UPDATE`/`DELETE` silently filters rows per logged-in user or session setting.',
+              'In a multi-tenant platform like ByteBite, one single forgotten `WHERE restaurant_id = current_id` inside backend code exposes another restaurant’s private orders and revenue. **Row-Level Security (RLS)** solves that at the database layer itself.',
+              'When RLS is enabled on a table, PostgreSQL silently attaches your security **`POLICY`** rules to every `SELECT`, `INSERT`, `UPDATE`, and `DELETE` — acting like an unbypassable, automatic `WHERE` filter enforced on every row.',
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: 'RLS is like **tinted privacy glass inside a shared filing cabinet**: Restaurant A and Restaurant B both ask for “all orders,” yet each only sees the folders labeled with its own restaurant ID.',
+            },
+          },
+          {
+            heading: '2. Step-by-Step Example: Multi-Tenant Orders Policy',
+            body: [
+              'Enable RLS on `orders`, define a tenant policy using a session setting, and set `app.restaurant_id` per request inside the transaction:',
             ],
             codeBlocks: [
               {
@@ -502,10 +660,36 @@ GRANT analyst_readonly TO maya_bi;`,
                 code: `ALTER TABLE orders ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY tenant_isolation_policy ON orders
-USING (restaurant_id = current_setting('app.restaurant_id')::BIGINT);`,
-                explanation: 'Remember: superusers and table owners bypass RLS unless you run `FORCE ROW LEVEL SECURITY`.',
+USING (restaurant_id = NULLIF(current_setting('app.restaurant_id', true), '')::BIGINT)
+WITH CHECK (restaurant_id = NULLIF(current_setting('app.restaurant_id', true), '')::BIGINT);
+
+-- Inside a backend request transaction (SET LOCAL resets after COMMIT)
+SET LOCAL app.restaurant_id = '42';
+SELECT order_id, total_usd FROM orders;`,
+                explanation: '`USING` controls which existing rows can be read/updated/deleted; `WITH CHECK` blocks inserting or moving rows into another tenant.',
               },
             ],
+          },
+          {
+            heading: '3. Critical RLS Gotchas',
+            body: [
+              'Always pair `SET LOCAL` (not plain `SET`) with connection poolers like PgBouncer so one tenant’s ID never leaks into the next pooled request.',
+            ],
+            tablePreview: {
+              title: 'Who Bypasses RLS by Default?',
+              columns: ['Role Type', 'Enforces RLS?', 'Note'],
+              rows: [
+                ['Normal app role', 'Yes', 'Recommended for runtime traffic'],
+                ['Table owner', 'No (unless FORCE)', 'Run `ALTER TABLE orders FORCE ROW LEVEL SECURITY;`'],
+                ['SUPERUSER / BYPASSRLS', 'No (always bypasses)', 'Reserve for backups & admins only'],
+              ],
+              caption: 'Default-deny: once RLS is enabled with zero policies, non-owner roles see **zero rows**.',
+            },
+            callout: {
+              type: 'watch-out',
+              title: 'Test as a Non-Superuser Role',
+              text: 'If you test your RLS policy while logged in as `postgres`, you will still see every restaurant’s rows and think the policy failed! Always test using your actual least-privilege application role.',
+            },
           },
         ],
         exercise: {
@@ -530,10 +714,56 @@ USING (restaurant_id = current_setting('app.restaurant_id')::BIGINT);`,
           'Leaving `trust` authentication open on a network interface lets anyone log into PostgreSQL with zero password. **`pg_hba.conf`** controls allowed hosts, databases, users, and encryption.',
         sections: [
           {
-            heading: '1. Production Connection Rules',
+            heading: '1. Simple Definition & The Problem It Solves',
             body: [
-              'Always require **`scram-sha-256`** (never legacy `md5` or `trust`) and **`hostssl`** (TLS-encrypted connections) for remote clients. Restrict IP ranges to your app VPC subnet only.',
+              'Strong SQL roles mean nothing if your server lets anyone connect over an unencrypted network with zero password. **`pg_hba.conf`** (Host-Based Authentication) is PostgreSQL’s front-door firewall file — defining **who** may connect, to **which database**, from **which IP range**, and using **which authentication method**.',
+              'PostgreSQL reads `pg_hba.conf` strictly **top to bottom** and applies the **first matching rule**, ignoring everything beneath it.',
             ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: 'Think of `pg_hba.conf` as a **building lobby security list**: the guard reads down the page from line 1, and the very first line matching your badge, room, and street address decides whether you enter.',
+            },
+          },
+          {
+            heading: '2. Step-by-Step Production Example',
+            body: [
+              'Always require **`hostssl`** (TLS-encrypted connections) plus **`scram-sha-256`** for remote clients, and limit the CIDR range strictly to your app VPC subnet:',
+            ],
+            codeBlocks: [
+              {
+                title: 'Hardened pg_hba.conf rules for ByteBite',
+                language: 'bash',
+                code: `# TYPE   DATABASE   USER         ADDRESS          METHOD
+local    all        postgres                      peer
+hostssl  bytebite   app_runtime  10.0.10.0/24     scram-sha-256
+hostssl  bytebite   all          10.0.20.0/24     scram-sha-256
+host     all        all          0.0.0.0/0        reject`,
+                explanation: 'Apply changes with `SELECT pg_reload_conf();` — no server restart required!',
+              },
+            ],
+          },
+          {
+            heading: '3. Authentication Methods Compared',
+            body: [
+              'Never leave legacy `trust` or `md5` active on network interfaces.',
+            ],
+            tablePreview: {
+              title: 'Choosing Safe Auth Methods',
+              columns: ['Method', 'Security Level', 'When to Use'],
+              rows: [
+                ['scram-sha-256', 'Strong (Modern standard)', 'All password-based app & user logins'],
+                ['peer', 'Strong (OS-verified)', 'Local Unix socket admin logins'],
+                ['md5', 'Weak (Legacy)', 'Avoid; upgrade to scram-sha-256'],
+                ['trust', 'None (Passwordless!)', 'Never in production'],
+              ],
+              caption: 'Also verify `ssl = on` in `postgresql.conf` and use `sslmode=verify-full` on client connections to stop man-in-the-middle attacks.',
+            },
+            callout: {
+              type: 'watch-out',
+              title: 'Order Matters Top-to-Bottom',
+              text: 'If you place a broad `host all all 0.0.0.0/0 reject` line *above* your `app_runtime` rule, legitimate app traffic gets rejected instantly. Always place specific allow rules first and catch-all rejects last.',
+            },
           },
         ],
         exercise: {
@@ -564,22 +794,59 @@ USING (restaurant_id = current_setting('app.restaurant_id')::BIGINT);`,
           'A backup you have never practiced restoring is just hope! **`pg_dump -Fc`** creates a compressed custom-format archive you can restore selectively in seconds.',
         sections: [
           {
-            heading: '1. Simple Definition',
+            heading: '1. Simple Definition & The Problem It Solves',
             body: [
-              '**Logical backups (`pg_dump`)** export tables/schemas as portable SQL or compressed custom archives (`-Fc`) — great for migrations, dev snapshots, and small/medium databases.',
+              'A database backup you have **never practiced restoring** is not a backup — it is hope. **`pg_dump`** creates a **logical backup** by exporting your schema and data while ByteBite stays completely online (using an MVCC snapshot so every table matches one exact moment in time).',
+              'Using the **custom format (`-Fc`)** compresses the archive automatically and pairs with **`pg_restore`** to support parallel restores and selective single-table recovery.',
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: 'A logical `pg_dump` is like printing a **complete blueprint + packing list** of ByteBite’s warehouse so you can rebuild it cleanly on any server or PostgreSQL version — even a brand-new laptop.',
+            },
+          },
+          {
+            heading: '2. Step-by-Step Example: Dump & Parallel Restore',
+            body: [
+              'Create a compressed custom archive and restore it across 4 CPU workers into a clean staging database to verify integrity:',
             ],
             codeBlocks: [
               {
                 title: 'Dump and restore ByteBite cleanly',
                 language: 'bash',
-                code: `# Create compressed custom-format backup
+                code: `# Create compressed custom-format backup (-Fc)
 pg_dump -Fc -h localhost -U postgres -d bytebite -f bytebite_backup.dump
 
-# Restore in parallel (-j 4) to a fresh DB
-pg_restore -j 4 -d bytebite_restore bytebite_backup.dump`,
-                explanation: 'Always test restores into a staging database on a regular schedule!',
+# Restore in parallel (-j 4) into a fresh database
+createdb bytebite_restore
+pg_restore -j 4 -d bytebite_restore bytebite_backup.dump
+
+# Optional: restore ONE single table after an accident
+pg_restore -t orders -d bytebite_restore bytebite_backup.dump`,
+                explanation: 'Parallel `-j 4` cuts restore times dramatically on multi-core servers.',
               },
             ],
+          },
+          {
+            heading: '3. Choosing the Right pg_dump Format',
+            body: [
+              'Remember that `pg_dump` backs up **one database** and does not include server-wide roles or tablespaces — run `pg_dumpall --globals-only` if you need roles too.',
+            ],
+            tablePreview: {
+              title: 'Common pg_dump Output Formats',
+              columns: ['Flag', 'Format', 'Best For'],
+              rows: [
+                ['-Fc', 'Custom (compressed binary)', 'Production logical backups + selective/parallel restore'],
+                ['-Fd', 'Directory (one file per table)', 'Very large DBs needing parallel dump (`-j`)'],
+                ['-Fp', 'Plain SQL text', 'Small schemas, inspecting SQL in git'],
+              ],
+              caption: 'Automate monthly test restores into an isolated staging DB and verify row counts on key tables.',
+            },
+            callout: {
+              type: 'watch-out',
+              title: 'Logical Backups Alone Lose Recent Writes',
+              text: 'For multi-terabyte databases or zero-data-loss recovery between nightly dumps, pair logical snapshots with **physical backups + WAL archiving (PITR)**.',
+            },
           },
         ],
         exercise: {
@@ -599,10 +866,57 @@ pg_restore -j 4 -d bytebite_restore bytebite_backup.dump`,
           'Someone accidentally deletes 50,000 orders at **2:15 PM**. A nightly backup from midnight would lose 14 hours of sales! **WAL archiving + PITR** rewinds to **2:14:59 PM**.',
         sections: [
           {
-            heading: '1. How PITR Works',
+            heading: '1. Simple Definition & The Problem It Solves',
             body: [
-              'Take a full physical base backup (e.g., `pg_basebackup` or pgBackRest / WAL-G) **plus** continuously archive WAL segments to S3/object storage. To recover, restore the base backup and replay WAL up to your exact target timestamp.',
+              'Suppose an engineer accidentally runs `DELETE FROM orders;` without a `WHERE` clause at **2:15 PM**. A nightly `pg_dump` from midnight throws away **14+ hours of real customer orders**! **Point-in-Time Recovery (PITR)** lets you rewind the entire database to **2:14:59 PM** — one second before the mistake.',
+              'PITR needs exactly two ingredients: a **physical base backup** of the data directory (via `pg_basebackup`, `pgBackRest`, or `WAL-G`) plus **continuous WAL (Write-Ahead Log) archiving** shipped safely to object storage such as S3.',
             ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: 'The base backup is a **photo of your ledger at midnight**, and archived WAL segments are a **continuous video recording of every single pen stroke** afterward. Replay the tape and hit pause right before the spill!',
+            },
+          },
+          {
+            heading: '2. Step-by-Step Example: Physical Base Backup & Target Time',
+            body: [
+              'Take a compressed physical snapshot and configure PostgreSQL recovery to stop right before the bad `DELETE`:',
+            ],
+            codeBlocks: [
+              {
+                title: 'Base backup + PITR target timestamp',
+                language: 'bash',
+                code: `# 1. Take a full physical base backup
+pg_basebackup -h primary -U replicator -D /backups/base -Ft -z -P
+
+# 2. Configure postgresql.auto.conf on the recovery server
+restore_command = 'aws s3 cp s3://bytebite-wal/%f %p'
+recovery_target_time = '2026-12-12 14:14:59 UTC'
+recovery_target_action = 'promote'`,
+                explanation: 'Always restore into a **separate recovery instance** first so you never overwrite evidence or live data.',
+              },
+            ],
+          },
+          {
+            heading: '3. RPO vs. RTO Recovery Targets',
+            body: [
+              'Production teams measure backup quality with two concrete numbers rather than vague promises:',
+            ],
+            tablePreview: {
+              title: 'Logical Backups vs. Physical PITR',
+              columns: ['Metric', 'Nightly pg_dump', 'WAL Archiving + PITR'],
+              rows: [
+                ['RPO (max data lost)', 'Up to 24 hours', 'Seconds to a few minutes'],
+                ['Can rewind to exact second?', 'No', 'Yes (`recovery_target_time`)'],
+                ['Single-table restore', 'Very easy (`-t`)', 'Restore clone, then export table'],
+              ],
+              caption: 'In production, tools like **pgBackRest** or **WAL-G** automate encryption, compression, retention, and fast parallel WAL replay.',
+            },
+            callout: {
+              type: 'watch-out',
+              title: 'One Missing WAL File Breaks the Chain',
+              text: 'Replaying WAL requires an **unbroken sequence** of segments from the base backup to your target timestamp. Monitor `pg_stat_archiver` for `failed_count` spikes so an S3 permission glitch never silently breaks PITR!',
+            },
           },
         ],
         exercise: {
@@ -628,12 +942,57 @@ pg_restore -j 4 -d bytebite_restore bytebite_backup.dump`,
           'As ByteBite grows to 100 microservices opening 5,000 connections, PostgreSQL runs out of RAM — and one server failure takes the whole app down. **PgBouncer + Read Replicas + Patroni** solve both!',
         sections: [
           {
-            heading: '1. The Production HA Trio',
+            heading: '1. Simple Definition & The Problem It Solves',
             body: [
-              '• **Streaming Replication:** Primary streams WAL changes continuously to Read Replicas (scale analytics `SELECT`s and keep a hot standby ready).',
-              '• **PgBouncer:** Lightweight connection pooler multiplexing thousands of app clients onto a small pool of real PostgreSQL backend processes (huge RAM savings!).',
-              '• **Patroni:** Watches cluster health and automatically promotes a standby replica if Primary crashes.',
+              'One single PostgreSQL server hits two walls as ByteBite scales: **too many connections** (each connection spawns an OS backend process using several MB of RAM) and **single-point-of-failure downtime** if that machine crashes. Three battle-tested components solve this together:',
+              '• **Streaming Replication:** The Primary continuously streams WAL changes to one or more **Read Replicas** — offloading heavy analytics `SELECT` queries while keeping hot standby copies ready.',
+              '• **PgBouncer:** A lightweight connection pooler that multiplexes thousands of short app connections onto a tiny pool of real PostgreSQL backends (e.g., 5,000 clients → 50 DB backends).',
+              '• **Patroni:** Monitors cluster health using consensus storage (etcd/Consul) and **automatically promotes** a healthy standby replica if the Primary dies.',
             ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: 'Think of **PgBouncer** as a restaurant host seating 500 guests cleanly across 40 dining tables instead of letting everyone rush the kitchen. **Read Replicas** are extra menus for browsing; **Patroni** is the backup chef ready to take over the stove in seconds.',
+            },
+          },
+          {
+            heading: '2. Sample PgBouncer Transaction Pooling Config',
+            body: [
+              'Most high-traffic web APIs run PgBouncer in **`transaction` mode** so a backend connection is returned to the pool the instant each transaction commits:',
+            ],
+            codeBlocks: [
+              {
+                title: 'Minimal pgbouncer.ini setup',
+                language: 'text',
+                code: `[databases]
+bytebite = host=10.0.10.5 port=5432 dbname=bytebite
+
+[pgbouncer]
+listen_addr = 0.0.0.0
+listen_port = 6432
+pool_mode = transaction
+max_client_conn = 5000
+default_pool_size = 50`,
+                explanation: 'Applications connect to port `6432` instead of `5432`, keeping PostgreSQL CPU cache-friendly and RAM usage flat.',
+              },
+            ],
+          },
+          {
+            heading: '3. Async vs. Sync Replication Trade-Off',
+            body: [
+              'Pick replication mode based on whether **zero data loss** or **lowest write latency** matters more for your workload:',
+            ],
+            tablePreview: {
+              title: 'Comparing HA Building Blocks',
+              columns: ['Component', 'Main Job', 'Key Watch-Out'],
+              rows: [
+                ['Async Replica', 'Scale read queries with fast writes', 'Tiny lag can lose last few ms on crash'],
+                ['Sync Replica', 'Zero data loss (RPO = 0)', 'Adds network round-trip latency per commit'],
+                ['PgBouncer (transaction)', 'Pool thousands of app connections', 'Avoid session-level `SET` (use `SET LOCAL`)'],
+                ['Patroni', 'Automated leader election & failover', 'Needs odd-numbered quorum (3 etcd nodes)'],
+              ],
+              caption: 'Always route analytics/BI dashboards to a Read Replica so a heavy report never slows live ByteBite checkouts.',
+            },
           },
         ],
         exercise: {

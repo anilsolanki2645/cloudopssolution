@@ -51,23 +51,66 @@ export const dbmsPart1Chapters: Chapter[] = [
         id: 'dbms-tier-architecture',
         title: '1-Tier, 2-Tier & 3-Tier DBMS Architecture',
         subtitle: 'How real apps connect users safely to databases',
-        readTimeMinutes: 6,
+        readTimeMinutes: 8,
         storyHook:
           'You would never let a customer’s browser send raw `DELETE FROM orders;` straight to your production database! That is why modern apps use **3-tier architecture**.',
         sections: [
           {
-            heading: '1. Simple Definitions',
+            heading: '1. Plain-English Definitions & The Problem They Solve',
             body: [
-              '• **1-Tier:** User, app, and DB all on one machine (e.g., SQLite on your laptop).',
-              '• **2-Tier (Client-Server):** App talks directly to DB server over the network (e.g., desktop pgAdmin → Postgres).',
-              '• **3-Tier (Web/Mobile standard):** `Browser/App (Presentation) → API Server (Logic/Auth) → Database (Data)`.',
+              '**DBMS Tier Architecture** describes how many layers sit between the human user and the database storage engine. Choosing the right tier structure solves three critical engineering problems: **security** (who can run SQL), **scalability** (how thousands of users share limited DB connections), and **maintainability** (updating business logic without forcing users to reinstall apps).',
+              '• **1-Tier Architecture:** The user interface, application logic, and database all live on **one single machine** (e.g., SQLite inside a mobile app, or a developer running PostgreSQL locally on a laptop). Direct access, zero network hop, zero multi-user isolation.',
+              '• **2-Tier Architecture (Client-Server):** A desktop client talks **directly to the database server** over a network using JDBC/ODBC (e.g., pgAdmin or an internal Excel plugin querying Postgres). Better sharing, but every client holds DB credentials and network connections.',
+              '• **3-Tier Architecture (Web/Mobile Standard):** A dedicated **Application / API Server** sits strictly in the middle: `Browser/Mobile App (Presentation Tier) → API Server (Logic/Auth Tier) → Database (Data Tier)`. Clients never see SQL or database passwords.',
             ],
           },
           {
-            heading: '2. Why 3-Tier Wins in Production',
+            heading: '2. Side-by-Side Comparison',
+            body: ['Here is how the three architectures compare across real-world engineering dimensions:'],
+            tablePreview: {
+              title: '1-Tier vs. 2-Tier vs. 3-Tier Architecture',
+              columns: ['Architecture', 'Layers', 'Example', 'Security', 'Scalability'],
+              rows: [
+                ['1-Tier', 'UI + Logic + DB on 1 box', 'SQLite, local dev Postgres', 'Local OS only', 'Single user'],
+                ['2-Tier', 'Client → DB Server', 'pgAdmin, DBeaver, legacy desktop ERP', 'Low (clients hold DB creds)', 'Poor (1 socket per client)'],
+                ['3-Tier', 'Client → API → DB', 'Uber, Instagram, ByteBite web app', 'High (Auth & RBAC in API)', 'High (stateless API + pooling)'],
+              ],
+            },
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: 'Think of a **restaurant**: **1-Tier** is cooking in your own kitchen. **2-Tier** is walking directly into a restaurant kitchen to grab food yourself (messy and unsafe!). **3-Tier** is talking to a **waiter (API Server)** who checks your order, protects the kitchen (Database), and serves 50 tables smoothly at once.',
+            },
+          },
+          {
+            heading: '3. Worked Request Flow in a 3-Tier App',
             body: [
-              'It hides DB credentials, enforces authentication/rate-limiting in the API layer, pools DB connections, and scales web servers independently of the database.',
+              'Trace what happens when a user clicks **“Place Order”** in a 3-tier food delivery app:',
             ],
+            codeBlocks: [
+              {
+                title: 'Safe 3-Tier Request Lifecycle',
+                language: 'text',
+                code: `1. Presentation Tier (Browser / iOS App):
+   POST /api/orders  { "item_id": 42, "qty": 2 }  (JWT token attached)
+
+2. Application Tier (API Server):
+   - Verifies JWT auth token & rate limit
+   - Looks up real price on server (ignores client-sent prices!)
+   - Borrows 1 pooled connection from PgBouncer
+
+3. Data Tier (PostgreSQL):
+   BEGIN;
+     INSERT INTO orders(user_id, total_cents) VALUES (101, 2400);
+   COMMIT;`,
+                explanation: 'Because the API server owns all credentials and validation, a malicious user cannot forge prices or bypass authorization rules.',
+              },
+            ],
+            callout: {
+              type: 'watch-out',
+              title: 'Common Interview Trap',
+              text: 'Don’t confuse **3-Tier Architecture** (physical deployment layers: Presentation, Application, Data) with **ANSI-SPARC 3-Schema Architecture** (logical abstraction levels: External, Conceptual, Internal). They are two totally different concepts!',
+            },
           },
         ],
         exercise: {
@@ -361,30 +404,35 @@ CREATE TABLE order_items (order_id BIGINT REFERENCES orders, item_id BIGINT REFE
         id: 'dbms-ra-core-ops',
         title: 'Core Operators: Selection (σ), Projection (π) & Rename (ρ)',
         subtitle: 'How DBMS optimizers represent SQL queries as math trees',
-        readTimeMinutes: 8,
+        readTimeMinutes: 9,
         storyHook:
           'Before PostgreSQL executes your SQL, it translates `SELECT name FROM orders WHERE total > 50` into a **Relational Algebra tree** using `π` and `σ`!',
         sections: [
           {
-            heading: '1. Simple Definitions & SQL Mapping',
-            body: ['Think of Relational Algebra as SQL boiled down to pure math operators:'],
+            heading: '1. Plain-English Definitions & Why Relational Algebra Exists',
+            body: [
+              '**Relational Algebra** is the procedural math language behind every relational database. Every operator takes one or two **tables (relations)** as input and produces a **new table** as output. Because outputs are always tables, operators can be nested and rearranged cleanly—which is *exactly* how a Query Optimizer rewrites slow SQL into fast execution plans (for example, pushing filters down early!).',
+              'Think of the three core unary operators as slicing a spreadsheet: **Selection (`σ`)** keeps certain *rows*, **Projection (`π`)** keeps certain *columns* (and removes duplicate rows!), and **Rename (`ρ`)** changes the table or column label so self-joins never clash.',
+            ],
             tablePreview: {
               title: 'Operator ↔ SQL Cheat Sheet',
               columns: ['Symbol', 'Name', 'SQL Equivalent', 'What It Does'],
               rows: [
-                ['σ_cond(R)', 'Selection', 'WHERE cond', 'Filters rows horizontally'],
-                ['π_cols(R)', 'Projection', 'SELECT DISTINCT cols', 'Picks columns vertically (removes dupes!)'],
+                ['σ_cond(R)', 'Selection', 'WHERE cond', 'Filters rows horizontally (keeps all columns)'],
+                ['π_cols(R)', 'Projection', 'SELECT DISTINCT cols', 'Picks columns vertically & drops duplicates'],
                 ['ρ_S(R)', 'Rename', 'AS S', 'Renames a relation or columns'],
-                ['R ∪ S', 'Union', 'UNION', 'Stacks compatible tables (no dupes)'],
+                ['R ∪ S / R − S', 'Union / Difference', 'UNION / EXCEPT', 'Combines or subtracts union-compatible tables'],
               ],
             },
           },
           {
-            heading: '2. Worked Translation Example',
-            body: ['Translate a real ByteBite query into Relational Algebra step by step:'],
+            heading: '2. Worked Translation Example (On Real Rows)',
+            body: [
+              'Suppose `orders` has 4 rows: `(1, paid, NYC)`, `(2, pending, LA)`, `(3, paid, NYC)`, `(4, paid, Austin)`. Let’s evaluate `π_city(σ_{status = \'paid\'}(orders))` step by step:',
+            ],
             codeBlocks: [
               {
-                title: 'SQL ↔ Relational Algebra equivalence',
+                title: 'SQL ↔ Relational Algebra Equivalence',
                 language: 'text',
                 code: `SQL:
   SELECT DISTINCT city FROM orders WHERE status = 'paid';
@@ -392,11 +440,26 @@ CREATE TABLE order_items (order_id BIGINT REFERENCES orders, item_id BIGINT REFE
 Relational Algebra:
   π_city ( σ_{status = 'paid'} (orders) )
 
-Step 1 (inner): σ filters out unpaid rows.
-Step 2 (outer): π keeps only the city column & drops duplicate cities.`,
-                explanation: 'Notice `σ` runs **first** (inside) so fewer rows enter `π`!',
+Step 1 (inner σ): Keep only status = 'paid' → 3 rows remain:
+   (1, paid, NYC), (3, paid, NYC), (4, paid, Austin)
+
+Step 2 (outer π): Keep only 'city' & drop duplicates → 2 rows:
+   (NYC), (Austin)`,
+                explanation: 'Notice `σ` runs **first** (inside) so fewer rows enter `π` — the core idea behind Predicate Pushdown!',
               },
             ],
+          },
+          {
+            heading: '3. Set Semantics vs. Bag Semantics (Key Trap)',
+            body: [
+              'In pure math, a relation is a **set**, so **duplicates are forbidden**. That means pure Relational Algebra `π_city(orders)` automatically deduplicates `NYC` into one row.',
+              'In real SQL engines, deduplicating costs sorting or hashing memory—so SQL uses **bag (multiset) semantics** by default: `SELECT city` keeps duplicates, and you must explicitly write `SELECT DISTINCT city` to match pure `π`.',
+            ],
+            callout: {
+              type: 'watch-out',
+              title: 'Common Interview Trap',
+              text: 'In Relational Algebra, **`π` is NOT equivalent to plain `SELECT`!** It is equivalent to **`SELECT DISTINCT`**, because Relational Algebra works on mathematical *sets* (no duplicate rows allowed). Also, for `R ∪ S` or `R − S` to be valid, both tables must be **union-compatible** (same number of columns and matching data types).',
+            },
           },
         ],
         exercise: {
@@ -411,18 +474,66 @@ Step 2 (outer): π keeps only the city column & drops duplicate cities.`,
         id: 'dbms-ra-joins-division',
         title: 'Joins (⋈), Cartesian Product (×) & Division (÷)',
         subtitle: 'Answering “for ALL” queries cleanly',
-        readTimeMinutes: 7,
+        readTimeMinutes: 9,
         storyHook:
           '“Find students who enrolled in **ALL** core CS courses.” That classic “for ALL” query corresponds directly to **Relational Division (`÷`)**.',
         sections: [
           {
-            heading: '1. Key Binary Operators',
+            heading: '1. Combining Two Tables: Products & Joins',
             body: [
-              '• **Cartesian Product (`R × S`):** Pairs every row of `R` with every row of `S` (`CROSS JOIN`).',
-              '• **Theta Join (`R ⋈_θ S`):** `σ_θ(R × S)` (filter after pairing).',
-              '• **Natural Join (`R ⋈ S`):** Joins automatically on matching column names.',
-              '• **Division (`R ÷ S`):** Returns rows in `R` associated with **every** row in `S`.',
+              'Unary operators (`σ`, `π`) work on a single table. To combine data spread across normalized tables, Relational Algebra provides **binary operators**:',
+              '• **Cartesian Product (`R × S`):** Pairs *every* row of `R` with *every* row of `S` (`CROSS JOIN`). If `R` has 1,000 rows and `S` has 500 rows, `R × S` produces **500,000 rows**—almost never what you want without a filter!',
+              '• **Theta Join (`R ⋈_θ S`):** Shorthand for `σ_θ(R × S)`. Pairs rows that satisfy any condition `θ` (like `R.price > S.budget`). When `θ` uses only `=`, it is called an **Equi-Join**.',
+              '• **Natural Join (`R ⋈ S`):** Automatically performs an equi-join on **all columns with matching names** and keeps only one copy of those shared columns.',
             ],
+            tablePreview: {
+              title: 'Binary Operator Quick Reference',
+              columns: ['Operator', 'SQL Equivalent', 'Output Size (approx.)', 'Key Risk / Use Case'],
+              rows: [
+                ['R × S', 'CROSS JOIN', '|R| × |S|', 'Row explosion if used alone'],
+                ['R ⋈_θ S', 'INNER JOIN ... ON θ', 'Matches satisfying θ', 'General joins (<, =, >)'],
+                ['R ⋈ S', 'NATURAL JOIN', 'Matches on shared col names', 'Breaks silently if a column is added!'],
+                ['R ÷ S', 'NOT EXISTS (... EXCEPT ...)', '≤ |R|', '“For ALL” universal queries'],
+              ],
+            },
+          },
+          {
+            heading: '2. Relational Division (`R ÷ S`) Worked Example',
+            body: [
+              'Suppose `Enrolled(student, course)` contains `(Maya, DB), (Maya, OS), (Bob, DB)` and `Core(course)` contains `(DB), (OS)`. Compute **`Enrolled ÷ Core`**:',
+            ],
+            codeBlocks: [
+              {
+                title: 'Division in Math & SQL',
+                language: 'sql',
+                code: `-- Relational Algebra:
+--   Enrolled(student, course) ÷ Core(course)  →  { Maya }
+--   (Bob is excluded because he is missing OS!)
+
+-- Equivalent SQL ("find students with NO missing core course"):
+SELECT DISTINCT e.student
+FROM enrolled e
+WHERE NOT EXISTS (
+    SELECT c.course FROM core c
+    WHERE NOT EXISTS (
+        SELECT 1 FROM enrolled e2
+        WHERE e2.student = e.student AND e2.course = c.course
+    )
+);`,
+                explanation: 'Division asks: "Which left-side values appear paired with EVERY single right-side value?"',
+              },
+            ],
+          },
+          {
+            heading: '3. Intuition & Common Join Pitfall',
+            body: [
+              'Think of Division like **checking off a grocery list**: a student “passes” `÷ Core` only if **zero** courses remain unchecked on their list.',
+            ],
+            callout: {
+              type: 'watch-out',
+              title: 'Why Production Engineers Avoid NATURAL JOIN',
+              text: '`NATURAL JOIN` looks convenient, but if someone later adds an `updated_at` column to both tables, your query silently starts joining on `updated_at` too and returns **0 rows**! Always write explicit `INNER JOIN ... ON` in production SQL.',
+            },
           },
         ],
         exercise: {
@@ -437,17 +548,59 @@ Step 2 (outer): π keeps only the city column & drops duplicate cities.`,
         id: 'dbms-rel-calculus',
         title: 'Tuple & Domain Relational Calculus (Procedural vs. Declarative)',
         subtitle: 'Why SQL says WHAT you want instead of HOW to loop',
-        readTimeMinutes: 6,
+        readTimeMinutes: 8,
         storyHook:
           'In Python you write loops telling the computer **HOW** to fetch rows. In SQL (inspired by **Relational Calculus**) you declare **WHAT** rows you want and let the Query Planner figure out the fastest loop!',
         sections: [
           {
-            heading: '1. Simple Comparison',
+            heading: '1. Procedural Algebra vs. Declarative Calculus',
             body: [
-              '• **Relational Algebra (Procedural):** Specifies *sequence of operations* (`σ`, `π`, `⋈`). Used inside query optimizers.',
-              '• **Tuple Relational Calculus (TRC, Declarative):** `{ t | P(t) }` — describes rows `t` satisfying predicate `P`. Foundation of SQL.',
-              '• **Domain Relational Calculus (DRC, Declarative):** Operates on individual column domain values `<x, y>`.',
+              'There are two mathematical foundations for relational databases, and they have the **exact same expressive power** (Codd’s Theorem):',
+              '• **Relational Algebra (Procedural):** You give an explicit **step-by-step recipe** (`σ`, then `π`, then `⋈`). Query optimizers use this internally to build execution plans.',
+              '• **Relational Calculus (Declarative):** You describe **the properties of the result** you want using logical predicates (`∀`, `∃`, `AND`, `OR`), without prescribing execution order. **SQL** is modeled on Relational Calculus.',
             ],
+            tablePreview: {
+              title: 'Algebra vs. TRC vs. DRC',
+              columns: ['System', 'Style', 'Variable Represents', 'Real-World Inspiration'],
+              rows: [
+                ['Relational Algebra', 'Procedural (HOW)', 'Whole table / relation', 'DBMS Query Execution Plans'],
+                ['Tuple Relational Calculus (TRC)', 'Declarative (WHAT)', 'A whole row (tuple `t`)', 'SQL (`SELECT`, `WHERE`, `EXISTS`)'],
+                ['Domain Relational Calculus (DRC)', 'Declarative (WHAT)', 'Single column values (`<x, y>`)', 'Query-By-Example (QBE)'],
+              ],
+            },
+          },
+          {
+            heading: '2. Worked Example: Same Query in 3 Languages',
+            body: ['Find the **names** of all employees earning more than `100,000`:'],
+            codeBlocks: [
+              {
+                title: 'Comparing Algebra, TRC, DRC & SQL',
+                language: 'text',
+                code: `Relational Algebra (HOW):
+  π_name ( σ_{salary > 100000} (Employee) )
+
+Tuple Relational Calculus — TRC (WHAT, row variables):
+  { t.name | t ∈ Employee ∧ t.salary > 100000 }
+
+Domain Relational Calculus — DRC (WHAT, column values):
+  { <n> | ∃s (<n, s> ∈ Employee ∧ s > 100000) }
+
+SQL (closest to TRC):
+  SELECT name FROM employee WHERE salary > 100000;`,
+                explanation: 'Notice TRC reads almost word-for-word like SQL: pick `t.name` where `t` is an employee row with `salary > 100000`.',
+              },
+            ],
+          },
+          {
+            heading: '3. Safe Queries & Real-Life Analogy',
+            body: [
+              'In Relational Calculus, an **unsafe query** like `{ t | ¬(t ∈ Employee) }` asks for *every tuple in the universe that is NOT an employee*—an **infinite result**! Real DBMS engines enforce **domain-independent (safe)** queries so results are always finite.',
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: '**Relational Algebra** is giving a taxi driver **turn-by-turn directions** (“turn left on Main, right on 5th”). **Relational Calculus (SQL)** is giving the **destination address** (“take me to the airport”) and letting the GPS choose the fastest route!',
+            },
           },
         ],
         exercise: {
@@ -557,17 +710,59 @@ Step 2 (outer): π keeps only the city column & drops duplicate cities.`,
         id: 'dbms-lossless-4nf',
         title: 'Lossless Join, Dependency Preservation & 4NF',
         subtitle: 'Splitting tables without creating fake "spurious" rows',
-        readTimeMinutes: 7,
+        readTimeMinutes: 9,
         storyHook:
           'If you split table `R(A,B,C)` badly into `R1(A,B)` and `R2(B,C)` where `B` is not unique, joining them back invents **phantom rows that never existed**!',
         sections: [
           {
-            heading: '1. Decomposition Quality Rules',
+            heading: '1. Lossless Join & Dependency Preservation',
             body: [
-              '• **Lossless Join:** Splitting `R` into `R1, R2` is lossless iff `(R1 ∩ R2)` is a **Super Key of `R1` or `R2`**.',
-              '• **Dependency Preservation:** All original FDs can be checked inside individual tables without expensive joins. *(Note: 3NF guarantees BOTH lossless & dependency preservation; BCNF guarantees lossless but sometimes loses dependency preservation.)*',
-              '• **4NF:** Eliminates **multi-valued dependencies** (`A ↠ B` and `A ↠ C` stored together).',
+              'Normalizing a table means splitting it into smaller tables. Before you accept any split of `R` into `R1` and `R2`, check two mathematical quality gates:',
+              '• **Lossless-Join Decomposition (Mandatory!):** When you `NATURAL JOIN` `R1` and `R2` back together, you must recover **exactly** the original rows—zero extra “spurious” rows. Quick test: `(R1 ∩ R2)` must be a **Super Key of `R1` OR a Super Key of `R2`**.',
+              '• **Dependency Preservation (Highly desirable):** Every original Functional Dependency `X → Y` can still be enforced inside **one single table** without running an expensive cross-table join on every `INSERT`.',
             ],
+            tablePreview: {
+              title: '3NF vs. BCNF Decomposition Guarantees',
+              columns: ['Normal Form', 'Lossless Join?', 'Dependency Preservation?', 'When Chosen'],
+              rows: [
+                ['3NF', 'Always guaranteed', 'Always guaranteed', 'OLTP schemas with fast write checks'],
+                ['BCNF', 'Always guaranteed', 'NOT always guaranteed', 'Zero redundancy priority'],
+                ['4NF', 'Always guaranteed', 'Not always guaranteed', 'Independent multi-valued attributes'],
+              ],
+            },
+          },
+          {
+            heading: '2. Worked Example: A Lossy Split Creates Fake Rows',
+            body: [
+              'Suppose `Teaching(student, dept, course)` has 2 real rows: `(Maya, CS, DB)` and `(Sam, CS, OS)`. Split poorly on non-key `dept` into `R1(student, dept)` and `R2(dept, course)`:',
+            ],
+            codeBlocks: [
+              {
+                title: 'Lossy Join Producing Spurious Tuples',
+                language: 'text',
+                code: `R1(student, dept):        (Maya, CS), (Sam, CS)
+R2(dept, course):         (CS, DB),   (CS, OS)
+
+R1 ⋈ R2 (on dept = 'CS'):
+  (Maya, CS, DB)   ← real
+  (Maya, CS, OS)   ← FAKE spurious row!
+  (Sam,  CS, DB)   ← FAKE spurious row!
+  (Sam,  CS, OS)   ← real`,
+                explanation: 'Because `dept` is NOT a key of `R1` or `R2`, the join invents 2 phantom enrollments that never existed!',
+              },
+            ],
+          },
+          {
+            heading: '3. 4NF & Multi-Valued Dependencies (MVDs)',
+            body: [
+              'A table can pass **BCNF** and still waste massive space if it stores **two independent lists** for the same entity. Example: `Employee(emp_id, skill, language)` where an employee has 3 skills and 2 spoken languages—you are forced to store all `3 × 2 = 6` combinations!',
+              'Those independent facts are called **Multi-Valued Dependencies** (`emp_id ↠ skill` and `emp_id ↠ language`). **4NF** fixes this by splitting into two clean tables: `EmpSkills(emp_id, skill)` (`3` rows) and `EmpLanguages(emp_id, language)` (`2` rows) → only `5` rows instead of `6`!',
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: 'A **lossy split** is like tearing a contact card in half where *only* the city name (“NYC”) appears on both halves. Later, when you glue cards back together by city, everyone in NYC gets paired with everyone else’s phone numbers!',
+            },
           },
         ],
         exercise: {
@@ -634,17 +829,47 @@ Step 2 (outer): π keeps only the city column & drops duplicate cities.`,
         id: 'dbms-slotted-pages',
         title: 'Slotted Pages & Variable-Length Record Layout',
         subtitle: 'How DBMSs store rows of different sizes inside fixed 8 KB blocks',
-        readTimeMinutes: 7,
+        readTimeMinutes: 8,
         storyHook:
           'One customer’s name is “Al” (2 bytes) and another’s is “Maximilian...” (40 bytes). **Slotted pages** let the DBMS pack and move variable-length rows inside a page without breaking external index pointers!',
         sections: [
           {
-            heading: '1. How a Slotted Page Works',
+            heading: '1. The Problem Fixed-Size Slots Cannot Solve',
             body: [
-              '• **Page Header + Slot Array** grow **forward** from the start of the 8 KB page (storing `(offset, length)` pairs).',
-              '• **Actual Row Data (Tuples)** grow **backward** from the end of the page.',
-              '• External indexes point to **`(page_id, slot_number)`** (*TID/RID*), so rows can compact freely inside the page!',
+              'If a database reserves a fixed 256 bytes for every row, a 10-byte row wastes **96% of the disk page**! On the other hand, if you pack variable-length rows tightly end-to-end and an `UPDATE` makes row 1 longer (or `DELETE` leaves a gap), shifting rows changes their byte offsets—which would **break every B+ Tree index** pointing to them.',
+              'The **Slotted Page** layout (used by PostgreSQL, MySQL InnoDB, SQLite, and Oracle) solves both problems at once using an **indirection table** right inside each 8 KB page.',
             ],
+          },
+          {
+            heading: '2. Inside an 8 KB Slotted Page (Growing Toward the Middle)',
+            body: ['Visualize an 8 KB page as two regions growing toward each other, with **free space** in the middle:'],
+            codeBlocks: [
+              {
+                title: '8 KB Slotted Page Memory Layout',
+                language: 'text',
+                code: `[0 KB] -------------------------------------------------------- [8 KB]
+| Page Header | Slot 0 | Slot 1 | Slot 2 | ... FREE SPACE ... | Tuple 2 | Tuple 1 | Tuple 0 |
+              ───────── grows forward ────────>    <──── grows backward ────
+
+  Slot 0 → (offset: 8140, length: 52)   [Tuple 0 at bytes 8140..8191]
+  Slot 1 → (offset: 8080, length: 60)   [Tuple 1 at bytes 8080..8139]
+  Slot 2 → (offset: 8010, length: 70)   [Tuple 2 at bytes 8010..8079]`,
+                explanation: 'External indexes store only `(page_id, slot_number)` (called a **TID** in Postgres or **RID** in textbooks) — never the raw byte offset!',
+              },
+            ],
+          },
+          {
+            heading: '3. What Happens on Delete & Compaction',
+            body: [
+              '• **When Tuple 1 is deleted:** The DB marks `Slot 1` as empty/tombstoned without shifting anything yet.',
+              '• **When a big new row arrives:** Even if total free space is enough, it might be fragmented in small holes. The DB **compacts** remaining tuples backward toward `8 KB` and updates **only the internal `offset` integers inside the Slot Array**.',
+              '• **Zero index rebuilds:** Because B+ Tree leaves point to `(page_id = 17, slot = 2)`, they remain 100% valid even after `Tuple 2` moved 60 bytes!',
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: 'Think of a **hotel front desk**: your mail (an index) is always addressed to **“Room 204”** (`page_id, slot_number`), never “14 steps past the elevator.” Even if management rearranges furniture inside Room 204, your room number stays identical!',
+            },
           },
         ],
         exercise: {
@@ -664,17 +889,48 @@ Step 2 (outer): π keeps only the city column & drops duplicate cities.`,
         id: 'dbms-file-org',
         title: 'Heap, Sequential & Hash File Organization',
         subtitle: 'Tradeoffs between fast inserts, sorted scans, and point lookups',
-        readTimeMinutes: 6,
+        readTimeMinutes: 8,
         storyHook:
           'Different workloads favor different physical layouts: logs love fast appends, range reports love sorted order, and key-value caches love instant hash buckets.',
         sections: [
           {
-            heading: '1. Three Classic File Organizations',
+            heading: '1. Plain-English Definitions of the 3 Physical Layouts',
             body: [
-              '• **Heap File:** Unordered rows appended wherever space fits. Fastest inserts (`O(1)`), slow full scans (PostgreSQL default!).',
-              '• **Sequential File:** Kept sorted by search key. Fast range queries, expensive inserts when pages overflow.',
-              '• **Hash File:** Rows placed into buckets via `hash(key) % N`. `O(1)` point lookups (`=`), terrible for range scans (`BETWEEN`).',
+              '**File Organization** defines *where* a database physically places each new row across disk pages. There is no single layout that wins at everything—every choice trades off **insert speed**, **equality lookups (`=`)**, and **range scans (`BETWEEN`)**:',
+              '• **Heap File (Unordered):** New rows are appended wherever free space exists (tracked by a Free Space Map). Inserts are blazingly fast (`O(1)`), because no sorting is needed. This is **PostgreSQL’s default table layout**—paired with separate B+ Tree indexes for fast reads.',
+              '• **Sequential File (Sorted):** Rows are physically kept in sorted order by a search key (like `order_id` or `created_at`). Range scans (`BETWEEN`) read consecutive disk blocks sequentially at peak SSD speed, but random inserts in the middle force expensive page splits or **overflow chains**.',
+              '• **Hash File (Bucketed):** A hash function computes `bucket = hash(key) % N` and drops the row straight into that bucket. Exact equality lookups (`WHERE id = 42`) take **`O(1)`** (~1 disk read!), but neighboring keys scatter randomly—so range queries must scan *every* bucket.',
             ],
+            tablePreview: {
+              title: 'File Organization Cost Comparison (N pages)',
+              columns: ['Organization', 'Insert Cost', 'Equality Lookup (=)', 'Range Scan (BETWEEN)', 'Best Workload'],
+              rows: [
+                ['Heap File', 'O(1) fastest', 'O(N) full scan*', 'O(N) full scan*', 'OLTP tables + secondary indexes (Postgres)'],
+                ['Sequential File', 'O(N) or overflow', 'O(log N) binary search', 'O(log N + matches)', 'Time-series & reporting tables'],
+                ['Hash File', 'O(1)', 'O(1) single bucket', 'O(N) full scan (useless!)', 'Session stores & exact key-value lookups'],
+              ],
+              caption: '*With an added B+ Tree index, Heap lookups drop from O(N) to O(log N).',
+            },
+          },
+          {
+            heading: '2. Worked Workload Decision Example',
+            body: [
+              'Suppose you run an e-commerce platform with **3 different tables**:',
+              '• **Audit Event Logs (`INSERT`-only):** Use a **Heap File** (or append-only log)—zero sorting overhead during traffic spikes.',
+              '• **Daily Sales Report (`WHERE date BETWEEN \'2026-01-01\' AND \'2026-01-31\'`):** Use a **Sequential / Clustered layout** sorted by `date` so all January rows sit back-to-back on disk.',
+              '• **API Rate-Limit Counter (`WHERE user_id = 8821`):** Use a **Hash File**—you only ever check exact equality, never ranges.',
+            ],
+          },
+          {
+            heading: '3. Intuition & Common Pitfall',
+            body: [
+              'Remember why PostgreSQL uses Heap + B+ Tree instead of pure Sequential or Hash: **flexibility**. You can attach a B+ Tree for ranges *and* a Hash index for equality on the same Heap table without shuffling table rows!',
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: 'A **Heap File** is tossing new papers into an inbox tray (instant drop-off, slow to search). A **Sequential File** is an alphabetized filing cabinet (fast to grab M–P, painful to squeeze a new card in). A **Hash File** is a coat check where ticket `#47` sends you straight to hook 47 (instant single grab, useless for “all blue coats”).',
+            },
           },
         ],
         exercise: {

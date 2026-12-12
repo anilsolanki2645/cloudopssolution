@@ -710,32 +710,60 @@ LEFT JOIN customers r
           'Joins glue tables **side by side** (more columns). Set operations stack queries **top to bottom** (more rows). Picking `UNION` instead of `UNION ALL` on a big log merge can make it **5× slower**.',
         sections: [
           {
-            heading: '1. Simple Definition',
+            heading: '1. Simple Definition & The Problem It Solves',
             body: [
-              '• **`UNION`:** Stacks two queries and **removes duplicate rows**.',
-              '• **`UNION ALL`:** Stacks two queries and **keeps every row** (much faster!).',
-              'Both queries must return the **same number of columns** with compatible types.',
+              'When ByteBite stores users or orders across separate tables — such as `ios_users` and `android_users`, or yearly archive tables `orders_2025` and `orders_2026` — a `JOIN` puts columns side by side. What you actually need is **vertical stacking**: appending rows from one query beneath rows from another.',
+              '• **`UNION`:** Stacks two result sets and **removes duplicate rows** by sorting or hashing the combined output.',
+              '• **`UNION ALL`:** Stacks two result sets and **keeps every row** — skipping deduplication completely so it uses far less memory and CPU.',
             ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: '`UNION ALL` is like dumping two boxes of flyers into one bigger box. `UNION` is dumping both boxes out, sorting every single flyer alphabetically, and throwing away any exact duplicates.',
+            },
           },
           {
             heading: '2. Step-by-Step Example',
-            body: ['Use `UNION` when you need uniqueness, `UNION ALL` when merging non-overlapping archives:'],
+            body: [
+              'Use `UNION` when you genuinely need a deduplicated mailing list, and `UNION ALL` whenever the source tables cannot overlap (or duplicates are meaningful):',
+            ],
             codeBlocks: [
               {
                 title: 'Combine iOS & Android lists and archive tables',
                 language: 'sql',
-                code: `-- Unique email list across platforms
+                code: `-- Unique email list across platforms (removes overlaps)
 SELECT email FROM ios_users
 UNION
 SELECT email FROM android_users;
 
--- Faster: 2025 and 2026 archives cannot overlap
+-- Much faster: 2025 and 2026 archives cannot overlap
 SELECT order_id, created_at FROM orders_2025
 UNION ALL
 SELECT order_id, created_at FROM orders_2026;`,
-                explanation: 'Output column names always come from the **first** `SELECT`.',
+                explanation: 'Output column names and types are always inherited from the **first** `SELECT` statement.',
               },
             ],
+          },
+          {
+            heading: '3. UNION vs. UNION ALL Comparison',
+            body: [
+              'Both queries in a set operation must return the **exact same number of columns** with compatible data types (for example, `TEXT` matches `VARCHAR`, but `INT` will not match `DATE`).',
+            ],
+            tablePreview: {
+              title: 'Picking the Right Stacking Operator',
+              columns: ['Feature', 'UNION', 'UNION ALL'],
+              rows: [
+                ['Duplicate rows', 'Removed automatically', 'Kept as-is'],
+                ['Extra sort / hash step', 'Yes (higher CPU & RAM)', 'No (streams rows directly)'],
+                ['Typical ByteBite use', 'Unique marketing emails', 'Combining yearly order logs'],
+              ],
+              caption: 'Default to `UNION ALL` unless you explicitly need duplicates removed.',
+            },
+            callout: {
+              type: 'watch-out',
+              title: 'Don’t Pay for Deduplication You Don’t Need',
+              text: 'Using `UNION` by habit on large event logs forces PostgreSQL to spill huge temporary files to disk just to check for duplicates that don’t even exist. Always ask: “Can these two queries actually share identical rows?”',
+            },
           },
         ],
         exercise: {
@@ -755,15 +783,23 @@ SELECT order_id, created_at FROM orders_2026;`,
           'After a billing migration, finance asks: “Which paid ByteBite orders are **missing** from Stripe’s `payments` table?” `EXCEPT` answers it in 3 lines.',
         sections: [
           {
-            heading: '1. Simple Definition',
+            heading: '1. Simple Definition & The Problem It Solves',
             body: [
-              '• **`INTERSECT`:** Returns rows present in **both** queries (overlap).',
-              '• **`EXCEPT`:** Returns rows in the **first** query that are **not** in the second (difference).',
+              'After a billing migration or data sync, you constantly need to answer two comparison questions: **“Which records match in both systems?”** and **“Which records exist here but are missing there?”** Writing multi-table anti-joins every time is verbose and error-prone.',
+              '• **`INTERSECT`:** Returns only the distinct rows present in **both** queries (overlap).',
+              '• **`EXCEPT`:** Returns distinct rows in the **first** query that are **not** present in the second (difference).',
             ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: 'Picture two printed checklists: your ByteBite paid-order sheet and Stripe’s settlement sheet. `INTERSECT` highlights orders appearing on **both** sheets; `EXCEPT` flags orders on your sheet that never showed up on Stripe’s.',
+            },
           },
           {
-            heading: '2. Step-by-Step Example',
-            body: ['Reconcile orders against payments and find cross-platform users:'],
+            heading: '2. Step-by-Step Example: Billing Reconciliation',
+            body: [
+              'Compare ByteBite’s `orders` table against `payments`, and identify customers who actively use both mobile apps:',
+            ],
             codeBlocks: [
               {
                 title: 'Data reconciliation with EXCEPT & INTERSECT',
@@ -777,9 +813,31 @@ SELECT order_id FROM payments;
 SELECT customer_id FROM ios_users
 INTERSECT
 SELECT customer_id FROM android_users;`,
-                explanation: 'Order matters in `EXCEPT`: `A EXCEPT B` differs from `B EXCEPT A`.',
+                explanation: 'Order matters in `EXCEPT`: `A EXCEPT B` gives rows only in `A`, which is completely different from `B EXCEPT A`.',
               },
             ],
+          },
+          {
+            heading: '3. Quick Comparison & Deduplication Caveat',
+            body: [
+              'Both `INTERSECT` and `EXCEPT` **remove duplicate rows** by default — just like `UNION`. If you need to preserve duplicate counts (for example, comparing two ledger tables where the same amount can appear twice), add **`ALL`** (`INTERSECT ALL` or `EXCEPT ALL`).',
+            ],
+            tablePreview: {
+              title: 'Comparing Set Results: A = {1, 2, 2, 3} and B = {2, 4}',
+              columns: ['Expression', 'Result', 'Meaning'],
+              rows: [
+                ['A INTERSECT B', '{2}', 'Distinct values present in both'],
+                ['A EXCEPT B', '{1, 3}', 'Distinct values only in A'],
+                ['B EXCEPT A', '{4}', 'Distinct values only in B'],
+                ['A EXCEPT ALL B', '{1, 2, 3}', 'Removes one copy of 2, keeps extras'],
+              ],
+              caption: 'Also note: `INTERSECT` and `EXCEPT` treat two `NULL` values as equal when comparing rows.',
+            },
+            callout: {
+              type: 'watch-out',
+              title: 'Watch the Direction of EXCEPT',
+              text: 'Reversing `A EXCEPT B` and `B EXCEPT A` answers the opposite audit question. If you want “paid orders missing a payment record,” `orders` must come first.',
+            },
           },
         ],
         exercise: {

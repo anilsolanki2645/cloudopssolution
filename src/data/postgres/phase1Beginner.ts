@@ -802,15 +802,22 @@ LIMIT 20;`,
           'When a restaurant adds 25 dishes on ByteBite, sending 25 separate `INSERT` commands wastes 25 network trips. Multi-row `INSERT ... RETURNING` does it in **one atomic shot**.',
         sections: [
           {
-            heading: '1. Simple Definition',
+            heading: '1. Simple Definition & The Problem It Solves',
             body: [
-              '**`INSERT INTO`** adds one or more new rows to a table.',
-              '**`RETURNING`** (a PostgreSQL favorite) immediately sends back the columns of the newly inserted row — like its auto-generated `item_id` — saving a second `SELECT` query.',
+              '**`INSERT INTO`** adds one or more new rows to a table. Without batching, adding 25 ByteBite menu dishes means sending 25 separate network round-trips — slow, chatty, and risky if dish #14 fails halfway through.',
+              '**`RETURNING`** (one of PostgreSQL’s best quality-of-life features) immediately sends back the columns of every newly inserted row — including database-generated values like `item_id` or `created_at` — so your app never needs a second follow-up `SELECT` query.',
             ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: 'Multi-row `INSERT ... RETURNING` is like handing a restaurant clerk a **single printed order sheet** with three dishes instead of walking up to the counter three separate times — and immediately getting back one stamped receipt containing every order number.',
+            },
           },
           {
-            heading: '2. Step-by-Step Example',
-            body: ['Insert 3 ByteBite dishes in one batch and get their new IDs back:'],
+            heading: '2. Step-by-Step Example: Bulk Insert with RETURNING',
+            body: [
+              'Insert 3 ByteBite dishes in one atomic batch and capture their auto-generated primary keys in the exact same round-trip:',
+            ],
             codeBlocks: [
               {
                 title: 'Multi-row INSERT with RETURNING',
@@ -821,9 +828,32 @@ VALUES
     (1, 'Garlic Breadsticks', 7.50),
     (1, 'Tiramisu Cup', 8.00)
 RETURNING item_id, dish_name, price_usd;`,
-                explanation: 'All 3 rows succeed together or fail together (atomic statement).',
+                explanation:
+                  'All 3 rows succeed together or roll back together as one atomic statement. If any single row violates a constraint, none of the 3 are saved.',
               },
             ],
+            tablePreview: {
+              title: 'Result Returned Immediately by PostgreSQL',
+              columns: ['item_id', 'dish_name', 'price_usd'],
+              rows: [
+                ['101', 'Margherita Pizza', '14.00'],
+                ['102', 'Garlic Breadsticks', '7.50'],
+                ['103', 'Tiramisu Cup', '8.00'],
+              ],
+              caption: 'Your API can send these generated IDs straight back to the restaurant dashboard with zero extra queries.',
+            },
+          },
+          {
+            heading: '3. Common Mistake & Best Practice',
+            body: [
+              'Always list column names explicitly in `INSERT INTO table_name (col1, col2)` rather than relying on table column order. If someone later adds a new column like `is_vegan`, positional inserts break immediately.',
+              'You can also copy rows directly from another query using **`INSERT INTO ... SELECT ...`** — ideal for archiving old ByteBite orders or seeding staging data without writing a loop in application code.',
+            ],
+            callout: {
+              type: 'watch-out',
+              title: 'Never Skip Explicit Column Names',
+              text: '`INSERT INTO menu_items VALUES (1, ...)` breaks whenever a migration adds or reorders a column. Always name your target columns explicitly — and use `RETURNING` on `UPDATE` and `DELETE` too!',
+            },
           },
         ],
         exercise: {
