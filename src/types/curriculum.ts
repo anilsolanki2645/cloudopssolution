@@ -15,6 +15,7 @@ export type TrackId =
   | 'mysql'
   | 'oracle'
   | 'sqlserver'
+  | 'snowflake'
   | 'dbms'
   | 'python'
   | 'linux';
@@ -100,7 +101,10 @@ export type PostgresVisualId =
   | 'oracle-package'
   | 'mssql-apply'
   | 'mssql-temp-vs-var'
-  | 'mssql-4way';
+  | 'mssql-4way'
+  | 'sf-arch'
+  | 'sf-cache'
+  | 'sf-zero-copy';
 
 export interface Topic {
   id: string;

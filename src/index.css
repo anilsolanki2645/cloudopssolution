@@ -189,20 +189,21 @@ button {
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 0.25rem;
-  flex-wrap: nowrap;
+  justify-content: center;
+  gap: 0.22rem;
+  flex-wrap: wrap;
 }
 
 .nav-tab {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.45rem 0.78rem;
+  gap: 0.35rem;
+  padding: 0.4rem 0.66rem;
   border-radius: 999px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   font-weight: 600;
   white-space: nowrap;
   flex-shrink: 0;

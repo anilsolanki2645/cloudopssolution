@@ -37,6 +37,7 @@ import { DbmsKeysLab } from './DbmsKeysLab';
 import { MysqlExplainVisual, MysqlInnodbVisual, MysqlVsPgVisual } from './MysqlVisual';
 import { OracleArchVisual, OraclePackageVisual, OracleVsAllVisual } from './OracleVisual';
 import { MssqlApplyVisual, MssqlFourWayVisual, MssqlTempVisual } from './SqlServerVisual';
+import { SnowflakeArchVisual, SnowflakeCacheVisual, SnowflakeZeroCopyVisual } from './SnowflakeVisual';
 
 export function LessonVisual({ visualId }: { visualId: PostgresVisualId }) {
   switch (visualId) {
@@ -120,6 +121,12 @@ export function LessonVisual({ visualId }: { visualId: PostgresVisualId }) {
       return <MssqlTempVisual />;
     case 'mssql-4way':
       return <MssqlFourWayVisual />;
+    case 'sf-arch':
+      return <SnowflakeArchVisual />;
+    case 'sf-cache':
+      return <SnowflakeCacheVisual />;
+    case 'sf-zero-copy':
+      return <SnowflakeZeroCopyVisual />;
     default:
       return null;
   }
