@@ -73,7 +73,12 @@ export type PostgresVisualId =
   | 'pg-views'
   | 'pg-fts'
   | 'pg-plpgsql'
-  | 'pg-triggers';
+  | 'pg-triggers'
+  | 'pg-explain'
+  | 'pg-mvcc'
+  | 'pg-vacuum'
+  | 'pg-rls'
+  | 'pg-replication';
 
 export interface Topic {
   id: string;

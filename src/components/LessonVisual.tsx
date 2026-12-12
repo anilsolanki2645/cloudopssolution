@@ -17,6 +17,13 @@ import {
   ViewsVisual,
   WindowVisual,
 } from './LessonVisualPhase3';
+import {
+  ExplainVisual,
+  MvccVisual,
+  ReplicationVisual,
+  RlsVisual,
+  VacuumVisual,
+} from './LessonVisualPhase4';
 
 export function LessonVisual({ visualId }: { visualId: PostgresVisualId }) {
   switch (visualId) {
@@ -54,6 +61,16 @@ export function LessonVisual({ visualId }: { visualId: PostgresVisualId }) {
       return <PlpgsqlVisual />;
     case 'pg-triggers':
       return <TriggersVisual />;
+    case 'pg-explain':
+      return <ExplainVisual />;
+    case 'pg-mvcc':
+      return <MvccVisual />;
+    case 'pg-vacuum':
+      return <VacuumVisual />;
+    case 'pg-rls':
+      return <RlsVisual />;
+    case 'pg-replication':
+      return <ReplicationVisual />;
     default:
       return null;
   }
