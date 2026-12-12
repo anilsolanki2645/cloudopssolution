@@ -1,4 +1,4 @@
-import { Database, Sparkles } from 'lucide-react';
+import { Database, Layers, Sparkles } from 'lucide-react';
 import type { Chapter, TrackId } from '../types/curriculum';
 import type { CareerPathId, GamificationState } from '../utils/gamification';
 import { PostgresVisuals } from './PostgresVisuals';
@@ -29,19 +29,23 @@ export function HomePage({ onOpenTrack }: HomePageProps) {
           CloudOpsSolution · Rebuilt One Step at a Time
         </div>
         <h1>
-          Learn <span className="hero-gradient">SQL &amp; PostgreSQL</span> From Introduction to Advanced
+          Learn <span className="hero-gradient">PostgreSQL &amp; DBMS</span> From Basics to Advanced
         </h1>
         <p className="hero-lead" style={{ margin: '1rem auto 1.75rem', maxWidth: 680 }}>
-          Welcome to <strong>CloudOpsSolution</strong>. Instead of throwing everything at you at once, we are
-          building this academy <strong>one technology at a time</strong>—deep, clear, and backed by real-world
-          scenarios. We start with <strong>SQL &amp; PostgreSQL</strong>: every concept from basic queries to
-          indexing, MVCC, partitioning, and production administration, explained step by step.
+          Welcome to <strong>CloudOpsSolution</strong>. We build this academy <strong>one technology at a time</strong>
+          — clear definitions, real-world problems, analogies, algorithms, and interactive HTML/SVG visuals.
+          Master <strong>SQL &amp; PostgreSQL (28 Lessons · 84 Topics)</strong> and{' '}
+          <strong>DBMS Internals (12 Lessons · 36 Topics)</strong>.
         </p>
 
         <div className="hero-cta-row" style={{ justifyContent: 'center' }}>
           <button type="button" className="btn-primary" onClick={() => onOpenTrack('sql')}>
             <Database size={17} />
-            Start PostgreSQL Curriculum
+            Start PostgreSQL (84 Topics)
+          </button>
+          <button type="button" className="btn-secondary" onClick={() => onOpenTrack('dbms')}>
+            <Layers size={17} />
+            Start DBMS (36 Topics)
           </button>
         </div>
       </section>

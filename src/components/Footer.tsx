@@ -1,4 +1,4 @@
-import { Database } from 'lucide-react';
+import { Database, Layers } from 'lucide-react';
 import type { TrackId } from '../types/curriculum';
 import type { LegalPageId } from './LegalPages';
 
@@ -45,7 +45,7 @@ export function Footer({ onNavigateHome, onSelectTrack, onOpenLegal }: FooterPro
             <span>CloudOpsSolution</span>
           </div>
           <p style={{ margin: '0.4rem 0 0', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-            Focused, step-by-step engineering tutorials — starting with SQL &amp; PostgreSQL.
+            Focused, step-by-step engineering tutorials — SQL, PostgreSQL &amp; DBMS.
           </p>
         </div>
 
@@ -56,6 +56,10 @@ export function Footer({ onNavigateHome, onSelectTrack, onOpenLegal }: FooterPro
           <button type="button" className="preset-chip" onClick={() => onSelectTrack('sql')}>
             <Database size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
             PostgreSQL
+          </button>
+          <button type="button" className="preset-chip" onClick={() => onSelectTrack('dbms')}>
+            <Layers size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+            DBMS
           </button>
           <button type="button" className="preset-chip" onClick={() => onOpenLegal('about')}>
             About

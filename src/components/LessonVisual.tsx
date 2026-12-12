@@ -25,6 +25,14 @@ import {
   VacuumVisual,
 } from './LessonVisualPhase4';
 import { NormalizationVisual, PartitioningVisual } from './LessonVisualPhase5';
+import {
+  AriesVisual,
+  BPlusTreeVisual,
+  CapVisual,
+  JoinAlgoVisual,
+  PrecedenceVisual,
+  ThreeSchemaVisual,
+} from './DbmsVisual';
 
 export function LessonVisual({ visualId }: { visualId: PostgresVisualId }) {
   switch (visualId) {
@@ -76,6 +84,18 @@ export function LessonVisual({ visualId }: { visualId: PostgresVisualId }) {
       return <NormalizationVisual />;
     case 'pg-partitioning':
       return <PartitioningVisual />;
+    case 'dbms-3schema':
+      return <ThreeSchemaVisual />;
+    case 'dbms-bplustree':
+      return <BPlusTreeVisual />;
+    case 'dbms-join-algo':
+      return <JoinAlgoVisual />;
+    case 'dbms-precedence':
+      return <PrecedenceVisual />;
+    case 'dbms-aries':
+      return <AriesVisual />;
+    case 'dbms-cap':
+      return <CapVisual />;
     default:
       return null;
   }

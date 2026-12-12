@@ -12,6 +12,7 @@ export type TrackId =
   | 'interview-arena'
   | 'data-quality-finops'
   | 'sql'
+  | 'dbms'
   | 'python'
   | 'linux';
 
@@ -80,7 +81,13 @@ export type PostgresVisualId =
   | 'pg-rls'
   | 'pg-replication'
   | 'pg-normalization'
-  | 'pg-partitioning';
+  | 'pg-partitioning'
+  | 'dbms-3schema'
+  | 'dbms-bplustree'
+  | 'dbms-join-algo'
+  | 'dbms-precedence'
+  | 'dbms-aries'
+  | 'dbms-cap';
 
 export interface Topic {
   id: string;
