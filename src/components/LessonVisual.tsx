@@ -1,6 +1,14 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, CheckCircle2, Layers, Pause, Play, RefreshCw, XCircle } from 'lucide-react';
 import type { PostgresVisualId } from '../types/curriculum';
+import {
+  ConstraintsVisual,
+  CteVisual,
+  DataTypesVisual,
+  GroupByVisual,
+  JoinsVisual,
+  SetOpsVisual,
+} from './LessonVisualPhase2';
 
 export function LessonVisual({ visualId }: { visualId: PostgresVisualId }) {
   switch (visualId) {
@@ -14,6 +22,18 @@ export function LessonVisual({ visualId }: { visualId: PostgresVisualId }) {
       return <PaginationVisual />;
     case 'pg-upsert':
       return <UpsertVisual />;
+    case 'pg-datatypes':
+      return <DataTypesVisual />;
+    case 'pg-constraints':
+      return <ConstraintsVisual />;
+    case 'pg-groupby':
+      return <GroupByVisual />;
+    case 'pg-joins':
+      return <JoinsVisual />;
+    case 'pg-set-ops':
+      return <SetOpsVisual />;
+    case 'pg-cte':
+      return <CteVisual />;
     default:
       return null;
   }

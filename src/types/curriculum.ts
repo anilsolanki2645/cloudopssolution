@@ -61,7 +61,13 @@ export type PostgresVisualId =
   | 'pg-select-pipeline'
   | 'pg-where-filter'
   | 'pg-pagination'
-  | 'pg-upsert';
+  | 'pg-upsert'
+  | 'pg-datatypes'
+  | 'pg-constraints'
+  | 'pg-groupby'
+  | 'pg-joins'
+  | 'pg-set-ops'
+  | 'pg-cte';
 
 export interface Topic {
   id: string;

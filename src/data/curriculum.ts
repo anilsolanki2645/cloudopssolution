@@ -13,6 +13,7 @@ import { interviewArenaChapters } from './interviewArena';
 import { dataQualityFinopsChapters } from './dataQualityFinops';
 import { linuxChapters } from './linux';
 import { postgresPhase1Chapters } from './postgres/phase1Beginner';
+import { postgresPhase2Chapters } from './postgres/phase2Intermediate';
 import { pythonPart1Chapters } from './python/pythonPart1';
 import { pythonPart2Chapters } from './python/pythonPart2';
 import { pythonPart3Chapters } from './python/pythonPart3';
@@ -20,6 +21,7 @@ import { pythonPart3Chapters } from './python/pythonPart3';
 // Active PostgreSQL track (legacy tracks kept hidden in src/data/sql)
 export const allSqlChapters: Chapter[] = [
   ...postgresPhase1Chapters,
+  ...postgresPhase2Chapters,
 ];
 
 export const allPythonChapters: Chapter[] = [
