@@ -8,178 +8,235 @@ export const postgresPhase1Chapters: Chapter[] = [
     title: 'Intro to RDBMS & PostgreSQL Architecture',
     tagline: 'Meet ByteBite, relational tables, psql, and how PostgreSQL runs every query.',
     summary:
-      'Start from zero: learn why apps use relational databases instead of spreadsheets, explore the ByteBite food-delivery schema, connect with psql, and understand PostgreSQL internals.',
+      'Start from zero with clear definitions, real problems, everyday analogies, and hands-on examples covering relational databases, psql, and PostgreSQL internals.',
     topics: [
       {
         id: 'pg-what-is-postgres',
         title: 'Why PostgreSQL? Tables, Rows & the ByteBite Schema',
         subtitle: 'From messy spreadsheets to a rock-solid relational database',
-        readTimeMinutes: 8,
+        readTimeMinutes: 10,
         visualId: 'pg-architecture',
         storyHook:
-          'Imagine launching **ByteBite**, a food-delivery app. On day one you keep orders in a spreadsheet. By week two, three restaurants update the same order at once, someone accidentally deletes a customer phone number, and Excel crashes at 50,000 rows. That is the exact problem PostgreSQL solves.',
+          'Imagine launching **ByteBite**, a food-delivery app. On day one you keep orders in Excel. By week two, three restaurants edit the same order at once, someone accidentally deletes a customer phone number, and Excel crashes at 50,000 rows.',
         sections: [
           {
-            heading: 'What is a Relational Database (RDBMS)?',
+            heading: '1. Simple Definition',
             body: [
-              'A **relational database** stores data in structured **tables** (rows and columns) linked by unique IDs. Instead of repeating a customer’s name, email, and city on every single order, you store them once in `customers` and reference `customer_id` in `orders`.',
-              'If a customer changes their phone number, you update **1 row** in `customers` instead of hunting down 400 old order rows. This avoids contradictions (called *update anomalies*) and keeps storage lean.',
+              'A **Relational Database (RDBMS)** is software that stores data inside structured **tables** (made of rows and columns) and connects those tables using unique IDs.',
+              '**PostgreSQL** (often called *Postgres*) is a free, open-source RDBMS used by companies worldwide to store and query data safely at any scale — from a small side project to billions of rows.',
+              '**SQL (Structured Query Language)** is the language you write to talk to PostgreSQL (`SELECT`, `INSERT`, `UPDATE`, `DELETE`). Think of SQL as the language and PostgreSQL as the engine.',
+            ],
+          },
+          {
+            heading: '2. The Problem Without a Database',
+            body: [
+              'If you store every order in one flat spreadsheet row (`order_id, customer_name, phone, address, dish, price`), **three painful problems** happen fast:',
+              '• **Duplicate data:** A customer who orders 200 times has their name, phone, and address copied 200 times.',
+              '• **Update mistakes:** When that customer changes their phone number, updating 199 rows and missing 1 leaves contradictory data.',
+              '• **No safety for many users:** Two employees editing the same file overwrite each other’s work, and anyone can accidentally type `"abc"` inside a price column.',
             ],
             callout: {
               type: 'brain-tip',
               title: 'Real-Life Analogy',
-              text: 'Think of a restaurant kitchen: `customers` is the loyalty card box, `menu_items` is the printed menu, and `orders` is the ticket rail. Every ticket only writes the customer ID and dish ID — not the customer’s entire home address every time.',
-            },
-            tablePreview: {
-              title: 'ByteBite Core Tables (Our Running Database)',
-              columns: ['Table', 'What It Stores', 'Primary Key'],
-              rows: [
-                ['customers', 'Registered users, emails & loyalty points', 'customer_id'],
-                ['restaurants', 'Partner kitchens, city & cuisine type', 'restaurant_id'],
-                ['menu_items', 'Dishes, prices & dietary metadata', 'item_id'],
-                ['orders', 'Order status, total amount & timestamps', 'order_id'],
-                ['order_items', 'Exact dishes & quantities inside each order', 'order_item_id'],
-              ],
-              caption: 'We reuse these exact ByteBite tables from Phase 1 all the way through replication and tuning.',
+              text: 'Think of a busy restaurant kitchen. You do NOT rewrite a regular customer’s full home address on every paper order ticket. You keep **one loyalty card** in a box (`customers`), **one printed menu** (`menu_items`), and write only the short ID numbers on each **order ticket** (`orders`).',
             },
           },
           {
-            heading: 'SQL vs. PostgreSQL',
+            heading: '3. Real-World Use Cases',
             body: [
-              '**SQL (Structured Query Language)** is the language you write (`SELECT`, `INSERT`, `UPDATE`, `DELETE`). **PostgreSQL** is the database engine that parses your SQL, stores bytes safely on disk, protects concurrent users, and returns results fast.',
-              'Other engines like MySQL, SQL Server, Oracle, and SQLite also speak SQL, while PostgreSQL adds industry-leading standards compliance, `JSONB`, full-text search, rich indexing, and rock-solid reliability.',
+              '• **Food delivery & e-commerce (ByteBite):** Tracking customers, menus, carts, payments, and deliveries accurately.',
+              '• **Banking & fintech:** Guaranteeing money transfers never vanish halfway through.',
+              '• **SaaS web apps:** Storing user accounts, subscriptions, teams, and audit logs.',
+              '• **Data engineering & analytics:** Serving as a clean source of truth for dashboards and reports.',
             ],
+            tablePreview: {
+              title: 'ByteBite Core Tables (Our Running Database)',
+              columns: ['Table', 'What Each Row Represents', 'Unique ID (Primary Key)'],
+              rows: [
+                ['customers', 'One registered user & their loyalty points', 'customer_id'],
+                ['restaurants', 'One partner kitchen, city & cuisine', 'restaurant_id'],
+                ['menu_items', 'One dish, price & dietary info', 'item_id'],
+                ['orders', 'One placed order, status & total', 'order_id'],
+                ['order_items', 'One dish + quantity inside an order', 'order_item_id'],
+              ],
+              caption: 'Every lesson from Phase 1 to Phase 4 uses these exact ByteBite tables.',
+            },
+          },
+          {
+            heading: '4. Step-by-Step First Query',
+            body: [
+              'Here is how you ask PostgreSQL to confirm its name, database, and current time:',
+            ],
+            codeBlocks: [
+              {
+                title: 'Check which database you are connected to',
+                language: 'sql',
+                code: `-- Double dashes start a comment (ignored by PostgreSQL)
+SELECT
+    current_database() AS active_db,
+    current_user       AS logged_in_as,
+    NOW()              AS server_time;`,
+                explanation:
+                  'Every SQL statement ends with a semicolon (`;`). `SELECT` tells PostgreSQL to display values.',
+                expectedOutput: `active_db | logged_in_as | server_time
+----------+--------------+----------------------------
+bytebite  | postgres     | 2026-12-12 16:20:11+00`,
+              },
+            ],
+            callout: {
+              type: 'watch-out',
+              title: 'Common Beginner Mistake',
+              text: 'Beginners often confuse **SQL** with **PostgreSQL**. SQL is the standard query language used by many databases (PostgreSQL, MySQL, SQL Server, SQLite). PostgreSQL is the specific database program you install and run.',
+            },
           },
         ],
         dumbQuestions: [
           {
-            q: 'Is SQL the same thing as PostgreSQL?',
-            a: 'No! SQL is the language (like English). PostgreSQL is the software engine that understands SQL and manages your data safely on disk.',
+            q: 'Do I need to install anything to practice the queries here?',
+            a: 'No — you can run sample queries in our built-in SQL lab, or install PostgreSQL + pgAdmin/DBeaver locally whenever you want hands-on practice.',
           },
           {
-            q: 'Why do engineers call it "Postgres"?',
-            a: 'Just shorter to say and type — Postgres and PostgreSQL are the exact same database.',
+            q: 'Is PostgreSQL only for small apps?',
+            a: 'No! PostgreSQL powers massive production workloads at Instagram, Discord, Spotify, GitLab, and thousands of enterprise companies.',
           },
         ],
         exercise: {
-          prompt: 'Which PostgreSQL internal component decides whether to use a fast index or scan the whole table?',
-          options: ['Parser', 'Query Planner', 'psql Client', 'WAL File'],
-          answer: 'Query Planner',
-          explanation:
-            'The Parser checks syntax first. Then the **Query Planner** estimates the cheapest execution path (index scan vs. sequential scan) before handing the plan to the Executor.',
+          prompt: 'Which problem does splitting data into separate tables (customers, orders, menu_items) directly solve?',
+          options: [
+            'Duplicate data and inconsistent updates',
+            'Making internet Wi-Fi faster',
+            'Replacing the need for passwords',
+            'Drawing charts automatically',
+          ],
+          answer: 'Duplicate data and inconsistent updates',
+          explanation: 'Storing each customer once in `customers` means updating their phone number updates it everywhere instantly.',
         },
-        toolbox: ['RDBMS', 'PostgreSQL', 'Tables / Rows / Columns', 'Primary Key'],
+        toolbox: ['RDBMS', 'PostgreSQL', 'SQL vs Postgres', 'Tables / Rows / Columns'],
       },
       {
         id: 'pg-psql-and-clients',
         title: 'Connecting with psql, pgAdmin & Essential Meta-Commands',
-        subtitle: 'Navigating databases, schemas, and tables like a pro',
-        readTimeMinutes: 7,
+        subtitle: 'How developers actually open a database and inspect tables',
+        readTimeMinutes: 8,
         storyHook:
-          'You just installed PostgreSQL and stare at a blank prompt: `bytebite=#`. Knowing five short `psql` backslash commands saves you hours of clicking around GUIs when debugging a live production server over SSH.',
+          'You just installed PostgreSQL and open a black terminal window showing `bytebite=#`. Without knowing a few simple commands, you cannot even see what tables exist!',
         sections: [
           {
-            heading: 'Databases, Schemas & Port 5432',
+            heading: '1. Simple Definition',
             body: [
-              'A single PostgreSQL server (cluster) listens on TCP port **`5432`** by default and can host multiple **databases** (e.g., `bytebite_dev`, `bytebite_prod`). Inside each database, tables live inside **schemas** — `public` is the default schema.',
-              'Think of it like folders: `server -> database -> schema -> table`.',
+              '**`psql`** is the official command-line (terminal) program used to connect to PostgreSQL, run SQL queries, and inspect databases. GUI tools like **pgAdmin** and **DBeaver** do the exact same job with clickable buttons instead of typed commands.',
+              'Inside a PostgreSQL server, data is organized like folders: **`Server (port 5432) → Database → Schema (default: public) → Table`**.',
+            ],
+          },
+          {
+            heading: '2. The Problem It Solves',
+            body: [
+              'Production database servers rarely have a graphical desktop installed. When an outage hits at 2 AM, engineers SSH into a Linux server and use **`psql`** to inspect table columns, check active queries, and time slow SQL in seconds.',
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: 'Think of `pgAdmin` as driving a car with a touchscreen dashboard, and `psql` as a pilot’s quick checklist switches — faster, lighter, and works everywhere.',
+            },
+          },
+          {
+            heading: '3. Real-World Use Cases',
+            body: [
+              '• Quickly checking a table’s columns, types, and indexes (`\\d orders`).',
+              '• Measuring exact query speed in milliseconds (`\\timing on`).',
+              '• Running automated deployment scripts or SQL migrations inside CI/CD pipelines.',
+            ],
+          },
+          {
+            heading: '4. Step-by-Step Essential psql Commands',
+            body: [
+              'SQL commands end with `;`. `psql` shortcut commands (*meta-commands*) start with a **backslash `\\`** and do **not** need a semicolon.',
             ],
             codeBlocks: [
               {
-                title: 'Connect via psql and inspect your database',
+                title: 'Connect and explore the ByteBite database',
                 language: 'bash',
-                code: `# Connect to the bytebite database as user postgres
+                code: `# 1. Connect from your terminal
 psql -h localhost -p 5432 -U postgres -d bytebite
 
-# Inside psql:
-\\l          -- List all databases
-\\dt         -- List all tables in current schema
-\\d orders   -- Describe columns, types, indexes & constraints on orders
-\\du         -- List all roles / users
-\\timing on  -- Show exact query execution time in milliseconds
+# 2. Explore inside psql
+\\l          -- List all databases on this server
+\\dt         -- List all tables in the current schema
+\\d orders   -- Show columns, types, constraints & indexes of orders
+\\du         -- List database users (roles)
+\\timing on  -- Print execution time after every query
 \\q          -- Quit psql`,
-                explanation:
-                  'SQL statements end with a semicolon (`;`). `psql` meta-commands start with a backslash (`\\`) and do NOT need a semicolon.',
                 expectedOutput: `                List of relations
  Schema |    Name     | Type  |  Owner
 --------+-------------+-------+----------
  public | customers   | table | postgres
  public | menu_items  | table | postgres
  public | orders      | table | postgres`,
+                explanation:
+                  'Flag meaning: `-h` host, `-p` port (default 5432), `-U` username, `-d` database name.',
               },
-            ],
-          },
-          {
-            heading: 'Checking Your Session Identity',
-            body: [
-              'Before running any write command in a shared environment, always verify **which database and user** you are connected as so you never accidentally touch production data.',
-            ],
-            codeBlocks: [
-              {
-                title: 'Verify server version, database & user',
-                language: 'sql',
-                code: `SELECT
-    version(),
-    current_database() AS db,
-    current_user AS logged_in_as,
-    NOW() AS server_time;`,
-                explanation: 'A fast 1-line sanity check before running migrations or bulk updates.',
-                expectedOutput: `db       | logged_in_as | server_time
----------+--------------+----------------------------
-bytebite | postgres     | 2026-12-12 16:20:11+00`,
-              },
-            ],
-          },
-        ],
-        exercise: {
-          prompt: 'Which psql meta-command shows every column, data type, index, and constraint of the orders table?',
-          options: ['\\l orders', '\\d orders', '\\q orders', '\\t orders'],
-          answer: '\\d orders',
-          explanation: '`\\d table_name` describes the table structure, including column types, defaults, indexes, and foreign keys.',
-        },
-        toolbox: ['psql', 'Port 5432', '\\dt', '\\d', '\\timing on', 'Schemas'],
-      },
-      {
-        id: 'pg-query-lifecycle',
-        title: 'How a Query Travels: Shared Buffers, WAL & Disk',
-        subtitle: 'Why reads can be instant and crashes do not lose committed orders',
-        readTimeMinutes: 7,
-        storyHook:
-          'A customer taps “Place Order” on ByteBite — and 100 milliseconds later the server loses power! How does PostgreSQL guarantee that paid order is **never lost** while still serving 10,000 reads per second?',
-        sections: [
-          {
-            heading: 'Shared Buffers (RAM) vs. Disk Pages',
-            body: [
-              'PostgreSQL stores table data on disk in **8 KB pages**. Reading from RAM is vastly faster than reading from SSD/disk, so PostgreSQL caches frequently used pages inside **Shared Buffers** (RAM).',
-              'When your query asks for row #101, the Executor checks Shared Buffers first. If it is already there (*cache hit*), it returns immediately; otherwise it reads the 8 KB page from disk into RAM.',
-            ],
-          },
-          {
-            heading: 'Write-Ahead Logging (WAL) — Crash Safety',
-            body: [
-              'Before modifying the actual table files on disk, PostgreSQL appends a compact sequential record of the change to the **Write-Ahead Log (WAL)** and flushes it to durable storage.',
-              'If the server crashes before the data pages reach disk, PostgreSQL simply **replays the WAL** on restart and recovers every committed order with zero data loss.',
             ],
             callout: {
-              type: 'cloud-bridge',
-              title: 'Why WAL Matters in Production',
-              text: 'The exact same WAL stream powers **Point-in-Time Recovery (PITR)** and **Streaming Replication** to read replicas — we will dive deep into both in Phase 4.',
+              type: 'watch-out',
+              title: 'Common Beginner Mistake',
+              text: 'Typing `\\dt;` with a semicolon works sometimes, but putting SQL keywords after `\\` or forgetting `-d bytebite` (connecting to the wrong empty `postgres` database) is the #1 reason beginners think their tables disappeared!',
             },
           },
         ],
-        dumbQuestions: [
+        exercise: {
+          prompt: 'Which psql command displays every column, data type, constraint, and index on the `orders` table?',
+          options: ['\\l orders', '\\d orders', '\\q orders', '\\t orders'],
+          answer: '\\d orders',
+          explanation: '`\\d table_name` describes the full structure of a table.',
+        },
+        toolbox: ['psql', 'pgAdmin', 'DBeaver', 'Port 5432', '\\dt', '\\d', '\\timing on'],
+      },
+      {
+        id: 'pg-query-lifecycle',
+        title: 'How a Query Travels: Parser, Planner, Shared Buffers & WAL',
+        subtitle: 'What happens behind the scenes in the 2 milliseconds after you press Enter',
+        readTimeMinutes: 9,
+        storyHook:
+          'A customer taps “Place Order” on ByteBite — and 100 ms later the server loses power! How does PostgreSQL stay blazingly fast during normal traffic **and** never lose a paid order during a crash?',
+        sections: [
           {
-            q: 'Does PostgreSQL write directly to table files on every COMMIT?',
-            a: 'No! Updating random 8 KB table pages on every commit would be slow. Writing sequentially to the **WAL** is much faster and guarantees durability; a background worker (*Checkpointer*) flushes dirty RAM pages to table files in batches.',
+            heading: '1. Simple Definition',
+            body: [
+              'Every SQL query passes through **four internal stages** before returning an answer:',
+              '1. **Parser:** Checks spelling, syntax, and whether the table/columns exist.',
+              '2. **Query Planner:** Calculates the fastest way to fetch the data (e.g., use an index vs. read the whole table).',
+              '3. **Executor:** Runs the plan, checking **Shared Buffers (RAM cache)** first before reading **8 KB pages** from disk.',
+              '4. **WAL (Write-Ahead Log):** Records every change sequentially on disk *before* telling your app “COMMIT succeeded.”',
+            ],
+          },
+          {
+            heading: '2. The Problem It Solves',
+            body: [
+              '• **Speed problem:** Reading a hard drive for every query is slow. Caching hot data inside **Shared Buffers (RAM)** serves repeated reads in microseconds.',
+              '• **Crash problem:** Writing random updates directly to table files takes time. If power cuts out halfway, files get corrupted. Appending sequentially to the **WAL** first guarantees zero lost committed orders.',
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: 'Imagine a bank teller writing every deposit into a **sequential receipt book (WAL)** immediately before handing you a stamped slip — then filing the individual account folders inside the cabinet later during quiet hours.',
+            },
+          },
+          {
+            heading: '3. Real-World Use Cases',
+            body: [
+              '• **Performance tuning:** Understanding the Planner explains why adding an index speeds up a query 100×.',
+              '• **Disaster recovery:** Replaying WAL files restores a crashed database to the exact second before failure (*Point-in-Time Recovery*).',
+              '• **High availability:** Streaming WAL to replica servers keeps standby copies in sync.',
+            ],
           },
         ],
         exercise: {
-          prompt: 'Which component guarantees that a COMMITted ByteBite order survives a sudden power outage?',
-          options: ['psql history', 'Write-Ahead Log (WAL)', 'Shared Buffers alone', 'Column Aliases'],
+          prompt: 'Which PostgreSQL component ensures a COMMITted order is NOT lost if power fails 10 milliseconds later?',
+          options: ['Parser', 'Query Planner', 'Write-Ahead Log (WAL)', 'psql client'],
           answer: 'Write-Ahead Log (WAL)',
-          explanation: 'Changes are sequentially written and flushed to WAL before COMMIT succeeds, allowing full crash recovery on restart.',
+          explanation: 'Changes are flushed sequentially to WAL before COMMIT returns success, enabling complete crash recovery.',
         },
-        toolbox: ['8 KB Pages', 'Shared Buffers', 'Cache Hit', 'WAL', 'Checkpointer'],
+        toolbox: ['Parser', 'Query Planner', 'Executor', 'Shared Buffers', '8 KB Pages', 'WAL'],
       },
     ],
   },
@@ -190,26 +247,45 @@ bytebite | postgres     | 2026-12-12 16:20:11+00`,
     title: 'Querying Data: SELECT, DISTINCT & ORDER BY',
     tagline: 'Read only the columns you need, compute expressions, deduplicate, and sort cleanly.',
     summary:
-      'Build rock-solid SELECT queries: column lists, expressions, aliases, execution order, DISTINCT / DISTINCT ON, ORDER BY, and NULLS LAST.',
+      'Clear definitions, problems, analogies, and real ByteBite SQL examples for SELECT, aliases, execution order, DISTINCT / DISTINCT ON, and ORDER BY.',
     topics: [
       {
         id: 'pg-select-aliases-expressions',
         title: 'SELECT Columns, Expressions & Aliases',
-        subtitle: 'Skipping SELECT * and formatting clean query output',
-        readTimeMinutes: 7,
+        subtitle: 'Reading data cleanly without dumping the entire table',
+        readTimeMinutes: 8,
         visualId: 'pg-select-pipeline',
         storyHook:
-          'ByteBite’s checkout page needs each dish name, its base price, and its price with **8% sales tax**. You do not need to write a Python loop for that — PostgreSQL computes it directly inside `SELECT`.',
+          'ByteBite’s checkout page needs each dish name, its base price, and its price with **8% sales tax**. You do not need extra app code — `SELECT` computes and labels it right inside PostgreSQL.',
         sections: [
           {
-            heading: 'Why Engineers Avoid SELECT * in Application Code',
+            heading: '1. Simple Definition',
             body: [
-              '`SELECT *` is handy when peeking at a tiny table in `psql`, but in production apps it fetches unused columns (like huge `TEXT` descriptions or `JSONB` blobs), wastes network bandwidth, and can break code expecting fixed column positions.',
-              'Naming explicit columns makes queries **self-documenting, faster, and eligible for Index-Only Scans** later.',
+              '**`SELECT`** tells PostgreSQL *which columns or calculated values* to show in the result.',
+              '**`FROM`** tells PostgreSQL *which table* holds those rows.',
+              'An **Alias (`AS`)** gives a column a friendlier temporary name in the output (it never renames the real table column).',
+            ],
+          },
+          {
+            heading: '2. The Problem It Solves (Why Skip SELECT *)',
+            body: [
+              'Using `SELECT *` dumps **every** column — even giant descriptions or private fields you do not need. That wastes network speed, fills up RAM, and can break app code if someone later adds or reorders a column.',
+              'Picking explicit columns makes queries faster, clearer, and safer.',
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: '`SELECT *` is asking a waiter to carry out the **entire kitchen** when you only asked for the menu price of pizza.',
+            },
+          },
+          {
+            heading: '3. Step-by-Step Example & Run Order',
+            body: [
+              'We write `SELECT` first, **but PostgreSQL runs `FROM` first**, then `WHERE`, then `SELECT`, then `ORDER BY`, then `LIMIT`.',
             ],
             codeBlocks: [
               {
-                title: 'Explicit columns, math expressions & aliases',
+                title: 'Select explicit columns, calculate tax & rename output',
                 language: 'sql',
                 runnable: true,
                 code: `SELECT
@@ -217,114 +293,119 @@ bytebite | postgres     | 2026-12-12 16:20:11+00`,
     price_usd AS base_price,
     ROUND(price_usd * 1.08, 2) AS price_with_tax
 FROM menu_items;`,
-                explanation:
-                  '`AS` creates a temporary display name (*alias*) in the result only — it never renames the column inside the table.',
                 expectedOutput: `item              | base_price | price_with_tax
 ------------------+------------+---------------
 Margherita Pizza  |      14.00 |          15.12
 Spicy Ramen       |      16.00 |          17.28
 Paneer Tikka Bowl |      15.00 |          16.20`,
+                explanation: '`ROUND(value, 2)` rounds the decimal to 2 places for clean currency display.',
               },
             ],
-          },
-          {
-            heading: 'Written Order vs. Actual Run Order',
-            body: [
-              'We **write** `SELECT` first, but PostgreSQL **executes** `FROM` first, then `WHERE`, then `SELECT`, then `ORDER BY`, then `LIMIT`.',
-              'That explains a classic error: you **cannot** use an alias created in `SELECT` inside `WHERE` (it does not exist yet!), but you **can** use it inside `ORDER BY` (which runs after `SELECT`).',
-            ],
+            callout: {
+              type: 'watch-out',
+              title: 'Common Beginner Mistake',
+              text: 'Writing `WHERE price_with_tax > 15` fails! Because `WHERE` runs **before** `SELECT`, the alias `price_with_tax` does not exist yet. Repeat `WHERE price_usd * 1.08 > 15` instead.',
+            },
           },
         ],
         exercise: {
-          prompt: 'Why does `SELECT price_usd * 1.08 AS taxed FROM menu_items WHERE taxed > 15;` fail in PostgreSQL?',
-          options: [
-            'AS cannot be used with multiplication',
-            'WHERE runs before SELECT, so the alias taxed does not exist yet',
-            'PostgreSQL does not support decimal math',
-            'Aliases only work with text columns',
-          ],
-          answer: 'WHERE runs before SELECT, so the alias taxed does not exist yet',
-          explanation: 'Repeat the expression in `WHERE` (`price_usd * 1.08 > 15`) or wrap it inside a CTE/subquery.',
+          prompt: 'Which clause does PostgreSQL actually execute FIRST when running a basic query?',
+          options: ['SELECT', 'FROM', 'ORDER BY', 'LIMIT'],
+          answer: 'FROM',
+          explanation: 'PostgreSQL opens the table (`FROM`) first so it knows which columns exist.',
         },
-        toolbox: ['SELECT', 'AS (Alias)', 'ROUND()', 'Run Order vs Written Order'],
+        toolbox: ['SELECT', 'FROM', 'AS (Alias)', 'ROUND()', 'Run order'],
       },
       {
         id: 'pg-distinct-and-distinct-on',
         title: 'Removing Duplicates: DISTINCT & DISTINCT ON',
-        subtitle: 'Unique lists and PostgreSQL’s killer "latest row per group" shortcut',
-        readTimeMinutes: 7,
+        subtitle: 'Getting unique lists and the latest record per group',
+        readTimeMinutes: 8,
         storyHook:
-          'Ops asks two questions: (1) “Which unique cities have ByteBite restaurants?” and (2) “Show me the **single most recent order** for each customer.” Regular `DISTINCT` solves #1 — and PostgreSQL’s exclusive **`DISTINCT ON`** solves #2 in 4 lines!',
+          'Ops asks: “Which cities does ByteBite deliver to?” Running `SELECT city FROM restaurants` prints “Austin” 400 times in a row! `DISTINCT` collapses those duplicates immediately.',
         sections: [
           {
-            heading: 'Standard DISTINCT Across One or Multiple Columns',
+            heading: '1. Simple Definition',
             body: [
-              '`DISTINCT` removes duplicate rows based on **all** columns listed after it. Writing `SELECT DISTINCT city, cuisine FROM restaurants` returns unique `(city, cuisine)` pairs.',
-            ],
-            codeBlocks: [
-              {
-                title: 'Unique cities and city-cuisine combinations',
-                language: 'sql',
-                runnable: true,
-                code: `SELECT DISTINCT city
-FROM restaurants
-ORDER BY city ASC;
-
-SELECT DISTINCT city, cuisine
-FROM restaurants
-ORDER BY city, cuisine;`,
-                explanation:
-                  'Notice how `DISTINCT` considers `NULL` equal to `NULL` — multiple NULL cities collapse into a single NULL row.',
-              },
+              '**`DISTINCT`** removes duplicate rows from your query output so each unique value (or unique combination of columns) appears **only once**.',
+              '**`DISTINCT ON (col)`** (a PostgreSQL-exclusive feature) keeps only the **first row per group** based on your `ORDER BY` — perfect for fetching “each customer’s latest order.”',
             ],
           },
           {
-            heading: 'PostgreSQL Superpower: DISTINCT ON',
+            heading: '2. Real-World Use Cases',
             body: [
-              '`DISTINCT ON (customer_id)` keeps **only the first row** for each `customer_id` based on your `ORDER BY`. Combined with `created_at DESC`, it fetches every customer’s latest order with zero window functions or subqueries!',
+              '• Building dropdown filter lists (unique cities, unique cuisines).',
+              '• Checking what distinct order statuses exist in messy imported data.',
+              '• Showing each customer’s most recent order (`DISTINCT ON (customer_id)`).',
             ],
+          },
+          {
+            heading: '3. Step-by-Step Examples',
+            body: ['Compare regular `DISTINCT` against PostgreSQL’s `DISTINCT ON`:'],
             codeBlocks: [
               {
-                title: 'Fetch each customer’s latest ByteBite order',
+                title: 'Unique cities and latest order per customer',
                 language: 'sql',
-                code: `SELECT DISTINCT ON (customer_id)
+                runnable: true,
+                code: `-- 1. Unique list of cities
+SELECT DISTINCT city
+FROM restaurants
+ORDER BY city ASC;
+
+-- 2. Latest order for each customer (Postgres superpower!)
+SELECT DISTINCT ON (customer_id)
     customer_id,
     order_id,
     status,
-    total_usd,
     created_at
 FROM orders
 ORDER BY customer_id, created_at DESC;`,
                 explanation:
-                  'Rule: the leftmost column(s) in `ORDER BY` **must match** the column(s) inside `DISTINCT ON (...)`.',
+                  'For `DISTINCT ON (customer_id)`, `customer_id` **must** be the very first column in `ORDER BY`.',
               },
             ],
+            callout: {
+              type: 'watch-out',
+              title: 'Common Mistake',
+              text: '`DISTINCT` applies to **all columns together**, not just the first column. `SELECT DISTINCT city, dish_name` returns every unique `(city, dish_name)` pair.',
+            },
           },
         ],
         exercise: {
-          prompt: 'When using `SELECT DISTINCT ON (customer_id)`, what must appear first in ORDER BY?',
-          options: ['created_at DESC', 'customer_id', 'total_usd DESC', 'LIMIT 1'],
-          answer: 'customer_id',
-          explanation: 'PostgreSQL requires `DISTINCT ON` expressions to match the leftmost `ORDER BY` expressions.',
+          prompt: 'Which PostgreSQL feature fetches the single latest order for each customer in 4 lines?',
+          options: ['DISTINCT ON (customer_id)', 'LIMIT 1', 'ORDER BY ONLY', 'SELECT UNIQUE'],
+          answer: 'DISTINCT ON (customer_id)',
+          explanation: '`DISTINCT ON (customer_id)` combined with `ORDER BY customer_id, created_at DESC` keeps the newest row per customer.',
         },
-        toolbox: ['DISTINCT', 'DISTINCT ON', 'Latest row per group'],
+        toolbox: ['DISTINCT', 'DISTINCT ON', 'Deduplication'],
       },
       {
         id: 'pg-order-by-nulls',
         title: 'Sorting with ORDER BY, Tie-Breakers & NULLS LAST',
-        subtitle: 'Controlling sort direction, multi-column ties, and missing values',
-        readTimeMinutes: 6,
+        subtitle: 'Controlling sort order and avoiding missing values floating to the top',
+        readTimeMinutes: 7,
         storyHook:
-          'You sort ByteBite menu items by `rating DESC` to show the best dishes first — and suddenly three brand-new unrated dishes (`rating = NULL`) sit at the very top of your app! That is PostgreSQL’s default NULL sorting behavior.',
+          'You sort dishes by `rating DESC` to showcase ByteBite’s best meals — and three brand-new unrated dishes (`NULL`) appear right at the top! Understanding PostgreSQL’s sort rules fixes this in two words.',
         sections: [
           {
-            heading: 'Multi-Column Sorting & Tie-Breakers',
+            heading: '1. Simple Definition',
             body: [
-              'Always pass a unique column (like `item_id ASC`) as the last tie-breaker when sorting for paginated UIs so tied rows never jump between pages.',
+              '**`ORDER BY`** sorts your query result rows from lowest to highest (**`ASC`**, the default) or highest to lowest (**`DESC`**).',
+              'You can sort by multiple columns: the second column only breaks **ties** in the first column.',
             ],
+          },
+          {
+            heading: '2. The Problem It Solves',
+            body: [
+              'Without `ORDER BY`, databases return rows in **no guaranteed order** — rows can shuffle around after any update or restart. And in PostgreSQL, `NULL` is treated as *larger* than normal values, so `DESC` puts `NULL`s **first** unless you add **`NULLS LAST`**.',
+            ],
+          },
+          {
+            heading: '3. Step-by-Step Example',
+            body: ['Sort best dishes first, push unrated (`NULL`) dishes to the bottom, and break price ties predictably:'],
             codeBlocks: [
               {
-                title: 'Sort highest-rated dishes first, pushing unrated to the bottom',
+                title: 'Clean multi-column sort with NULLS LAST',
                 language: 'sql',
                 runnable: true,
                 code: `SELECT dish_name, rating, price_usd
@@ -333,29 +414,18 @@ ORDER BY
     rating DESC NULLS LAST,
     price_usd ASC,
     item_id ASC;`,
-                explanation:
-                  'In PostgreSQL, `DESC` puts `NULL`s **FIRST** by default, and `ASC` puts `NULL`s **LAST** by default. Explicit `NULLS LAST` makes intent unmistakable.',
+                explanation: 'Adding `item_id ASC` guarantees a stable order when two dishes share the same rating and price.',
               },
             ],
-            callout: {
-              type: 'watch-out',
-              title: 'Interview Gotcha: ASC vs DESC with NULLs',
-              text: 'PostgreSQL treats `NULL` as **larger than any non-null value** when sorting. That is why `ORDER BY col DESC` places `NULL` at the top unless you add `NULLS LAST`.',
-            },
           },
         ],
         exercise: {
-          prompt: 'Which ORDER BY puts highest ratings on top and NULL ratings at the very bottom in PostgreSQL?',
-          options: [
-            'ORDER BY rating DESC',
-            'ORDER BY rating DESC NULLS LAST',
-            'ORDER BY rating ASC NULLS FIRST',
-            'ORDER BY rating NULLS FIRST',
-          ],
-          answer: 'ORDER BY rating DESC NULLS LAST',
-          explanation: 'Adding `NULLS LAST` overrides PostgreSQL’s default of placing NULLs first on descending sorts.',
+          prompt: 'In PostgreSQL, where do NULL values appear by default when you run `ORDER BY rating DESC`?',
+          options: ['At the top (first)', 'At the bottom (last)', 'Hidden automatically', 'Randomly in the middle'],
+          answer: 'At the top (first)',
+          explanation: 'PostgreSQL sorts NULLs first on `DESC`. Always append `NULLS LAST` to move them to the bottom.',
         },
-        toolbox: ['ORDER BY', 'ASC / DESC', 'NULLS FIRST', 'NULLS LAST', 'Tie-breakers'],
+        toolbox: ['ORDER BY', 'ASC / DESC', 'NULLS FIRST', 'NULLS LAST'],
       },
     ],
   },
@@ -364,158 +434,196 @@ ORDER BY
     track: 'sql',
     numberLabel: 'Phase 1 · Lesson 3',
     title: 'Filtering Rows with WHERE',
-    tagline: 'Slice millions of rows accurately using comparisons, logic, patterns, and NULL safety.',
+    tagline: 'Keep only the exact rows you care about using conditions, patterns, and NULL checks.',
     summary:
-      'Master WHERE conditions: comparison operators, AND/OR precedence, IN, BETWEEN, LIKE/ILIKE, regex basics, and three-valued NULL logic.',
+      'Clear definitions, problems, analogies, and ByteBite SQL examples for WHERE comparisons, AND/OR precedence, LIKE/ILIKE, and three-valued NULL logic.',
     topics: [
       {
         id: 'pg-where-comparisons',
-        title: 'Comparisons, AND / OR / NOT & Parentheses',
-        subtitle: 'Filtering ByteBite orders without operator-precedence bugs',
-        readTimeMinutes: 7,
+        title: 'WHERE, Comparisons, AND / OR / NOT & Parentheses',
+        subtitle: 'Filtering ByteBite orders accurately with zero logic bugs',
+        readTimeMinutes: 8,
         visualId: 'pg-where-filter',
         storyHook:
-          'A developer writes: `WHERE city = \'Austin\' OR city = \'Seattle\' AND status = \'delivered\'` expecting delivered orders from both cities. Instead, **every canceled Austin order** leaks into the finance report!',
+          'You write `WHERE city = \'Austin\' OR city = \'Seattle\' AND status = \'delivered\'` — and accidentally include **canceled Austin orders** in the revenue report!',
         sections: [
           {
-            heading: 'Why AND Runs Before OR',
+            heading: '1. Simple Definition',
             body: [
-              'Just like multiplication runs before addition in math, **`AND` binds tighter than `OR`**. Always wrap `OR` branches in **parentheses** so PostgreSQL evaluates exactly what you mean.',
-              'Toggle the checkboxes in the interactive filter above to watch `WHERE` keep or drop ByteBite orders live.',
-            ],
-            codeBlocks: [
-              {
-                title: 'Safe parentheses vs. buggy precedence',
-                language: 'sql',
-                runnable: true,
-                code: `-- CORRECT: delivered orders in either Austin or Seattle
-SELECT order_id, city, status, total_usd
-FROM orders
-WHERE (city = 'Austin' OR city = 'Seattle')
-  AND status = 'delivered';
-
--- Cleaner alternative using IN:
-SELECT order_id, city, status, total_usd
-FROM orders
-WHERE city IN ('Austin', 'Seattle')
-  AND status = 'delivered';`,
-                explanation:
-                  'Using `IN (...)` replaces noisy `OR` chains and removes precedence bugs entirely.',
-              },
+              '**`WHERE`** is a filter gate that checks each row one by one against a condition. Only rows where the condition evaluates to **`TRUE`** pass through to the result.',
+              'You can combine multiple conditions using **`AND`** (both must be true), **`OR`** (at least one must be true), and **`NOT`** (flip true/false).',
             ],
           },
           {
-            heading: 'Inclusive Ranges with BETWEEN',
+            heading: '2. The Problem It Solves (Operator Precedence)',
             body: [
-              '`BETWEEN 20 AND 60` includes **both** `20` and `60`. For timestamps, avoid `BETWEEN \'2026-12-01\' AND \'2026-12-31\'` because it cuts off everything after midnight on Dec 31 — prefer half-open ranges: `>= \'2026-12-01\' AND < \'2027-01-01\'`.',
-            ],
-          },
-        ],
-        exercise: {
-          prompt: 'Which date filter safely captures every timestamp during December 2026 without missing Dec 31 afternoon?',
-          options: [
-            "created_at BETWEEN '2026-12-01' AND '2026-12-31'",
-            "created_at >= '2026-12-01' AND created_at < '2027-01-01'",
-            "created_at = '2026-12'",
-            "created_at > '2026-12-01' AND created_at < '2026-12-31'",
-          ],
-          answer: "created_at >= '2026-12-01' AND created_at < '2027-01-01'",
-          explanation: 'A half-open range (`>= start AND < next_month`) includes every microsecond up to `23:59:59.999999` on Dec 31.',
-        },
-        toolbox: ['WHERE', 'AND / OR / NOT', 'Parentheses', 'IN', 'BETWEEN', 'Half-open date ranges'],
-      },
-      {
-        id: 'pg-where-like-ilike',
-        title: 'Pattern Matching: LIKE, ILIKE & Wildcards',
-        subtitle: 'Searching dish names and emails with %, _, and case insensitivity',
-        readTimeMinutes: 6,
-        storyHook:
-          'Users type “spicy”, “SPICY”, or “Spicy” into the ByteBite search bar. Standard `LIKE` misses two of the three — PostgreSQL’s **`ILIKE`** catches them all cleanly.',
-        sections: [
-          {
-            heading: 'Wildcard Characters: % and _',
-            body: [
-              '`%` matches **zero or more** characters of any kind. `_` matches **exactly one** character. Use `ILIKE` for case-insensitive matching in PostgreSQL.',
-            ],
-            codeBlocks: [
-              {
-                title: 'Practical LIKE and ILIKE examples',
-                language: 'sql',
-                runnable: true,
-                code: `-- Any dish containing "spicy" (case-insensitive)
-SELECT dish_name
-FROM menu_items
-WHERE dish_name ILIKE '%spicy%';
-
--- Order codes starting with "BB-" followed by exactly 4 characters
-SELECT order_code
-FROM orders
-WHERE order_code LIKE 'BB-____';`,
-                explanation:
-                  'Leading wildcards (`%spicy%`) cannot use a normal B-Tree index — for big tables use a trigram GIN index (`pg_trgm`) or Full-Text Search (Phase 3).',
-              },
+              'Without parentheses, **`AND` always runs before `OR`** — just like multiplication runs before addition (`2 + 3 * 4 = 14`, not `20`).',
+              'Use **parentheses `( ... )`** around `OR` conditions — or even cleaner, replace repeated `OR` checks with **`IN (\'Austin\', \'Seattle\')`**.',
             ],
             callout: {
               type: 'brain-tip',
-              title: 'Single Quotes vs. Double Quotes',
-              text: 'In PostgreSQL, **single quotes** (`\'Austin\'`) are for text values. **Double quotes** (`"UserEmail"`) are strictly for column/table names. Mixing them up causes errors.',
+              title: 'Real-Life Analogy',
+              text: 'Think of `WHERE` as a coffee filter: only grounds matching your rules (e.g., `status = \'delivered\'` AND `total >= 25`) stay in the result.',
             },
           },
-        ],
-        exercise: {
-          prompt: 'In `WHERE dish_name LIKE \'_a%\'`, which dish matches?',
-          options: ['Apple Pie', 'Tacos', 'Avocado Toast', 'Burger'],
-          answer: 'Tacos',
-          explanation: '`_` requires exactly one character before `a`, followed by anything (`T` + `a` + `cos`).',
-        },
-        toolbox: ['LIKE', 'ILIKE', '% wildcard', '_ wildcard', 'Single vs double quotes'],
-      },
-      {
-        id: 'pg-three-valued-null',
-        title: 'Understanding NULL & Three-Valued Logic',
-        subtitle: 'Why = NULL returns nothing and NOT IN can silently break queries',
-        readTimeMinutes: 7,
-        storyHook:
-          'You want to find ByteBite orders with no promo code applied, so you write `WHERE promo_code = NULL`. Zero rows come back — even though half the table is clearly empty! Welcome to SQL’s **three-valued logic** (`TRUE`, `FALSE`, `UNKNOWN`).',
-        sections: [
           {
-            heading: 'NULL Means "Unknown", Not Zero or Empty String',
-            body: [
-              'If Maya’s promo code is unknown (`NULL`) and Liam’s promo code is unknown (`NULL`), are they equal? SQL refuses to guess and returns **`UNKNOWN`**, which `WHERE` treats like `FALSE`.',
-              'Always use **`IS NULL`**, **`IS NOT NULL`**, or **`IS DISTINCT FROM`** to compare against NULL safely.',
-            ],
+            heading: '3. Step-by-Step Example & Use Cases',
+            body: ['Find delivered ByteBite orders in Austin or Seattle between $20 and $60:'],
             codeBlocks: [
               {
-                title: 'Safe NULL checks and COALESCE fallback',
+                title: 'Clean, bug-free WHERE filter',
                 language: 'sql',
                 runnable: true,
-                code: `-- Find orders with no promo code
-SELECT order_id, COALESCE(promo_code, 'NONE') AS promo_label
+                code: `SELECT order_id, city, status, total_usd
 FROM orders
-WHERE promo_code IS NULL;
-
--- Safe inequality that includes NULL rows too
-SELECT order_id, promo_code
-FROM orders
-WHERE promo_code IS DISTINCT FROM 'WELCOME10';`,
-                explanation:
-                  '`COALESCE(promo_code, \'NONE\')` swaps NULL for a clean default string in the query output.',
+WHERE city IN ('Austin', 'Seattle')
+  AND status = 'delivered'
+  AND total_usd BETWEEN 20 AND 60;`,
+                explanation: '`BETWEEN 20 AND 60` is **inclusive** — both `$20.00` and `$60.00` match.',
               },
             ],
             callout: {
               type: 'watch-out',
-              title: 'The Silent NOT IN (NULL) Trap',
-              text: '`WHERE id NOT IN (1, 2, NULL)` returns **ZERO rows** because `id <> NULL` is `UNKNOWN`! Always prefer **`NOT EXISTS`** or filter out NULLs inside subqueries.',
+              title: 'Date Range Trap',
+              text: 'Avoid `BETWEEN \'2026-12-01\' AND \'2026-12-31\'` for timestamps — it stops at `00:00:00` on Dec 31 and misses the whole day! Always use `>= \'2026-12-01\' AND < \'2027-01-01\'`.',
             },
           },
         ],
         exercise: {
-          prompt: 'What does `COALESCE(NULL, \'NONE\', \'OTHER\')` return in PostgreSQL?',
-          options: ['NULL', 'NONE', 'OTHER', 'Error'],
-          answer: 'NONE',
-          explanation: '`COALESCE` returns the very first non-NULL argument from left to right.',
+          prompt: 'Which timestamp range safely includes ALL orders placed during December 2026?',
+          options: [
+            "created_at >= '2026-12-01' AND created_at < '2027-01-01'",
+            "created_at BETWEEN '2026-12-01' AND '2026-12-31'",
+            "created_at > '2026-12-01' AND created_at < '2026-12-31'",
+            "created_at = '2026-12'",
+          ],
+          answer: "created_at >= '2026-12-01' AND created_at < '2027-01-01'",
+          explanation: 'A half-open range (`>= start AND < next_month`) captures every microsecond on Dec 31.',
         },
-        toolbox: ['IS NULL', 'IS NOT NULL', 'IS DISTINCT FROM', 'COALESCE()', '3-Valued Logic'],
+        toolbox: ['WHERE', 'AND / OR / NOT', 'IN', 'BETWEEN', 'Parentheses'],
+      },
+      {
+        id: 'pg-where-like-ilike',
+        title: 'Text Pattern Matching: LIKE & ILIKE',
+        subtitle: 'Searching partial text cleanly with % and _ wildcards',
+        readTimeMinutes: 7,
+        storyHook:
+          'Users search ByteBite for “spicy”, “SPICY”, or “Spicy.” Standard `=` fails because the full dish name is “Extra Spicy Ramen.”',
+        sections: [
+          {
+            heading: '1. Simple Definition',
+            body: [
+              '**`LIKE`** matches text using wildcards: **`%`** means “zero or more of any character,” and **`_`** means “exactly one character.”',
+              '**`ILIKE`** (PostgreSQL-specific) works the exact same way but **ignores uppercase vs. lowercase**.',
+            ],
+          },
+          {
+            heading: '2. Real-World Use Cases',
+            body: [
+              '• Finding dishes containing a keyword (`ILIKE \'%spicy%\'`).',
+              '• Finding all users with a company domain (`email LIKE \'%@bytebite.app\'`).',
+              '• Checking fixed-length promo/order codes (`LIKE \'BB-____\'`).',
+            ],
+          },
+          {
+            heading: '3. Step-by-Step Example',
+            body: ['Search case-insensitively with `ILIKE`:'],
+            codeBlocks: [
+              {
+                title: 'Search menu items and order codes',
+                language: 'sql',
+                runnable: true,
+                code: `-- Case-insensitive substring match
+SELECT dish_name, price_usd
+FROM menu_items
+WHERE dish_name ILIKE '%spicy%';
+
+-- Starts with "BB-" followed by exactly 4 characters
+SELECT order_code
+FROM orders
+WHERE order_code LIKE 'BB-____';`,
+                explanation: 'Use **single quotes** `\'...\'` for text values. Double quotes `"..."` are only for table/column names.',
+              },
+            ],
+            callout: {
+              type: 'watch-out',
+              title: 'Performance Note',
+              text: 'A leading `%` (`ILIKE \'%spicy%\'`) cannot use a normal B-Tree index. On large tables, switch to **Full-Text Search** (Phase 3) or a trigram index.',
+            },
+          },
+        ],
+        exercise: {
+          prompt: 'Which dish matches `WHERE dish_name LIKE \'_a%\'`?',
+          options: ['Apple Pie', 'Tacos', 'Avocado Toast', 'Burger'],
+          answer: 'Tacos',
+          explanation: '`_` requires exactly one character before `a` (`T` + `a` + `cos`).',
+        },
+        toolbox: ['LIKE', 'ILIKE', '% wildcard', '_ wildcard'],
+      },
+      {
+        id: 'pg-three-valued-null',
+        title: 'Understanding NULL & Three-Valued Logic',
+        subtitle: 'Why = NULL returns zero rows and how COALESCE saves reports',
+        readTimeMinutes: 8,
+        storyHook:
+          'You want orders with no promo code, so you run `WHERE promo_code = NULL`. Zero rows return — even though half the table clearly has empty promo codes!',
+        sections: [
+          {
+            heading: '1. Simple Definition',
+            body: [
+              '**`NULL`** means **“missing or unknown value”** — it is NOT zero (`0`) and NOT an empty string (`\'\'`).',
+              'Because NULL means *unknown*, SQL uses **three-valued logic**: **`TRUE`**, **`FALSE`**, and **`UNKNOWN`**. Asking `NULL = NULL` gives `UNKNOWN` (not `TRUE`!).',
+            ],
+            callout: {
+              type: 'brain-tip',
+              title: 'Real-Life Analogy',
+              text: 'If I hide Maya’s age in a sealed envelope (`NULL`) and hide Liam’s age in another sealed envelope (`NULL`), are they the same age? You cannot say “yes” — the answer is **UNKNOWN**.',
+            },
+          },
+          {
+            heading: '2. Real-World Use Cases',
+            body: [
+              '• Finding customers who have not provided a phone number (`WHERE phone IS NULL`).',
+              '• Displaying a clean fallback label on dashboards (`COALESCE(promo_code, \'NONE\')`).',
+              '• Comparing nullable columns safely (`IS DISTINCT FROM`).',
+            ],
+          },
+          {
+            heading: '3. Step-by-Step Example',
+            body: ['Always check NULLs with `IS NULL` / `IS NOT NULL` and replace display blanks with `COALESCE`:'],
+            codeBlocks: [
+              {
+                title: 'Safe NULL filtering and fallback labels',
+                language: 'sql',
+                runnable: true,
+                code: `-- Find orders with no promo code
+SELECT
+    order_id,
+    COALESCE(promo_code, 'NONE') AS promo_label
+FROM orders
+WHERE promo_code IS NULL;
+
+-- Safe "not equal" that still keeps NULL rows
+SELECT order_id, promo_code
+FROM orders
+WHERE promo_code IS DISTINCT FROM 'WELCOME10';`,
+                explanation: '`COALESCE(a, b, c)` returns the very first non-NULL value from left to right.',
+              },
+            ],
+            callout: {
+              type: 'watch-out',
+              title: 'Silent Bug: NOT IN with NULL',
+              text: '`WHERE id NOT IN (1, 2, NULL)` returns **ZERO rows**! Always use `NOT EXISTS` when excluding values from a subquery.',
+            },
+          },
+        ],
+        exercise: {
+          prompt: 'Which WHERE condition correctly finds ByteBite orders with NO promo code?',
+          options: ['WHERE promo_code = NULL', 'WHERE promo_code == NULL', 'WHERE promo_code IS NULL', "WHERE promo_code = 'NULL'"],
+          answer: 'WHERE promo_code IS NULL',
+          explanation: 'Only `IS NULL` / `IS NOT NULL` tests for missing values properly.',
+        },
+        toolbox: ['NULL', 'IS NULL', 'COALESCE()', 'IS DISTINCT FROM'],
       },
     ],
   },
@@ -524,141 +632,155 @@ WHERE promo_code IS DISTINCT FROM 'WELCOME10';`,
     track: 'sql',
     numberLabel: 'Phase 1 · Lesson 4',
     title: 'Pagination with LIMIT & OFFSET',
-    tagline: 'Serve fast, deterministic app pages instead of dumping 100,000 rows over the network.',
+    tagline: 'Serve fast, clean pages of results instead of dumping 100,000 rows at once.',
     summary:
-      'Master LIMIT, OFFSET, tie-breaker sorting, FETCH FIRST SQL-standard syntax, and keyset (cursor) pagination for large feeds.',
+      'Clear definitions, problems, analogies, and ByteBite SQL examples for LIMIT/OFFSET page math, deterministic tie-breakers, and keyset pagination.',
     topics: [
       {
         id: 'pg-limit-offset',
         title: 'LIMIT, OFFSET & Page Math',
-        subtitle: 'Building Page 1, Page 2, Page 3 of the ByteBite menu',
+        subtitle: 'Building Page 1, Page 2, Page 3 of the ByteBite app',
         readTimeMinutes: 6,
         visualId: 'pg-pagination',
         storyHook:
-          'When a hungry customer opens ByteBite, the mobile app loads **3 dishes per page**, not all 10,000 items. As they scroll, the app asks PostgreSQL for Page 2, then Page 3.',
+          'When a user opens ByteBite, the app shows **3 dishes at a time** — not all 10,000 menu items at once (which would freeze their phone!).',
         sections: [
           {
-            heading: 'The Pagination Formula',
+            heading: '1. Simple Definition',
             body: [
-              '`LIMIT n` sets the maximum rows returned. `OFFSET k` skips the first `k` rows after sorting. For 1-based page numbers: **`OFFSET = (page_number - 1) * page_size`**.',
+              '**`LIMIT n`** caps the maximum number of rows returned. **`OFFSET k`** skips the first `k` sorted rows before counting.',
+              'For 1-based page numbers, always use: **`OFFSET = (page_number - 1) * page_size`**.',
             ],
+          },
+          {
+            heading: '2. Real-World Use Cases',
+            body: [
+              '• “Top 5 most expensive dishes” (`ORDER BY price_usd DESC LIMIT 5`).',
+              '• Numbered website pages (Page 1, Page 2, Page 3).',
+              '• Quick sanity check on a giant table (`SELECT * FROM orders LIMIT 10;`).',
+            ],
+          },
+          {
+            heading: '3. Step-by-Step Example',
+            body: ['Fetch Page 2 when displaying 3 dishes per page:'],
             codeBlocks: [
               {
-                title: 'Fetch Page 2 (3 dishes per page)',
+                title: 'Fetch Page 2 (skip first 3, return next 3)',
                 language: 'sql',
                 runnable: true,
                 code: `SELECT item_id, dish_name, price_usd
 FROM menu_items
 ORDER BY price_usd ASC, item_id ASC
 LIMIT 3 OFFSET 3;`,
-                explanation:
-                  'Page 1 uses `OFFSET 0`, Page 2 uses `OFFSET 3`, Page 3 uses `OFFSET 6`.',
+                explanation: 'Page 1 = `OFFSET 0`, Page 2 = `OFFSET 3`, Page 3 = `OFFSET 6`.',
               },
             ],
           },
         ],
         exercise: {
-          prompt: 'With 20 items per page, which clause fetches Page 5?',
-          options: ['LIMIT 20 OFFSET 100', 'LIMIT 20 OFFSET 80', 'LIMIT 5 OFFSET 20', 'LIMIT 20 OFFSET 40'],
-          answer: 'LIMIT 20 OFFSET 80',
-          explanation: '`(5 - 1) * 20 = 80`. Pages 1–4 cover rows 1–80; Page 5 starts at row 81.',
+          prompt: 'If a page shows 10 orders, what OFFSET fetches Page 4?',
+          options: ['OFFSET 40', 'OFFSET 30', 'OFFSET 20', 'OFFSET 4'],
+          answer: 'OFFSET 30',
+          explanation: '`(4 - 1) * 10 = 30`.',
         },
         toolbox: ['LIMIT', 'OFFSET', 'Page Math'],
       },
       {
         id: 'pg-deterministic-tiebreakers',
-        title: 'Deterministic Sorting & Missing/Duplicate Rows Bug',
-        subtitle: 'Why pagination breaks without a unique tie-breaker column',
-        readTimeMinutes: 5,
+        title: 'Deterministic Sorting & Duplicate/Missing Rows Bug',
+        subtitle: 'Why pagination breaks when two rows share the same price',
+        readTimeMinutes: 6,
         storyHook:
-          'A QA tester complains: “Truffle Pizza showed up on **both Page 1 and Page 2**, and Caesar Salad completely vanished!” The culprit: sorting only by `price_usd` when five dishes share the same `$14.00` price.',
+          'A user flips from Page 1 to Page 2 and sees **Truffle Pizza twice** while **Caesar Salad vanished**! Why? Because five dishes tied at `$14.00`.',
         sections: [
           {
-            heading: 'Always End ORDER BY with a Unique Column',
+            heading: '1. Simple Definition & Problem',
             body: [
-              'Without a unique tie-breaker (like `item_id`), PostgreSQL is free to return tied rows in any order between Page 1 and Page 2.',
-              'Appending `, item_id ASC` guarantees a **100% deterministic** order across requests.',
+              'A sort is **deterministic** when every row has one guaranteed position. If you sort only by a non-unique column (like `price_usd`), PostgreSQL may return tied rows in a different order on the next page request.',
             ],
+          },
+          {
+            heading: '2. The Fix: Append a Unique Tie-Breaker',
+            body: ['Always add the primary key (`item_id ASC`) at the end of `ORDER BY` on paginated queries.'],
             codeBlocks: [
               {
-                title: 'Stable tie-breaker ordering',
+                title: 'Stable pagination with unique tie-breaker',
                 language: 'sql',
-                code: `-- UNSTABLE: tied prices can duplicate or disappear across pages
-SELECT item_id, dish_name, price_usd
-FROM menu_items
-ORDER BY price_usd ASC
-LIMIT 10 OFFSET 10;
-
--- STABLE: unique item_id breaks every tie consistently
-SELECT item_id, dish_name, price_usd
+                code: `SELECT item_id, dish_name, price_usd
 FROM menu_items
 ORDER BY price_usd ASC, item_id ASC
 LIMIT 10 OFFSET 10;`,
-                explanation: 'Primary keys like `item_id` are guaranteed unique and indexed.',
+                explanation: 'Because `item_id` is unique, rows never swap places between requests.',
               },
             ],
           },
         ],
         exercise: {
-          prompt: 'Why should paginated queries include a unique column (like item_id) at the end of ORDER BY?',
+          prompt: 'Why add `item_id ASC` at the end of a paginated `ORDER BY price_usd`?',
           options: [
-            'To make rows print in uppercase',
-            'To prevent tied rows from repeating or vanishing across pages',
-            'Because LIMIT requires two columns',
-            'To disable NULL sorting',
+            'To stop tied rows from duplicating or disappearing across pages',
+            'To speed up string sorting',
+            'Because LIMIT requires 2 columns',
+            'To hide NULLs',
           ],
-          answer: 'To prevent tied rows from repeating or vanishing across pages',
-          explanation: 'A unique tie-breaker enforces a strict total order across separate page requests.',
+          answer: 'To stop tied rows from duplicating or disappearing across pages',
+          explanation: 'A unique tie-breaker guarantees a strict, repeatable order.',
         },
         toolbox: ['Deterministic ORDER BY', 'Unique tie-breaker'],
       },
       {
         id: 'pg-keyset-pagination',
-        title: 'Deep Pagination: Why Keyset (Cursor) Beats OFFSET',
-        subtitle: 'Keeping Page 500 just as fast as Page 1',
-        readTimeMinutes: 6,
+        title: 'Keyset (Cursor) Pagination for Large Feeds',
+        subtitle: 'Keeping Page 10,000 just as fast as Page 1',
+        readTimeMinutes: 7,
         storyHook:
-          'Page 1 of ByteBite’s order history loads in `2 ms`. Page 10,000 (`OFFSET 200000`) takes `1.8 seconds`! Why? Because PostgreSQL still reads and throws away 200,000 rows before giving you 20.',
+          'Page 1 of ByteBite orders loads in `2 ms`, but Page 10,000 (`OFFSET 200000`) takes `1.8 seconds`. Every scroll gets slower and slower!',
         sections: [
           {
-            heading: 'Cursor / Keyset Pagination Pattern',
+            heading: '1. Simple Definition',
             body: [
-              'Instead of counting rows to skip with `OFFSET`, remember the last `order_id` the user saw and ask for rows **`WHERE order_id < last_seen_id`**.',
-              'With an index on `order_id`, PostgreSQL jumps straight to the next 20 rows in **constant O(log N) time**, whether you are on Page 1 or Page 50,000!',
+              '**Keyset (cursor) pagination** replaces `OFFSET` with a `WHERE` filter remembering the **last ID** the user already saw (e.g., `WHERE order_id < 98412`).',
             ],
+          },
+          {
+            heading: '2. Real-Life Analogy',
+            body: [
+              '`OFFSET 200000` is flipping through **200,000 book pages** one by one every time you pick up a book. Keyset pagination is using a **bookmark** to open straight to the exact next page.',
+            ],
+          },
+          {
+            heading: '3. Step-by-Step Example',
+            body: ['Indexed O(log N) lookup regardless of how deep the user scrolls:'],
             codeBlocks: [
               {
-                title: 'Fast keyset pagination on order_id',
+                title: 'Fast cursor-based next page',
                 language: 'sql',
                 code: `-- Page 1
-SELECT order_id, total_usd, created_at
-FROM orders
-ORDER BY order_id DESC
-LIMIT 20;
+SELECT order_id, total_usd FROM orders ORDER BY order_id DESC LIMIT 20;
 
--- Next page (suppose last row from Page 1 had order_id = 98412)
-SELECT order_id, total_usd, created_at
+-- Page 2 (last seen order_id was 98412)
+SELECT order_id, total_usd
 FROM orders
 WHERE order_id < 98412
 ORDER BY order_id DESC
 LIMIT 20;`,
-                explanation: 'Used by infinite-scroll feeds at Instagram, Stripe, GitHub, and ByteBite.',
+                explanation: 'Used for infinite-scroll feeds across Stripe, GitHub, Instagram, and ByteBite.',
               },
             ],
           },
         ],
         exercise: {
-          prompt: 'Why is keyset pagination faster than OFFSET 200000 on a large table?',
+          prompt: 'Why is keyset pagination dramatically faster than large OFFSET values?',
           options: [
-            'It skips reading discarded rows by jumping via an index',
-            'It compresses the result to zip format',
-            'It ignores ORDER BY',
-            'It turns off WAL logging',
+            'It jumps straight to the last seen ID using an index instead of scanning & discarding skipped rows',
+            'It skips ORDER BY completely',
+            'It deletes previous pages',
+            'It uses CSV files',
           ],
-          answer: 'It skips reading discarded rows by jumping via an index',
-          explanation: 'OFFSET still scans and discards skipped rows; keyset jumps directly to the boundary ID using an index.',
+          answer: 'It jumps straight to the last seen ID using an index instead of scanning & discarding skipped rows',
+          explanation: 'PostgreSQL still reads and throws away all skipped `OFFSET` rows internally.',
         },
-        toolbox: ['Keyset / Cursor Pagination', 'Deep OFFSET cost', 'Infinite scroll'],
+        toolbox: ['Keyset / Cursor Pagination', 'Deep OFFSET cost'],
       },
     ],
   },
@@ -667,26 +789,31 @@ LIMIT 20;`,
     track: 'sql',
     numberLabel: 'Phase 1 · Lesson 5',
     title: 'Modifying Data: INSERT, UPDATE, DELETE & Upserts',
-    tagline: 'Safely create, update, remove, and upsert ByteBite records with RETURNING.',
+    tagline: 'Safely add, edit, delete, and upsert ByteBite data without duplicates or accidents.',
     summary:
-      'Learn single & multi-row INSERT, safe UPDATE/DELETE guardrails, PostgreSQL’s RETURNING clause, and atomic ON CONFLICT upserts.',
+      'Clear definitions, problems, analogies, and ByteBite SQL examples for INSERT, UPDATE, DELETE, RETURNING, transactions, and ON CONFLICT upserts.',
     topics: [
       {
         id: 'pg-insert-returning',
-        title: 'Single & Multi-Row INSERT with RETURNING',
-        subtitle: 'Bulk loading rows fast and getting generated IDs in one round-trip',
-        readTimeMinutes: 6,
+        title: 'INSERT & RETURNING (Adding New Rows)',
+        subtitle: 'Bulk loading rows and getting generated IDs immediately',
+        readTimeMinutes: 7,
         storyHook:
-          'When a new restaurant joins ByteBite with 25 dishes, sending 25 separate `INSERT` queries wastes 25 network round-trips. A single multi-row `INSERT ... VALUES (...), (...), (...) RETURNING *` finishes in one shot.',
+          'When a restaurant adds 25 dishes on ByteBite, sending 25 separate `INSERT` commands wastes 25 network trips. Multi-row `INSERT ... RETURNING` does it in **one atomic shot**.',
         sections: [
           {
-            heading: 'Batch Inserts + RETURNING',
+            heading: '1. Simple Definition',
             body: [
-              'PostgreSQL lets you attach **`RETURNING`** to any `INSERT`, `UPDATE`, or `DELETE` to immediately get back auto-generated IDs, defaults, and timestamps — no follow-up `SELECT` needed.',
+              '**`INSERT INTO`** adds one or more new rows to a table.',
+              '**`RETURNING`** (a PostgreSQL favorite) immediately sends back the columns of the newly inserted row — like its auto-generated `item_id` — saving a second `SELECT` query.',
             ],
+          },
+          {
+            heading: '2. Step-by-Step Example',
+            body: ['Insert 3 ByteBite dishes in one batch and get their new IDs back:'],
             codeBlocks: [
               {
-                title: 'Multi-row INSERT returning new IDs',
+                title: 'Multi-row INSERT with RETURNING',
                 language: 'sql',
                 code: `INSERT INTO menu_items (restaurant_id, dish_name, price_usd)
 VALUES
@@ -694,40 +821,48 @@ VALUES
     (1, 'Garlic Breadsticks', 7.50),
     (1, 'Tiramisu Cup', 8.00)
 RETURNING item_id, dish_name, price_usd;`,
-                explanation: 'All three rows are inserted atomically: either all 3 succeed, or none do.',
+                explanation: 'All 3 rows succeed together or fail together (atomic statement).',
               },
             ],
           },
         ],
         exercise: {
-          prompt: 'What does adding `RETURNING item_id` to an INSERT statement do?',
+          prompt: 'What does `RETURNING item_id` do on an INSERT statement?',
           options: [
-            'Deletes the old row',
-            'Immediately returns the generated item_id without needing a second SELECT',
-            'Rolls back the insert',
-            'Creates an index on item_id',
+            'Immediately returns the newly generated item_id',
+            'Deletes the previous row',
+            'Cancels the INSERT',
+            'Creates a backup',
           ],
-          answer: 'Immediately returns the generated item_id without needing a second SELECT',
-          explanation: '`RETURNING` saves an extra database round-trip and eliminates race conditions.',
+          answer: 'Immediately returns the newly generated item_id',
+          explanation: '`RETURNING` eliminates an extra `SELECT` round-trip.',
         },
-        toolbox: ['INSERT', 'Multi-row VALUES', 'RETURNING'],
+        toolbox: ['INSERT INTO', 'Multi-row VALUES', 'RETURNING'],
       },
       {
         id: 'pg-update-delete-safe',
-        title: 'Safe UPDATE & DELETE Patterns (Never Wipe a Table)',
-        subtitle: 'Dry-run checks, RETURNING, and TRUNCATE vs DELETE',
+        title: 'UPDATE, DELETE & Safe Production Guardrails',
+        subtitle: 'How to edit or remove rows without wiping an entire table',
         readTimeMinutes: 7,
         storyHook:
-          'Every senior engineer has a horror story about someone running `DELETE FROM orders;` and forgetting the `WHERE` clause. Build the muscle memory to **always** verify with `SELECT` and wrap risky changes in a transaction.',
+          'Forgetting the `WHERE` clause on `DELETE FROM orders;` wipes out **every single order in the company**. A 3-step safety habit guarantees that never happens to you.',
         sections: [
           {
-            heading: 'The 3-Step Safety Habit',
+            heading: '1. Simple Definition',
             body: [
-              '1. Run `SELECT * FROM orders WHERE ...` first to verify exact row count. 2. Wrap your `UPDATE`/`DELETE` in `BEGIN; ... RETURNING ...;` so you can inspect the changed rows and **`ROLLBACK`** if anything looks wrong. 3. Only then run `COMMIT;`.',
+              '**`UPDATE`** modifies values in existing rows matching `WHERE`. **`DELETE`** removes rows matching `WHERE`. **`TRUNCATE`** empties the **entire table** instantly (no `WHERE` allowed!).',
+            ],
+          },
+          {
+            heading: '2. Real-World Safety Habit (Always Do This)',
+            body: [
+              '1. Preview affected rows with `SELECT * FROM ... WHERE ...` first.',
+              '2. Run `BEGIN; UPDATE ... RETURNING ...;` so you can inspect the exact changed rows.',
+              '3. Run `COMMIT;` only when the count looks right — otherwise `ROLLBACK;` undoes everything cleanly.',
             ],
             codeBlocks: [
               {
-                title: 'Transaction-wrapped safe update',
+                title: 'Transaction-wrapped safe price update',
                 language: 'sql',
                 code: `BEGIN;
 
@@ -736,75 +871,76 @@ SET price_usd = ROUND(price_usd * 1.10, 2)
 WHERE restaurant_id = 1
 RETURNING item_id, dish_name, price_usd;
 
--- Check the output! Then either:
+-- Looks good? Save permanently:
 COMMIT;
--- or ROLLBACK;`,
-                explanation: 'PostgreSQL supports transactional DDL and DML — mistakes inside `BEGIN ... ROLLBACK` leave zero trace.',
+-- Wrong rows? Undo instantly: ROLLBACK;`,
+                explanation: 'In PostgreSQL, almost everything inside `BEGIN ... ROLLBACK` is safely reversible.',
               },
             ],
-            callout: {
-              type: 'watch-out',
-              title: 'DELETE vs. TRUNCATE',
-              text: '`DELETE` removes rows one by one (respects `WHERE` and fires row triggers). `TRUNCATE TABLE logs;` wipes the **entire table** instantaneously and resets space — use only when you truly want an empty table.',
-            },
           },
         ],
         exercise: {
-          prompt: 'Which command safely lets you preview changed rows and undo an UPDATE if the row count looks wrong?',
-          options: ['TRUNCATE', 'BEGIN ... ROLLBACK', 'DROP TABLE', 'DISTINCT'],
+          prompt: 'Which command lets you preview UPDATE changes and undo them completely if the row count looks wrong?',
+          options: ['BEGIN ... ROLLBACK', 'TRUNCATE', 'DROP TABLE', 'DISTINCT'],
           answer: 'BEGIN ... ROLLBACK',
-          explanation: 'Inside a transaction block, you can inspect the `RETURNING` output and undo everything cleanly with `ROLLBACK`.',
+          explanation: 'Transactions keep changes invisible and reversible until you run `COMMIT`.',
         },
         toolbox: ['UPDATE', 'DELETE', 'TRUNCATE', 'BEGIN / COMMIT / ROLLBACK'],
       },
       {
         id: 'pg-dml-upsert',
         title: 'Atomic Upserts: INSERT ... ON CONFLICT',
-        subtitle: 'Duplicate-proof signups and loyalty point updates',
+        subtitle: 'Insert if new, update if it already exists — in one query',
         readTimeMinutes: 8,
         visualId: 'pg-upsert',
         storyHook:
-          'A customer taps “Sign Up” twice on flaky train Wi-Fi. With a naive `INSERT`, the second request crashes with `duplicate key value violates unique constraint`. PostgreSQL’s **`ON CONFLICT`** handles it gracefully in one atomic step.',
+          'A customer taps “Sign Up” twice on flaky Wi-Fi. A normal `INSERT` crashes on the second tap with a duplicate-email error. **`ON CONFLICT`** turns that crash into a clean update.',
         sections: [
           {
-            heading: 'DO NOTHING vs. DO UPDATE',
+            heading: '1. Simple Definition',
             body: [
-              'Use **`ON CONFLICT (email) DO NOTHING`** to silently skip duplicates (great for idempotent ETL loads). Use **`ON CONFLICT (email) DO UPDATE`** to merge new values into the existing row — referencing the incoming row via **`EXCLUDED`**.',
+              'An **Upsert** (“Update or Insert”) tries to `INSERT` a row. If a `UNIQUE` or `PRIMARY KEY` conflict happens, PostgreSQL either **skips it (`DO NOTHING`)** or **updates the existing row (`DO UPDATE`)**.',
             ],
+          },
+          {
+            heading: '2. Real-World Use Cases',
+            body: [
+              '• **Idempotent signups & webhooks:** Retries never create duplicate accounts or double-charge orders.',
+              '• **Daily ETL data pipelines:** Re-running yesterday’s job safely updates totals instead of crashing.',
+              '• **Counters & loyalty points:** Atomically adding points to existing customers.',
+            ],
+          },
+          {
+            heading: '3. Step-by-Step Example',
+            body: ['Inside `DO UPDATE`, **`EXCLUDED`** refers to the new incoming row values you tried to insert:'],
             codeBlocks: [
               {
-                title: 'Idempotent insert + loyalty point merge',
+                title: 'Upsert customer loyalty points atomically',
                 language: 'sql',
-                code: `-- Skip duplicate silently
-INSERT INTO customers (email, full_name)
-VALUES ('sam@bytebite.app', 'Sam Lee')
-ON CONFLICT (email) DO NOTHING;
-
--- Or merge points into existing row
-INSERT INTO customers (email, full_name, loyalty_points)
+                code: `INSERT INTO customers (email, full_name, loyalty_points)
 VALUES ('maya@bytebite.app', 'Maya Patel', 150)
 ON CONFLICT (email)
 DO UPDATE SET
-    full_name = EXCLUDED.full_name,
+    full_name      = EXCLUDED.full_name,
     loyalty_points = customers.loyalty_points + EXCLUDED.loyalty_points
 RETURNING customer_id, email, loyalty_points;`,
-                explanation: '`ON CONFLICT` requires a `UNIQUE` constraint or `PRIMARY KEY` index on `(email)`.',
+                explanation: 'Requires a `UNIQUE` constraint or `PRIMARY KEY` index on `email`.',
               },
             ],
           },
         ],
         exercise: {
-          prompt: 'In `ON CONFLICT (email) DO UPDATE`, what does `EXCLUDED.loyalty_points` represent?',
+          prompt: 'In `ON CONFLICT (email) DO UPDATE`, what does `EXCLUDED.loyalty_points` refer to?',
           options: [
-            'The old value already stored in the table',
-            'The new incoming value you attempted to insert',
+            'The new incoming value from your VALUES (...) clause',
+            'The old value already saved in the table',
             'Zero',
-            'Deleted points from prior rows',
+            'A deleted row',
           ],
-          answer: 'The new incoming value you attempted to insert',
-          explanation: '`EXCLUDED` holds the proposed row values from your `VALUES (...)` clause.',
+          answer: 'The new incoming value from your VALUES (...) clause',
+          explanation: '`EXCLUDED` holds the proposed row that hit the unique conflict.',
         },
-        toolbox: ['ON CONFLICT', 'DO NOTHING', 'DO UPDATE', 'EXCLUDED', 'Idempotency'],
+        toolbox: ['ON CONFLICT', 'DO NOTHING', 'DO UPDATE', 'EXCLUDED', 'Upsert'],
       },
     ],
   },
