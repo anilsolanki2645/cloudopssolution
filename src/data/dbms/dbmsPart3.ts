@@ -13,17 +13,19 @@ export const dbmsPart3Chapters: Chapter[] = [
       {
         id: 'dbms-minimal-cover',
         title: 'Minimal (Canonical) Cover Algorithm',
-        subtitle: 'Simplifying a messy list of Functional Dependencies in 3 exact steps',
-        readTimeMinutes: 8,
+        subtitle: 'Worked 3-step FD reduction example from start to finish',
+        readTimeMinutes: 10,
         storyHook:
           'Before normalizing a schema into 3NF or BCNF, you must strip out redundant rules like `A → B, B → C, A → C`. **Minimal Cover** gives the smallest equivalent set of FDs.',
         sections: [
           {
-            heading: '1. The 3-Step Canonical Cover Algorithm',
+            heading: '1. Worked Example: Find Minimal Cover of F',
             body: [
-              '1. **Singleton RHS:** Split every FD with multiple attributes on the right (`A → BC` becomes `A → B` and `A → C`).',
-              '2. **Remove Extraneous LHS Attributes:** For `AB → C`, check if `A+` already contains `C` (or `B+` contains `C`). If yes, drop the extra attribute.',
-              '3. **Remove Redundant FDs:** Temporarily hide an FD `X → Y` and compute `X+` using the remaining FDs. If `Y ∈ X+`, delete it permanently!',
+              'Start with: **`F = { A → BC,   B → C,   A → B,   AB → C }`**',
+              '• **Step 1 (Singleton RHS):** Split `A → BC` into `A → B` and `A → C`. Now: `{ A → B, A → C, B → C, AB → C }`.',
+              '• **Step 2 (Remove Extraneous LHS):** Look at `AB → C`. Can `B` alone determine `C`? Yes (`B → C`)! Drop redundant `A` → becomes `B → C` (duplicate, drop it!). Now: `{ A → B, A → C, B → C }`.',
+              '• **Step 3 (Remove Redundant FDs):** Hide `A → C`. Compute `A+` using remaining `{ A → B, B → C }`: `A+ = { A, B, C }` → `C` is ALREADY reachable! Drop `A → C`.',
+              '**Final Minimal Cover:** **`{ A → B,   B → C }`** (shrank from 4 messy rules down to 2 clean rules!).',
             ],
           },
         ],
@@ -193,17 +195,26 @@ export const dbmsPart3Chapters: Chapter[] = [
       {
         id: 'dbms-external-merge-sort',
         title: 'External Merge Sort (K-Way Sort Algorithm)',
-        subtitle: 'Sorting a 100 GB table using only 1 GB of RAM',
-        readTimeMinutes: 7,
+        subtitle: 'Worked calculation: sorting 1,000 pages with just 5 RAM buffers',
+        readTimeMinutes: 8,
         storyHook:
           'When `ORDER BY` or `Sort-Merge Join` receives more data than fits in `work_mem`, the DBMS switches to **External Merge Sort** using temporary disk runs!',
         sections: [
           {
             heading: '1. Two-Phase K-Way Merge Sort',
             body: [
-              '1. **Pass 0 (Create Sorted Runs):** Read `B` pages into RAM at a time, sort them in memory, and write sorted run files back to disk.',
-              '2. **Merge Passes (`B - 1`-Way Merge):** Keep `B - 1` input buffers and `1` output buffer in RAM, continuously picking the smallest front element across runs until **one fully sorted file** remains.',
-              'Total passes ≈ `1 + ⌈log_{B-1}(N / B)⌉` — even terabytes sort in just 2–3 disk passes!',
+              '• **Pass 0 (Create Sorted Runs):** Read `B` pages into RAM at a time, sort them, and write sorted run files back to disk (`⌈N / B⌉` runs).',
+              '• **Merge Passes (`B - 1`-Way Merge):** Reserve **1 output buffer** + **`B - 1` input buffers** in RAM, repeatedly picking the smallest front element across runs until **1 sorted file** remains.',
+            ],
+          },
+          {
+            heading: '2. Worked Number Example (`N = 108` pages, `B = 5` RAM buffers)',
+            body: [
+              '• **Pass 0:** `⌈108 / 5⌉ = 22` sorted runs written to disk.',
+              '• **Pass 1 (4-way merge):** `⌈22 / 4⌉ = 6` larger sorted runs.',
+              '• **Pass 2 (4-way merge):** `⌈6 / 4⌉ = 2` runs.',
+              '• **Pass 3 (4-way merge):** `⌈2 / 4⌉ = 1` **completely sorted file!**',
+              'Total I/O cost = `2 × N × (number of passes) = 2 × 108 × 4 = 864 page I/Os`.',
             ],
           },
         ],
@@ -213,7 +224,7 @@ export const dbmsPart3Chapters: Chapter[] = [
           answer: 'B - 1 runs',
           explanation: 'One buffer page holds the merged output; the remaining `B - 1` pages stream the input runs.',
         },
-        toolbox: ['External Merge Sort', 'Sorted Runs', 'K-Way Merge'],
+        toolbox: ['External Merge Sort', 'Sorted Runs', 'K-Way Merge', 'I/O cost'],
       },
       {
         id: 'dbms-lsm-bloom',

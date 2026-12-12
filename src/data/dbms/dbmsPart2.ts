@@ -127,25 +127,35 @@ export const dbmsPart2Chapters: Chapter[] = [
       {
         id: 'dbms-conflict-serializability',
         title: 'Conflict Serializability & Precedence Graph Algorithm',
-        subtitle: 'The #1 classic DBMS algorithm for testing safe schedules',
-        readTimeMinutes: 9,
+        subtitle: 'Worked trace on a real interleaved schedule step by step',
+        readTimeMinutes: 11,
         visualId: 'dbms-precedence',
         storyHook:
-          'Running transactions strictly one by one (*serial*) is safe but painfully slow. **Conflict Serializability** proves when an *interleaved* schedule gives the **exact same final result** as a serial order!',
+          'Running transactions strictly one by one (*serial*) is safe but painfully slow. **Conflict Serializability** proves mathematically when an *interleaved* schedule gives the **exact same final database** as a serial order!',
         sections: [
           {
             heading: '1. When Do Two Operations Conflict?',
             body: [
-              'Two ops conflict if they: (1) belong to **different transactions**, (2) touch the **same data item `X`**, AND (3) **at least one is a WRITE** (`R-W`, `W-R`, or `W-W`). Two reads (`R-R`) NEVER conflict!',
+              'Two ops conflict if **ALL 3** are true: (1) **different transactions**, (2) **same data item `X`**, AND (3) **at least one is a WRITE** (`R-W`, `W-R`, or `W-W`). Two reads (`R-R`) NEVER conflict!',
             ],
           },
           {
-            heading: '2. Precedence Graph Algorithm (Step-by-Step)',
+            heading: '2. Worked Precedence Graph Example',
             body: [
-              '1. Draw one **node** for each transaction (`T1, T2, ...`).',
-              '2. For every conflicting pair where `Ti` runs before `Tj`, draw a directed edge **`Ti → Tj`**.',
-              '3. Check for a **cycle**: **No cycle (DAG) = Conflict Serializable!** (Topologically sort nodes to get the serial order.) **Has a cycle = NOT Conflict Serializable.**',
+              'Trace Schedule `S`: **`R1(A), W1(A), R2(A), W2(A), R2(B), W1(B)`**',
+              '• `W1(A)` before `R2(A)` → conflict on `A` → draw edge **`T1 → T2`**.',
+              '• `W1(A)` before `W2(A)` → conflict on `A` → edge **`T1 → T2`** (already drawn).',
+              '• `R2(B)` before `W1(B)` → conflict on `B` → draw edge **`T2 → T1`**!',
+              'We have **`T1 → T2 → T1` (A CYCLE!)** → **NOT Conflict Serializable!**',
             ],
+            tablePreview: {
+              title: 'Quick Decision Table',
+              columns: ['Graph Result', 'Conflict Serializable?', 'Equivalent Serial Order'],
+              rows: [
+                ['No cycle (DAG)', 'YES ✓', 'Topological sort order (e.g., T1 → T2 → T3)'],
+                ['Has ANY cycle', 'NO ✗', 'None (unsafe interleaving)'],
+              ],
+            },
           },
         ],
         exercise: {
@@ -352,18 +362,32 @@ export const dbmsPart2Chapters: Chapter[] = [
       {
         id: 'dbms-aries-recovery',
         title: 'ARIES 3-Phase Crash Recovery Algorithm',
-        subtitle: 'Analysis → Redo (repeating history) → Undo',
-        readTimeMinutes: 8,
+        subtitle: 'Worked WAL crash trace: Analysis → Redo → Undo + CLRs',
+        readTimeMinutes: 10,
         visualId: 'dbms-aries',
         storyHook:
-          'What happens if the server **crashes a second time** right in the middle of recovering from the first crash? **ARIES** handles even repeated crashes safely!',
+          'What happens if power dies right while `T1` **already committed** and `T2` is **halfway through updating Alice’s balance** — and then power dies a **second time** during recovery? **ARIES** handles even repeated crashes safely!',
         sections: [
           {
-            heading: '1. The 3 Phases of ARIES',
+            heading: '1. Worked Crash Log Trace',
+            body: ['Suppose the WAL contains these records right before power failed:'],
+            tablePreview: {
+              title: 'WAL Records Before Crash',
+              columns: ['LSN', 'Record', 'Transaction Status at Crash'],
+              rows: [
+                [10, 'T1: UPDATE P1 ($100 → $150)', 'Winner (committed at LSN 30)'],
+                [20, 'T2: UPDATE P2 ($500 → $400)', 'Loser (NEVER committed!)'],
+                [30, 'T1: COMMIT', 'Durable ✓'],
+                [40, 'CRASH ⚡', 'Power lost!'],
+              ],
+            },
+          },
+          {
+            heading: '2. Tracing the 3 ARIES Phases',
             body: [
-              '1. **Analysis:** Scans forward from the last checkpoint to rebuild the **Dirty Page Table** and **Active Transaction Table** (losers).',
-              '2. **Redo:** Replays ALL changes forward (“repeating history”) to bring the database to the exact state right before the crash.',
-              '3. **Undo:** Scans backward rolling back only uncommitted **loser** transactions — writing **Compensation Log Records (CLRs)** so a crash during recovery never repeats undo work!',
+              '• **Phase 1 — Analysis:** Scans forward from the last checkpoint → discovers `T1` committed (winner) and **`T2` did NOT commit (loser)**, plus dirty pages `{P1, P2}`.',
+              '• **Phase 2 — Redo (“Repeating History”):** Replays LSN 10 **and** LSN 20 forward so the database matches the exact state at LSN 39 (even `T2` temporarily!).',
+              '• **Phase 3 — Undo:** Walks backward undoing ONLY loser **`T2`** (restoring `P2` back to `$500`) and appends a **CLR (Compensation Log Record)** so a second crash never repeats the undo!',
             ],
           },
         ],
