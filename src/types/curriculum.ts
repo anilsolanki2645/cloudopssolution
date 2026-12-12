@@ -87,7 +87,8 @@ export type PostgresVisualId =
   | 'dbms-join-algo'
   | 'dbms-precedence'
   | 'dbms-aries'
-  | 'dbms-cap';
+  | 'dbms-cap'
+  | 'dbms-keys-lab';
 
 export interface Topic {
   id: string;

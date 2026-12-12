@@ -33,6 +33,7 @@ import {
   PrecedenceVisual,
   ThreeSchemaVisual,
 } from './DbmsVisual';
+import { DbmsKeysLab } from './DbmsKeysLab';
 
 export function LessonVisual({ visualId }: { visualId: PostgresVisualId }) {
   switch (visualId) {
@@ -96,6 +97,8 @@ export function LessonVisual({ visualId }: { visualId: PostgresVisualId }) {
       return <AriesVisual />;
     case 'dbms-cap':
       return <CapVisual />;
+    case 'dbms-keys-lab':
+      return <DbmsKeysLab />;
     default:
       return null;
   }

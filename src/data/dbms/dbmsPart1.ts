@@ -117,8 +117,9 @@ export const dbmsPart1Chapters: Chapter[] = [
       {
         id: 'dbms-keys-explained',
         title: 'All Keys Explained: Super, Candidate, Primary, Alternate & Foreign',
-        subtitle: 'With a real students table, step-by-step proof, SQL code & interview traps',
+        subtitle: 'Interactive Key Tester lab + real table proofs, SQL code & interview traps',
         readTimeMinutes: 12,
+        visualId: 'dbms-keys-lab',
         storyHook:
           'Imagine a university database with a `students` table containing `student_id`, `email`, `national_id`, `full_name`, and `dept_id`. Two students can share the exact same name (“Rahul Sharma”), so `full_name` cannot identify anyone uniquely. **Keys** are the rules that uniquely identify rows and connect tables safely.',
         sections: [
