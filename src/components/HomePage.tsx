@@ -1,4 +1,4 @@
-import { Cloud, Code2, Cpu, Database, HardDrive, Layers, Server, Sparkles } from 'lucide-react';
+import { Cloud, Code2, Cpu, Database, HardDrive, Layers, Server, Sparkles, Terminal } from 'lucide-react';
 import type { Chapter, TrackId } from '../types/curriculum';
 import type { CareerPathId, GamificationState } from '../utils/gamification';
 import { PostgresVisuals } from './PostgresVisuals';
@@ -29,15 +29,15 @@ export function HomePage({ onOpenTrack, onOpenPractice }: HomePageProps) {
           CloudOpsSolution · Rebuilt One Step at a Time
         </div>
         <h1>
-          Learn <span className="hero-gradient">Databases &amp; SQL</span> Step by Step
+          Learn <span className="hero-gradient">Databases, Data &amp; Python</span> Step by Step
         </h1>
         <p className="hero-lead" style={{ margin: '1rem auto 1.75rem', maxWidth: 680 }}>
           Welcome to <strong>CloudOpsSolution</strong>. Plain-language explanations, real-world analogies,
-          worked SQL, comparison tables, and interactive HTML/SVG visuals across{' '}
+          worked code, comparison tables, and interactive HTML/SVG visuals across{' '}
           <strong>PostgreSQL (84)</strong>, <strong>MySQL (36)</strong>,{' '}
           <strong>Oracle (36)</strong>, <strong>SQL Server (36)</strong>,{' '}
-          <strong>Snowflake (36)</strong>, <strong>Databricks (36)</strong>, and{' '}
-          <strong>DBMS Internals (45)</strong>.
+          <strong>Snowflake (36)</strong>, <strong>Databricks (36)</strong>,{' '}
+          <strong>Python 3.12 (36)</strong>, and <strong>DBMS Internals (45)</strong>.
         </p>
 
         <div className="hero-cta-row" style={{ justifyContent: 'center' }}>
@@ -64,6 +64,10 @@ export function HomePage({ onOpenTrack, onOpenPractice }: HomePageProps) {
           <button type="button" className="btn-secondary" onClick={() => onOpenTrack('databricks')}>
             <Sparkles size={17} />
             Databricks (36)
+          </button>
+          <button type="button" className="btn-secondary" onClick={() => onOpenTrack('python')}>
+            <Terminal size={17} />
+            Python (36)
           </button>
           <button type="button" className="btn-secondary" onClick={() => onOpenTrack('dbms')}>
             <Layers size={17} />

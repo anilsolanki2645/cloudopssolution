@@ -1,4 +1,4 @@
-import { Cloud, Code2, Cpu, Database, HardDrive, Layers, Server, Sparkles } from 'lucide-react';
+import { Cloud, Code2, Cpu, Database, HardDrive, Layers, Server, Sparkles, Terminal } from 'lucide-react';
 import type { TrackId } from '../types/curriculum';
 import type { LegalPageId } from './LegalPages';
 
@@ -76,6 +76,10 @@ export function Footer({ onNavigateHome, onSelectTrack, onOpenLegal, onOpenPract
           <button type="button" className="preset-chip" onClick={() => onSelectTrack('databricks')}>
             <Sparkles size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
             Databricks
+          </button>
+          <button type="button" className="preset-chip" onClick={() => onSelectTrack('python')}>
+            <Terminal size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+            Python
           </button>
           <button type="button" className="preset-chip" onClick={() => onSelectTrack('dbms')}>
             <Layers size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />

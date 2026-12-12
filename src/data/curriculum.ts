@@ -30,9 +30,8 @@ import { snowflakePart1Chapters } from './snowflake/snowflakePart1';
 import { snowflakePart2Chapters } from './snowflake/snowflakePart2';
 import { databricksPart1Chapters } from './databricks/databricksPart1';
 import { databricksPart2Chapters } from './databricks/databricksPart2';
-import { pythonPart1Chapters } from './python/pythonPart1';
-import { pythonPart2Chapters } from './python/pythonPart2';
-import { pythonPart3Chapters } from './python/pythonPart3';
+import { python3Part1Chapters } from './python3/pythonPart1';
+import { python3Part2Chapters } from './python3/pythonPart2';
 
 // Active PostgreSQL track (legacy tracks kept hidden in src/data/sql)
 export const allSqlChapters: Chapter[] = [
@@ -74,10 +73,10 @@ export const allDatabricksChapters: Chapter[] = [
   ...databricksPart2Chapters,
 ];
 
+// Active Python 3.12+ track (legacy tracks kept hidden in src/data/python)
 export const allPythonChapters: Chapter[] = [
-  ...pythonPart1Chapters,
-  ...pythonPart2Chapters,
-  ...pythonPart3Chapters,
+  ...python3Part1Chapters,
+  ...python3Part2Chapters,
 ];
 
 export const allChapters: Chapter[] = [

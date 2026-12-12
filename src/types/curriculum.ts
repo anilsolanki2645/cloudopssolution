@@ -108,7 +108,10 @@ export type PostgresVisualId =
   | 'sf-zero-copy'
   | 'dbx-medallion'
   | 'dbx-delta-log'
-  | 'dbx-spark-shuffle';
+  | 'dbx-spark-shuffle'
+  | 'py-mutability'
+  | 'py-legb'
+  | 'py-concurrency';
 
 export interface Topic {
   id: string;

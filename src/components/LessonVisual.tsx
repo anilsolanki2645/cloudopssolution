@@ -39,6 +39,7 @@ import { OracleArchVisual, OraclePackageVisual, OracleVsAllVisual } from './Orac
 import { MssqlApplyVisual, MssqlFourWayVisual, MssqlTempVisual } from './SqlServerVisual';
 import { SnowflakeArchVisual, SnowflakeCacheVisual, SnowflakeZeroCopyVisual } from './SnowflakeVisual';
 import { DbxDeltaLogVisual, DbxMedallionVisual, DbxSparkShuffleVisual } from './DatabricksVisual';
+import { PyConcurrencyVisual, PyLegbVisual, PyMutabilityVisual } from './PythonVisual';
 
 export function LessonVisual({ visualId }: { visualId: PostgresVisualId }) {
   switch (visualId) {
@@ -134,6 +135,12 @@ export function LessonVisual({ visualId }: { visualId: PostgresVisualId }) {
       return <DbxDeltaLogVisual />;
     case 'dbx-spark-shuffle':
       return <DbxSparkShuffleVisual />;
+    case 'py-mutability':
+      return <PyMutabilityVisual />;
+    case 'py-legb':
+      return <PyLegbVisual />;
+    case 'py-concurrency':
+      return <PyConcurrencyVisual />;
     default:
       return null;
   }
