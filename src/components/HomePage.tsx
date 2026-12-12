@@ -1,6 +1,7 @@
 import { Database, Sparkles } from 'lucide-react';
 import type { Chapter, TrackId } from '../types/curriculum';
 import type { CareerPathId, GamificationState } from '../utils/gamification';
+import { PostgresVisuals } from './PostgresVisuals';
 
 interface HomePageProps {
   chapters: Chapter[];
@@ -44,6 +45,8 @@ export function HomePage({ onOpenTrack }: HomePageProps) {
           </button>
         </div>
       </section>
+
+      <PostgresVisuals />
     </main>
   );
 }
