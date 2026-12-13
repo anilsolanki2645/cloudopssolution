@@ -40,7 +40,7 @@ export function Footer({ onNavigateHome, onSelectTrack, onOpenLegal, onOpenPract
             <img
               src="/logo.png"
               alt="CloudOpsSolution logo"
-              style={{ width: 32, height: 32, borderRadius: 8, objectFit: 'contain', background: '#0b1120', padding: 2 }}
+              style={{ width: 34, height: 34, objectFit: 'contain' }}
             />
             <span>CloudOpsSolution</span>
           </div>
