@@ -131,13 +131,13 @@ button {
 }
 
 .navbar-inner {
-  max-width: 1560px;
+  max-width: 1280px;
   margin: 0 auto;
-  padding: 0.6rem 1rem;
+  padding: 0.65rem 1.25rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.65rem;
+  gap: 1rem;
 }
 
 .brand-btn {
@@ -191,24 +191,50 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.12rem;
-  flex-wrap: wrap;
+  gap: 0.35rem;
+  flex-wrap: nowrap;
 }
 
 .nav-tab {
   display: inline-flex;
   align-items: center;
-  gap: 0.28rem;
-  padding: 0.36rem 0.52rem;
+  gap: 0.4rem;
+  padding: 0.45rem 0.85rem;
   border-radius: 999px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 0.79rem;
+  font-size: 0.86rem;
   font-weight: 600;
   white-space: nowrap;
   flex-shrink: 0;
   transition: all 0.16s ease;
+}
+
+.nav-count-badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 0.08rem 0.42rem;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  line-height: 1.3;
+}
+
+.nav-tab.active .nav-count-badge {
+  background: color-mix(in srgb, var(--brand) 20%, transparent);
+  color: var(--brand);
+  border-color: color-mix(in srgb, var(--brand) 35%, transparent);
+}
+
+.tracks-dropdown-header {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  padding: 0 0.25rem 0.5rem;
 }
 
 .tracks-dropdown-wrap {
@@ -270,7 +296,10 @@ button {
 }
 
 .tracks-dropdown-label {
-  font-size: 0.83rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.84rem;
   font-weight: 700;
 }
 

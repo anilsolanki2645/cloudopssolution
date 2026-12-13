@@ -1,7 +1,59 @@
-import { Cloud, Code2, Cpu, Database, Flame, Globe, HardDrive, Home, Layers, Moon, Server, Sparkles, Sun, Terminal } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  ChevronDown,
+  Cloud,
+  Code2,
+  Cpu,
+  Database,
+  Flame,
+  Globe,
+  HardDrive,
+  Home,
+  Layers,
+  Moon,
+  Server,
+  Sparkles,
+  Sun,
+  Terminal,
+} from 'lucide-react';
 import type { TrackId } from '../types/curriculum';
 
 export type ActiveView = 'home' | 'track' | 'labs' | 'tutorials' | 'practice' | 'legal';
+
+interface TrackMenuItem {
+  id: TrackId;
+  label: string;
+  meta: string;
+  icon: typeof Database;
+}
+
+const DB_TRACKS: TrackMenuItem[] = [
+  { id: 'sql', label: 'PostgreSQL', meta: '28 lessons · 84 topics', icon: Database },
+  { id: 'mysql', label: 'MySQL 8.x', meta: '12 lessons · 36 topics', icon: Server },
+  { id: 'oracle', label: 'Oracle 19c/23ai', meta: '12 lessons · 36 topics', icon: Cpu },
+  { id: 'sqlserver', label: 'SQL Server', meta: '12 lessons · 36 topics', icon: HardDrive },
+  { id: 'dbms', label: 'DBMS Internals', meta: '15 lessons · 45 topics', icon: Layers },
+];
+
+const CLOUD_TRACKS: TrackMenuItem[] = [
+  { id: 'snowflake', label: 'Snowflake', meta: '12 lessons · 36 topics', icon: Cloud },
+  { id: 'databricks', label: 'Databricks', meta: '12 lessons · 36 topics', icon: Sparkles },
+  { id: 'aws', label: 'AWS Cloud & DE', meta: '12 lessons · 36 topics', icon: Flame },
+  { id: 'azure', label: 'Microsoft Azure', meta: '12 lessons · 36 topics', icon: Globe },
+];
+
+const ALL_MOBILE_TRACKS: { id: TrackId; label: string }[] = [
+  { id: 'sql', label: 'PostgreSQL' },
+  { id: 'mysql', label: 'MySQL' },
+  { id: 'oracle', label: 'Oracle' },
+  { id: 'sqlserver', label: 'SQL Server' },
+  { id: 'snowflake', label: 'Snowflake' },
+  { id: 'databricks', label: 'Databricks' },
+  { id: 'aws', label: 'AWS' },
+  { id: 'azure', label: 'Azure' },
+  { id: 'python', label: 'Python' },
+  { id: 'dbms', label: 'DBMS' },
+];
 
 interface NavbarProps {
   activeView: ActiveView;
@@ -31,10 +83,45 @@ export function Navbar({
   theme,
   onToggleTheme,
 }: NavbarProps) {
+  const [openMenu, setOpenMenu] = useState<'db' | 'cloud' | null>(null);
+  const navRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (navRef.current && !navRef.current.contains(event.target as Node)) {
+        setOpenMenu(null);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpenMenu(null);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
+
+  const isDbActive = activeView === 'track' && DB_TRACKS.some((t) => t.id === activeTrack);
+  const isCloudActive = activeView === 'track' && CLOUD_TRACKS.some((t) => t.id === activeTrack);
+
+  const handleSelectTrack = (id: TrackId) => {
+    setOpenMenu(null);
+    onSelectTrack(id);
+  };
+
   return (
     <header className="navbar">
       <div className="navbar-inner">
-        <button type="button" className="brand-btn" onClick={onNavigateHome}>
+        <button
+          type="button"
+          className="brand-btn"
+          onClick={() => {
+            setOpenMenu(null);
+            onNavigateHome();
+          }}
+        >
           <span className="brand-icon">
             <img src="/logo.png" alt="CloudOpsSolution logo" className="brand-logo-img" />
           </span>
@@ -44,102 +131,131 @@ export function Navbar({
           </span>
         </button>
 
-        <nav className="nav-links" aria-label="Primary navigation">
+        <nav className="nav-links" aria-label="Primary navigation" ref={navRef}>
           <button
             type="button"
             className={`nav-tab ${activeView === 'home' ? 'active' : ''}`}
-            onClick={onNavigateHome}
+            onClick={() => {
+              setOpenMenu(null);
+              onNavigateHome();
+            }}
           >
             <Home size={15} />
             Home
           </button>
-          <button
-            type="button"
-            className={`nav-tab ${activeView === 'track' && activeTrack === 'sql' ? 'active' : ''}`}
-            onClick={() => onSelectTrack('sql')}
-          >
-            <Database size={15} />
-            PostgreSQL
-          </button>
-          <button
-            type="button"
-            className={`nav-tab ${activeView === 'track' && activeTrack === 'mysql' ? 'active' : ''}`}
-            onClick={() => onSelectTrack('mysql')}
-          >
-            <Server size={15} />
-            MySQL
-          </button>
-          <button
-            type="button"
-            className={`nav-tab ${activeView === 'track' && activeTrack === 'oracle' ? 'active' : ''}`}
-            onClick={() => onSelectTrack('oracle')}
-          >
-            <Cpu size={15} />
-            Oracle
-          </button>
-          <button
-            type="button"
-            className={`nav-tab ${activeView === 'track' && activeTrack === 'sqlserver' ? 'active' : ''}`}
-            onClick={() => onSelectTrack('sqlserver')}
-          >
-            <HardDrive size={15} />
-            SQL Server
-          </button>
-          <button
-            type="button"
-            className={`nav-tab ${activeView === 'track' && activeTrack === 'snowflake' ? 'active' : ''}`}
-            onClick={() => onSelectTrack('snowflake')}
-          >
-            <Cloud size={15} />
-            Snowflake
-          </button>
-          <button
-            type="button"
-            className={`nav-tab ${activeView === 'track' && activeTrack === 'databricks' ? 'active' : ''}`}
-            onClick={() => onSelectTrack('databricks')}
-          >
-            <Sparkles size={15} />
-            Databricks
-          </button>
-          <button
-            type="button"
-            className={`nav-tab ${activeView === 'track' && activeTrack === 'aws' ? 'active' : ''}`}
-            onClick={() => onSelectTrack('aws')}
-          >
-            <Flame size={15} />
-            AWS
-          </button>
-          <button
-            type="button"
-            className={`nav-tab ${activeView === 'track' && activeTrack === 'azure' ? 'active' : ''}`}
-            onClick={() => onSelectTrack('azure')}
-          >
-            <Globe size={15} />
-            Azure
-          </button>
+
+          <div className="tracks-dropdown-wrap">
+            <button
+              type="button"
+              className={`nav-tab ${isDbActive || openMenu === 'db' ? 'active' : ''}`}
+              aria-expanded={openMenu === 'db'}
+              aria-haspopup="menu"
+              onClick={() => setOpenMenu((prev) => (prev === 'db' ? null : 'db'))}
+            >
+              <Database size={15} />
+              Databases
+              <ChevronDown
+                size={14}
+                style={{
+                  transform: openMenu === 'db' ? 'rotate(180deg)' : 'none',
+                  transition: 'transform 0.16s ease',
+                }}
+              />
+            </button>
+
+            {openMenu === 'db' && (
+              <div className="tracks-dropdown-menu" role="menu">
+                <div className="tracks-dropdown-header">SQL &amp; Database Engines</div>
+                <div className="tracks-dropdown-grid">
+                  {DB_TRACKS.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="menuitem"
+                        className={`tracks-dropdown-item ${activeView === 'track' && activeTrack === item.id ? 'active' : ''}`}
+                        onClick={() => handleSelectTrack(item.id)}
+                      >
+                        <span className="tracks-dropdown-label">
+                          <Icon size={14} />
+                          {item.label}
+                        </span>
+                        <span className="tracks-dropdown-group">{item.meta}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="tracks-dropdown-wrap">
+            <button
+              type="button"
+              className={`nav-tab ${isCloudActive || openMenu === 'cloud' ? 'active' : ''}`}
+              aria-expanded={openMenu === 'cloud'}
+              aria-haspopup="menu"
+              onClick={() => setOpenMenu((prev) => (prev === 'cloud' ? null : 'cloud'))}
+            >
+              <Cloud size={15} />
+              Cloud &amp; Data
+              <ChevronDown
+                size={14}
+                style={{
+                  transform: openMenu === 'cloud' ? 'rotate(180deg)' : 'none',
+                  transition: 'transform 0.16s ease',
+                }}
+              />
+            </button>
+
+            {openMenu === 'cloud' && (
+              <div className="tracks-dropdown-menu" role="menu">
+                <div className="tracks-dropdown-header">Cloud Platforms &amp; Warehouses</div>
+                <div className="tracks-dropdown-grid">
+                  {CLOUD_TRACKS.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="menuitem"
+                        className={`tracks-dropdown-item ${activeView === 'track' && activeTrack === item.id ? 'active' : ''}`}
+                        onClick={() => handleSelectTrack(item.id)}
+                      >
+                        <span className="tracks-dropdown-label">
+                          <Icon size={14} />
+                          {item.label}
+                        </span>
+                        <span className="tracks-dropdown-group">{item.meta}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
           <button
             type="button"
             className={`nav-tab ${activeView === 'track' && activeTrack === 'python' ? 'active' : ''}`}
-            onClick={() => onSelectTrack('python')}
+            onClick={() => handleSelectTrack('python')}
           >
             <Terminal size={15} />
             Python
           </button>
-          <button
-            type="button"
-            className={`nav-tab ${activeView === 'track' && activeTrack === 'dbms' ? 'active' : ''}`}
-            onClick={() => onSelectTrack('dbms')}
-          >
-            <Layers size={15} />
-            DBMS
-          </button>
+
           <button
             type="button"
             className={`nav-tab ${activeView === 'practice' ? 'active' : ''}`}
-            onClick={onOpenPractice}
+            onClick={() => {
+              setOpenMenu(null);
+              onOpenPractice();
+            }}
           >
             <Code2 size={15} />
             Practice
+            <span className="nav-count-badge">80</span>
           </button>
         </nav>
 
@@ -165,76 +281,16 @@ export function Navbar({
         >
           Home
         </button>
-        <button
-          type="button"
-          className={`nav-tab ${activeView === 'track' && activeTrack === 'sql' ? 'active' : ''}`}
-          onClick={() => onSelectTrack('sql')}
-        >
-          PostgreSQL
-        </button>
-        <button
-          type="button"
-          className={`nav-tab ${activeView === 'track' && activeTrack === 'mysql' ? 'active' : ''}`}
-          onClick={() => onSelectTrack('mysql')}
-        >
-          MySQL
-        </button>
-        <button
-          type="button"
-          className={`nav-tab ${activeView === 'track' && activeTrack === 'oracle' ? 'active' : ''}`}
-          onClick={() => onSelectTrack('oracle')}
-        >
-          Oracle
-        </button>
-        <button
-          type="button"
-          className={`nav-tab ${activeView === 'track' && activeTrack === 'sqlserver' ? 'active' : ''}`}
-          onClick={() => onSelectTrack('sqlserver')}
-        >
-          SQL Server
-        </button>
-        <button
-          type="button"
-          className={`nav-tab ${activeView === 'track' && activeTrack === 'snowflake' ? 'active' : ''}`}
-          onClick={() => onSelectTrack('snowflake')}
-        >
-          Snowflake
-        </button>
-        <button
-          type="button"
-          className={`nav-tab ${activeView === 'track' && activeTrack === 'databricks' ? 'active' : ''}`}
-          onClick={() => onSelectTrack('databricks')}
-        >
-          Databricks
-        </button>
-        <button
-          type="button"
-          className={`nav-tab ${activeView === 'track' && activeTrack === 'aws' ? 'active' : ''}`}
-          onClick={() => onSelectTrack('aws')}
-        >
-          AWS
-        </button>
-        <button
-          type="button"
-          className={`nav-tab ${activeView === 'track' && activeTrack === 'azure' ? 'active' : ''}`}
-          onClick={() => onSelectTrack('azure')}
-        >
-          Azure
-        </button>
-        <button
-          type="button"
-          className={`nav-tab ${activeView === 'track' && activeTrack === 'python' ? 'active' : ''}`}
-          onClick={() => onSelectTrack('python')}
-        >
-          Python
-        </button>
-        <button
-          type="button"
-          className={`nav-tab ${activeView === 'track' && activeTrack === 'dbms' ? 'active' : ''}`}
-          onClick={() => onSelectTrack('dbms')}
-        >
-          DBMS
-        </button>
+        {ALL_MOBILE_TRACKS.map((track) => (
+          <button
+            key={track.id}
+            type="button"
+            className={`nav-tab ${activeView === 'track' && activeTrack === track.id ? 'active' : ''}`}
+            onClick={() => onSelectTrack(track.id)}
+          >
+            {track.label}
+          </button>
+        ))}
         <button
           type="button"
           className={`nav-tab ${activeView === 'practice' ? 'active' : ''}`}

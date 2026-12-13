@@ -144,22 +144,27 @@ export function PgDbmsPractice() {
       </header>
 
       {/* Filters & Search */}
-      <div className="lv-card" style={{ marginTop: 0, marginBottom: '1.25rem' }}>
+      <div className="lv-card" style={{ marginTop: 0, marginBottom: '1.25rem', padding: '0.9rem 1.05rem' }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'center' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.7rem', alignItems: 'center' }}>
             {tab === 'qa' && (
               <>
-                <div className="lv-pill-row" style={{ marginBottom: 0 }}>
-                  {(['All', 'PostgreSQL', 'DBMS'] as const).map((t) => (
-                    <button
-                      key={t}
-                      type="button"
-                      className={`pg-step-pill ${trackFilter === t ? 'active' : ''}`}
-                      onClick={() => setTrackFilter(t)}
-                    >
-                      {t}
-                    </button>
-                  ))}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)' }}>
+                    Track
+                  </span>
+                  <div className="lv-pill-row" style={{ marginBottom: 0 }}>
+                    {(['All', 'PostgreSQL', 'DBMS'] as const).map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        className={`pg-step-pill ${trackFilter === t ? 'active' : ''}`}
+                        onClick={() => setTrackFilter(t)}
+                      >
+                        {t}
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 <span
                   aria-hidden="true"
@@ -167,21 +172,26 @@ export function PgDbmsPractice() {
                 />
               </>
             )}
-            <div className="lv-pill-row" style={{ marginBottom: 0 }}>
-              {(['All', 'Beginner', 'Intermediate', 'Advanced'] as const).map((d) => (
-                <button
-                  key={d}
-                  type="button"
-                  className={`pg-step-pill ${diffFilter === d ? 'done' : ''}`}
-                  onClick={() => setDiffFilter(d)}
-                >
-                  {d}
-                </button>
-              ))}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-muted)' }}>
+                Level
+              </span>
+              <div className="lv-pill-row" style={{ marginBottom: 0 }}>
+                {(['All', 'Beginner', 'Intermediate', 'Advanced'] as const).map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    className={`pg-step-pill ${diffFilter === d ? 'done' : ''}`}
+                    onClick={() => setDiffFilter(d)}
+                  >
+                    {d}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
-          <div style={{ position: 'relative', flex: '1 1 220px', maxWidth: 320 }}>
+          <div style={{ position: 'relative', flex: '1 1 220px', maxWidth: 300 }}>
             <Search size={15} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
             <input
               type="search"
@@ -200,6 +210,27 @@ export function PgDbmsPractice() {
             />
           </div>
         </div>
+
+        {(search.trim() !== '' || diffFilter !== 'All' || (tab === 'qa' && trackFilter !== 'All')) && (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '0.65rem', paddingTop: '0.6rem', borderTop: '1px solid var(--border)', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+            <span>
+              Showing <strong style={{ color: 'var(--text)' }}>{tab === 'qa' ? filteredQas.length : filteredSql.length}</strong> of{' '}
+              {tab === 'qa' ? INTERVIEW_QAS.length : SQL_CHALLENGES.length}
+            </span>
+            <button
+              type="button"
+              className="pg-step-pill"
+              style={{ padding: '0.22rem 0.6rem', fontSize: '0.74rem' }}
+              onClick={() => {
+                setTrackFilter('All');
+                setDiffFilter('All');
+                setSearch('');
+              }}
+            >
+              Reset filters
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Q&A List */}
