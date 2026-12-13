@@ -757,7 +757,7 @@ with DAG(
     "DatabaseName": "bytebite_curated",
     "TableName": "customers",
     "Name": "east_no_pii",
-    "RowFilter": { "FilterExpression": "region = '\''us-east'\''" },
+    "RowFilter": { "FilterExpression": "region = 'us-east'" },
     "ColumnNames": ["customer_id", "region", "loyalty_tier", "signup_date"]
   }'`,
                 expectedOutput: `DataCellsFilter 'east_no_pii' created on bytebite_curated.customers.`,
