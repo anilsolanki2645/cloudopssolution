@@ -1,4 +1,4 @@
-import { Cloud, Code2, Cpu, Database, Flame, HardDrive, Layers, Server, Sparkles, Terminal } from 'lucide-react';
+import { Cloud, Code2, Cpu, Database, Flame, Globe, HardDrive, Layers, Server, Sparkles, Terminal } from 'lucide-react';
 import type { TrackId } from '../types/curriculum';
 import type { LegalPageId } from './LegalPages';
 
@@ -80,6 +80,10 @@ export function Footer({ onNavigateHome, onSelectTrack, onOpenLegal, onOpenPract
           <button type="button" className="preset-chip" onClick={() => onSelectTrack('aws')}>
             <Flame size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
             AWS
+          </button>
+          <button type="button" className="preset-chip" onClick={() => onSelectTrack('azure')}>
+            <Globe size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+            Azure
           </button>
           <button type="button" className="preset-chip" onClick={() => onSelectTrack('python')}>
             <Terminal size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />

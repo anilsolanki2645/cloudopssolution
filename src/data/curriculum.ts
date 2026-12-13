@@ -32,6 +32,8 @@ import { databricksPart1Chapters } from './databricks/databricksPart1';
 import { databricksPart2Chapters } from './databricks/databricksPart2';
 import { awsPart1Chapters } from './aws/awsPart1';
 import { awsPart2Chapters } from './aws/awsPart2';
+import { azurePart1Chapters } from './azure/azurePart1';
+import { azurePart2Chapters } from './azure/azurePart2';
 import { python3Part1Chapters } from './python3/pythonPart1';
 import { python3Part2Chapters } from './python3/pythonPart2';
 
@@ -80,6 +82,11 @@ export const allAwsChapters: Chapter[] = [
   ...awsPart2Chapters,
 ];
 
+export const allAzureChapters: Chapter[] = [
+  ...azurePart1Chapters,
+  ...azurePart2Chapters,
+];
+
 // Active Python 3.12+ track (legacy tracks kept hidden in src/data/python)
 export const allPythonChapters: Chapter[] = [
   ...python3Part1Chapters,
@@ -107,6 +114,7 @@ export const allChapters: Chapter[] = [
   ...allSnowflakeChapters,
   ...allDatabricksChapters,
   ...allAwsChapters,
+  ...allAzureChapters,
   ...allDbmsChapters,
   ...allPythonChapters,
 ];

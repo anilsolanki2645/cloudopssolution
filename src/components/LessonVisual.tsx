@@ -41,6 +41,7 @@ import { SnowflakeArchVisual, SnowflakeCacheVisual, SnowflakeZeroCopyVisual } fr
 import { DbxDeltaLogVisual, DbxMedallionVisual, DbxSparkShuffleVisual } from './DatabricksVisual';
 import { PyConcurrencyVisual, PyLegbVisual, PyMutabilityVisual } from './PythonVisual';
 import { AwsLakehouseVisual, AwsS3TierVisual, AwsVpcVisual } from './AwsVisual';
+import { AzureFabricVisual, AzureLakehouseVisual, AzureVsAwsVisual } from './AzureVisual';
 
 export function LessonVisual({ visualId }: { visualId: PostgresVisualId }) {
   switch (visualId) {
@@ -148,6 +149,12 @@ export function LessonVisual({ visualId }: { visualId: PostgresVisualId }) {
       return <AwsVpcVisual />;
     case 'aws-s3-tier':
       return <AwsS3TierVisual />;
+    case 'azure-lakehouse':
+      return <AzureLakehouseVisual />;
+    case 'azure-vs-aws':
+      return <AzureVsAwsVisual />;
+    case 'azure-fabric':
+      return <AzureFabricVisual />;
     default:
       return null;
   }

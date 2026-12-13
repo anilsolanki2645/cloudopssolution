@@ -1,4 +1,4 @@
-import { Cloud, Code2, Cpu, Database, Flame, HardDrive, Layers, Server, Sparkles, Terminal } from 'lucide-react';
+import { Cloud, Code2, Cpu, Database, Flame, Globe, HardDrive, Layers, Server, Sparkles, Terminal } from 'lucide-react';
 import type { Chapter, TrackId } from '../types/curriculum';
 import type { CareerPathId, GamificationState } from '../utils/gamification';
 import { PostgresVisuals } from './PostgresVisuals';
@@ -37,8 +37,8 @@ export function HomePage({ onOpenTrack, onOpenPractice }: HomePageProps) {
           <strong>PostgreSQL (84)</strong>, <strong>MySQL (36)</strong>,{' '}
           <strong>Oracle (36)</strong>, <strong>SQL Server (36)</strong>,{' '}
           <strong>Snowflake (36)</strong>, <strong>Databricks (36)</strong>,{' '}
-          <strong>AWS (36)</strong>, <strong>Python 3.12 (36)</strong>, and{' '}
-          <strong>DBMS Internals (45)</strong>.
+          <strong>AWS (36)</strong>, <strong>Azure (36)</strong>,{' '}
+          <strong>Python 3.12 (36)</strong>, and <strong>DBMS Internals (45)</strong>.
         </p>
 
         <div className="hero-cta-row" style={{ justifyContent: 'center' }}>
@@ -69,6 +69,10 @@ export function HomePage({ onOpenTrack, onOpenPractice }: HomePageProps) {
           <button type="button" className="btn-secondary" onClick={() => onOpenTrack('aws')}>
             <Flame size={17} />
             AWS (36)
+          </button>
+          <button type="button" className="btn-secondary" onClick={() => onOpenTrack('azure')}>
+            <Globe size={17} />
+            Azure (36)
           </button>
           <button type="button" className="btn-secondary" onClick={() => onOpenTrack('python')}>
             <Terminal size={17} />
