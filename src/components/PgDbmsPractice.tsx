@@ -145,28 +145,40 @@ export function PgDbmsPractice() {
 
       {/* Filters & Search */}
       <div className="lv-card" style={{ marginTop: 0, marginBottom: '1.25rem' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div className="lv-pill-row" style={{ marginBottom: 0 }}>
-            {tab === 'qa' && (['All', 'PostgreSQL', 'DBMS'] as const).map((t) => (
-              <button
-                key={t}
-                type="button"
-                className={`pg-step-pill ${trackFilter === t ? 'active' : ''}`}
-                onClick={() => setTrackFilter(t)}
-              >
-                {t}
-              </button>
-            ))}
-            {(['All', 'Beginner', 'Intermediate', 'Advanced'] as const).map((d) => (
-              <button
-                key={d}
-                type="button"
-                className={`pg-step-pill ${diffFilter === d ? 'done' : ''}`}
-                onClick={() => setDiffFilter(d)}
-              >
-                {d}
-              </button>
-            ))}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'center' }}>
+            {tab === 'qa' && (
+              <>
+                <div className="lv-pill-row" style={{ marginBottom: 0 }}>
+                  {(['All', 'PostgreSQL', 'DBMS'] as const).map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      className={`pg-step-pill ${trackFilter === t ? 'active' : ''}`}
+                      onClick={() => setTrackFilter(t)}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+                <span
+                  aria-hidden="true"
+                  style={{ width: 1, height: 22, background: 'var(--border-strong)', display: 'inline-block' }}
+                />
+              </>
+            )}
+            <div className="lv-pill-row" style={{ marginBottom: 0 }}>
+              {(['All', 'Beginner', 'Intermediate', 'Advanced'] as const).map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  className={`pg-step-pill ${diffFilter === d ? 'done' : ''}`}
+                  onClick={() => setDiffFilter(d)}
+                >
+                  {d}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div style={{ position: 'relative', flex: '1 1 220px', maxWidth: 320 }}>

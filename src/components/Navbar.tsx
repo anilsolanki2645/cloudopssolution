@@ -40,7 +40,7 @@ export function Navbar({
           </span>
           <span>
             <span className="brand-name">CloudOpsSolution</span>
-            <span className="brand-sub">Big 4 SQL &amp; DBMS Academy</span>
+            <span className="brand-sub">Data, Cloud &amp; SQL Academy</span>
           </span>
         </button>
 
