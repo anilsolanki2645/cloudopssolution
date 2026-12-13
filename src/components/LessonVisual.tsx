@@ -40,6 +40,7 @@ import { MssqlApplyVisual, MssqlFourWayVisual, MssqlTempVisual } from './SqlServ
 import { SnowflakeArchVisual, SnowflakeCacheVisual, SnowflakeZeroCopyVisual } from './SnowflakeVisual';
 import { DbxDeltaLogVisual, DbxMedallionVisual, DbxSparkShuffleVisual } from './DatabricksVisual';
 import { PyConcurrencyVisual, PyLegbVisual, PyMutabilityVisual } from './PythonVisual';
+import { AwsLakehouseVisual, AwsS3TierVisual, AwsVpcVisual } from './AwsVisual';
 
 export function LessonVisual({ visualId }: { visualId: PostgresVisualId }) {
   switch (visualId) {
@@ -141,6 +142,12 @@ export function LessonVisual({ visualId }: { visualId: PostgresVisualId }) {
       return <PyLegbVisual />;
     case 'py-concurrency':
       return <PyConcurrencyVisual />;
+    case 'aws-lakehouse':
+      return <AwsLakehouseVisual />;
+    case 'aws-vpc':
+      return <AwsVpcVisual />;
+    case 'aws-s3-tier':
+      return <AwsS3TierVisual />;
     default:
       return null;
   }

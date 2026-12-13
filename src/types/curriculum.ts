@@ -17,6 +17,7 @@ export type TrackId =
   | 'sqlserver'
   | 'snowflake'
   | 'databricks'
+  | 'aws'
   | 'dbms'
   | 'python'
   | 'linux';
@@ -111,7 +112,10 @@ export type PostgresVisualId =
   | 'dbx-spark-shuffle'
   | 'py-mutability'
   | 'py-legb'
-  | 'py-concurrency';
+  | 'py-concurrency'
+  | 'aws-lakehouse'
+  | 'aws-vpc'
+  | 'aws-s3-tier';
 
 export interface Topic {
   id: string;

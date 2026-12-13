@@ -1,4 +1,4 @@
-import { Cloud, Code2, Cpu, Database, HardDrive, Home, Layers, Moon, Server, Sparkles, Sun, Terminal } from 'lucide-react';
+import { Cloud, Code2, Cpu, Database, Flame, HardDrive, Home, Layers, Moon, Server, Sparkles, Sun, Terminal } from 'lucide-react';
 import type { TrackId } from '../types/curriculum';
 
 export type ActiveView = 'home' | 'track' | 'labs' | 'tutorials' | 'practice' | 'legal';
@@ -103,6 +103,14 @@ export function Navbar({
           </button>
           <button
             type="button"
+            className={`nav-tab ${activeView === 'track' && activeTrack === 'aws' ? 'active' : ''}`}
+            onClick={() => onSelectTrack('aws')}
+          >
+            <Flame size={15} />
+            AWS
+          </button>
+          <button
+            type="button"
             className={`nav-tab ${activeView === 'track' && activeTrack === 'python' ? 'active' : ''}`}
             onClick={() => onSelectTrack('python')}
           >
@@ -190,6 +198,13 @@ export function Navbar({
           onClick={() => onSelectTrack('databricks')}
         >
           Databricks
+        </button>
+        <button
+          type="button"
+          className={`nav-tab ${activeView === 'track' && activeTrack === 'aws' ? 'active' : ''}`}
+          onClick={() => onSelectTrack('aws')}
+        >
+          AWS
         </button>
         <button
           type="button"
