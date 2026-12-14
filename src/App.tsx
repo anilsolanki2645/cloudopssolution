@@ -5,6 +5,8 @@ import { TutorialReader } from './components/TutorialReader';
 import { SearchModal } from './components/SearchModal';
 import { Footer } from './components/Footer';
 import { LegalPages, type LegalPageId } from './components/LegalPages';
+import { RoadmapPage, type SavedLessonState } from './components/RoadmapPage';
+import { resolveRoadmapLesson, type RoadmapBranchId } from './data/roadmaps';
 
 const LiveLabs = lazy(() => import('./components/LiveLabs').then((m) => ({ default: m.LiveLabs })));
 const TutorialsHub = lazy(() => import('./components/TutorialsHub').then((m) => ({ default: m.TutorialsHub })));
@@ -12,6 +14,8 @@ const PracticeHub = lazy(() => import('./components/PgDbmsPractice').then((m) =>
 const FlashcardsModal = lazy(() => import('./components/FlashcardsModal').then((m) => ({ default: m.FlashcardsModal })));
 const CheatSheetsModal = lazy(() => import('./components/CheatSheetsModal').then((m) => ({ default: m.CheatSheetsModal })));
 const ProgressSyncModal = lazy(() => import('./components/ProgressSyncModal').then((m) => ({ default: m.ProgressSyncModal })));
+const SqlDebugLab = lazy(() => import('./components/SqlDebugLab').then((m) => ({ default: m.SqlDebugLab })));
+const DialectExplorer = lazy(() => import('./components/DialectExplorer').then((m) => ({ default: m.DialectExplorer })));
 import type { ProgressBackupPayload } from './components/ProgressSyncModal';
 import { trackPageView } from './utils/analytics';
 import { allChapters } from './data/curriculum';
@@ -28,6 +32,7 @@ import type { TrackId } from './types/curriculum';
 const STORAGE_PROGRESS_KEY = 'cloudopssolution_progress_v1';
 const STORAGE_BOOKMARKS_KEY = 'cloudopssolution_bookmarks_v1';
 const STORAGE_THEME_KEY = 'cloudopssolution_theme_v1';
+const STORAGE_LAST_LESSON_KEY = 'cloudopssolution_last_lesson_v1';
 
 export function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
@@ -65,6 +70,7 @@ export function App() {
   const [cheatSheetsOpen, setCheatSheetsOpen] = useState(false);
   const [progressSyncOpen, setProgressSyncOpen] = useState(false);
   const [tutorialId, setTutorialId] = useState<string | undefined>(undefined);
+  const [dialectCompId, setDialectCompId] = useState<string | undefined>(undefined);
   const [completedTutorials, setCompletedTutorials] = useState<Record<string, boolean>>(() => {
     try {
       const raw = localStorage.getItem('cloudopssolution_tutorials_v1');
@@ -88,6 +94,22 @@ export function App() {
   const [labPythonCode, setLabPythonCode] = useState('');
   const [labKey, setLabKey] = useState(0);
   const [legalPage, setLegalPage] = useState<LegalPageId>('about');
+  const [lastLesson, setLastLesson] = useState<SavedLessonState | null>(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_LAST_LESSON_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as SavedLessonState;
+      const check = resolveRoadmapLesson(parsed, allChapters);
+      return check.valid ? parsed : null;
+    } catch {
+      return null;
+    }
+  });
+  const [roadmapOrigin, setRoadmapOrigin] = useState<{
+    branchId: RoadmapBranchId;
+    expandedSqlGroup: boolean;
+    scrollY: number;
+  } | null>(null);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -156,6 +178,28 @@ export function App() {
         setActiveView('practice');
         return;
       }
+      if (hash === 'debug-lab') {
+        setActiveView('debug-lab');
+        return;
+      }
+      if (hash === 'dialect-explorer' || hash.startsWith('dialect-explorer/')) {
+        const parts = hash.split('/');
+        setDialectCompId(parts[1] || undefined);
+        setActiveView('dialect-explorer');
+        return;
+      }
+      if (hash === 'roadmaps' || hash.startsWith('roadmaps/')) {
+        const parts = hash.split('/');
+        if (parts[1]) {
+          setRoadmapOrigin((prev) => ({
+            branchId: parts[1] as RoadmapBranchId,
+            expandedSqlGroup: prev?.expandedSqlGroup ?? false,
+            scrollY: prev?.scrollY ?? 0,
+          }));
+        }
+        setActiveView('roadmaps');
+        return;
+      }
       const parts = hash.split('/');
       if (parts[0] === 'labs') {
         setActiveView('labs');
@@ -164,32 +208,14 @@ export function App() {
       }
       if (parts[0] === 'track' && parts[1]) {
         const track = parts[1] as TrackId;
-        if (
-          track === 'cloud-de' ||
-          track === 'aws-de' ||
-          track === 'data-stack' ||
-          track === 'interview-design' ||
-          track === 'py-data' ||
-          track === 'cloud-net-ai' ||
-          track === 'projects-multicloud' ||
-          track === 'terraform-sre' ||
-          track === 'interview-arena' ||
-          track === 'data-quality-finops' ||
-          track === 'docker' ||
-          track === 'k8s' ||
-          track === 'sql' ||
-          track === 'python' ||
-          track === 'linux'
-        ) {
-          const trackChapters = allChapters.filter((c) => c.track === track);
-          const ch = trackChapters.find((c) => c.id === parts[2]) ?? trackChapters[0];
-          if (ch) {
-            const tp = ch.topics.find((t) => t.id === parts[3]) ?? ch.topics[0];
-            setActiveTrack(track);
-            setActiveChapterId(ch.id);
-            setActiveTopicId(tp?.id ?? '');
-            setActiveView('track');
-          }
+        const trackChapters = allChapters.filter((c) => c.track === track);
+        const ch = trackChapters.find((c) => c.id === parts[2]) ?? trackChapters[0];
+        if (ch) {
+          const tp = ch.topics.find((t) => t.id === parts[3]) ?? ch.topics[0];
+          setActiveTrack(track);
+          setActiveChapterId(ch.id);
+          setActiveTopicId(tp?.id ?? '');
+          setActiveView('track');
         }
       }
     };
@@ -222,11 +248,49 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const saveLastLesson = (track: TrackId, chapterId: string, topicId: string) => {
+    const resolved = resolveRoadmapLesson({ track, chapterId, topicId }, allChapters);
+    if (!resolved.valid || !resolved.topicTitle) return;
+    const next: SavedLessonState = {
+      track,
+      chapterId,
+      topicId,
+      title: resolved.topicTitle,
+    };
+    setLastLesson(next);
+    try {
+      localStorage.setItem(STORAGE_LAST_LESSON_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const openRoadmaps = () => {
+    window.location.hash = 'roadmaps';
+    setActiveView('roadmaps');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const openDebugLab = () => {
+    window.location.hash = 'debug-lab';
+    setActiveView('debug-lab');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const openDialectExplorer = (comparisonId?: string) => {
+    window.location.hash = comparisonId ? `dialect-explorer/${comparisonId}` : 'dialect-explorer';
+    setDialectCompId(comparisonId);
+    setActiveView('dialect-explorer');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const openTrack = (track: TrackId) => {
     const list = allChapters.filter((c) => c.track === track);
     const firstCh = list[0];
     const firstTopic = firstCh?.topics[0];
     if (firstCh && firstTopic) {
+      setRoadmapOrigin(null);
+      saveLastLesson(track, firstCh.id, firstTopic.id);
       window.location.hash = `track/${track}/${firstCh.id}/${firstTopic.id}`;
       setActiveTrack(track);
       setActiveChapterId(firstCh.id);
@@ -236,11 +300,36 @@ export function App() {
   };
 
   const openTopic = (track: TrackId, chapterId: string, topicId: string) => {
+    setRoadmapOrigin(null);
+    saveLastLesson(track, chapterId, topicId);
     window.location.hash = `track/${track}/${chapterId}/${topicId}`;
     setActiveTrack(track);
     setActiveChapterId(chapterId);
     setActiveTopicId(topicId);
     setActiveView('track');
+  };
+
+  const openTopicFromRoadmap = (
+    track: TrackId,
+    chapterId: string,
+    topicId: string,
+    branchId: RoadmapBranchId,
+    expandedSqlGroup: boolean,
+    scrollY: number
+  ) => {
+    setRoadmapOrigin({ branchId, expandedSqlGroup, scrollY });
+    saveLastLesson(track, chapterId, topicId);
+    window.location.hash = `track/${track}/${chapterId}/${topicId}`;
+    setActiveTrack(track);
+    setActiveChapterId(chapterId);
+    setActiveTopicId(topicId);
+    setActiveView('track');
+  };
+
+  const backToRoadmap = () => {
+    const branch = roadmapOrigin?.branchId;
+    window.location.hash = branch ? `roadmaps/${branch}` : 'roadmaps';
+    setActiveView('roadmaps');
   };
 
   const openLabs = (tab: 'sql' | 'python' = 'sql') => {
@@ -346,6 +435,7 @@ export function App() {
         activeView={activeView}
         activeTrack={activeTrack}
         onNavigateHome={navigateHome}
+        onOpenRoadmaps={openRoadmaps}
         onSelectTrack={openTrack}
         onOpenLabs={openLabs}
         onOpenTutorials={() => openTutorials()}
@@ -370,15 +460,61 @@ export function App() {
             onToggleBookmark={toggleBookmark}
             gamification={gamification}
             totalXp={totalXp}
+            lastLesson={lastLesson}
             onSelectCareerPath={handleSelectCareerPath}
             onOpenFlashcards={() => setFlashcardsOpen(true)}
             onOpenCheatSheets={() => setCheatSheetsOpen(true)}
             onOpenTutorials={() => openTutorials()}
             onOpenPractice={openPractice}
+            onOpenRoadmaps={openRoadmaps}
+            onOpenDebugLab={openDebugLab}
+            onResumeLesson={() =>
+              lastLesson && openTopic(lastLesson.track, lastLesson.chapterId, lastLesson.topicId)
+            }
             onOpenTopic={openTopic}
             onOpenTrack={openTrack}
             onOpenLabs={openLabs}
           />
+        )}
+
+        {activeView === 'roadmaps' && (
+          <RoadmapPage
+            completedTopics={completedTopics}
+            lastLesson={lastLesson}
+            initialBranch={roadmapOrigin?.branchId ?? null}
+            initialExpandedSqlGroup={roadmapOrigin?.expandedSqlGroup ?? false}
+            initialScrollY={roadmapOrigin?.scrollY ?? 0}
+            onOpenLesson={openTopicFromRoadmap}
+            onOpenPractice={openPractice}
+            onOpenDebugLab={openDebugLab}
+          />
+        )}
+
+        {activeView === 'debug-lab' && (
+          <Suspense fallback={<div className="container">Loading SQL Debug Lab...</div>}>
+            <SqlDebugLab
+              onBackToLesson={() => openTopic('sql', 'pg-p2-ch9-joins', 'pg-joins-complete')}
+              onBackToPractice={openPractice}
+              onOpenRoadmaps={openRoadmaps}
+              onOpenAntiJoinLesson={() => openTopic('sql', 'pg-p2-ch9-joins', 'pg-joins-antijoin-traps')}
+            />
+          </Suspense>
+        )}
+
+        {activeView === 'dialect-explorer' && (
+          <Suspense fallback={<div className="container">Loading SQL Dialect Explorer...</div>}>
+            <DialectExplorer
+              key={dialectCompId ?? 'default'}
+              initialComparisonId={dialectCompId}
+              onSelectComparison={(id) => {
+                window.location.hash = `dialect-explorer/${id}`;
+                setDialectCompId(id);
+              }}
+              onOpenTopic={openTopic}
+              onBackToPractice={openPractice}
+              onOpenRoadmaps={openRoadmaps}
+            />
+          </Suspense>
         )}
 
         {activeView === 'track' && (
@@ -393,6 +529,9 @@ export function App() {
             onToggleComplete={toggleTopicComplete}
             onToggleBookmark={toggleBookmark}
             onRunInLab={handleRunInLab}
+            showBackToRoadmap={Boolean(roadmapOrigin)}
+            onBackToRoadmap={backToRoadmap}
+            onOpenDialectExplorer={openDialectExplorer}
           />
         )}
 
@@ -420,7 +559,10 @@ export function App() {
 
         {activeView === 'practice' && (
           <Suspense fallback={<div className="container">Loading Practice Pack...</div>}>
-            <PracticeHub />
+            <PracticeHub
+              onOpenDebugLab={openDebugLab}
+              onOpenDialectExplorer={openDialectExplorer}
+            />
           </Suspense>
         )}
 

@@ -199,7 +199,7 @@ const SEQ_CELLS = [4, 12, 18, 25, 31, 37, 40, 42, 55, 63, 71, 88];
 const TARGET_VAL = 42;
 const TARGET_INDEX = 7;
 
-export function PostgresVisuals() {
+export function PostgresVisuals({ onOpenDebugLab }: { onOpenDebugLab?: () => void }) {
   const [tab, setTab] = useState<VisualTab>('pipeline');
 
   // Pipeline state
@@ -585,6 +585,18 @@ export function PostgresVisuals() {
                     </tbody>
                   </table>
                 </div>
+                {onOpenDebugLab && (
+                  <div style={{ marginTop: '0.85rem', display: 'flex', justifyContent: 'flex-end' }}>
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      style={{ padding: '0.45rem 0.9rem', fontSize: '0.83rem' }}
+                      onClick={onOpenDebugLab}
+                    >
+                      Try the LEFT JOIN Debug Lab
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           </div>

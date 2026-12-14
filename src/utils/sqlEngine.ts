@@ -381,3 +381,52 @@ export async function listTablesWithCounts(): Promise<{ name: string; count: num
     return [];
   }
 }
+
+const DISALLOWED_SANDBOX_SQL = /\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|ATTACH|DETACH|PRAGMA|VACUUM|REPLACE)\b/i;
+
+/**
+ * Executes a bounded read-only SQL query against an isolated, disposable in-memory SQLite fixture.
+ * Always closes the temporary database so student edits never mutate shared state.
+ */
+export async function executeIsolatedFixtureQuery(
+  seedSql: string,
+  query: string
+): Promise<SqlExecutionResult> {
+  const trimmed = query.trim();
+  if (!trimmed) {
+    return { results: [], rowsModified: 0, error: 'Please enter a SELECT query before running.' };
+  }
+  if (trimmed.length > 4000) {
+    return { results: [], rowsModified: 0, error: 'Query exceeds the 4,000-character sandbox limit.' };
+  }
+  if (DISALLOWED_SANDBOX_SQL.test(trimmed)) {
+    return {
+      results: [],
+      rowsModified: 0,
+      error: 'Read-only sandbox: only SELECT / WITH queries are allowed against the synthetic fixture.',
+    };
+  }
+
+  let tempDb: SqlJsDatabase | null = null;
+  try {
+    const SQL = await getSqlModule();
+    tempDb = new SQL.Database();
+    tempDb.run(seedSql);
+    const rawResults = tempDb.exec(trimmed);
+    const bounded = rawResults.map((res) => ({
+      columns: res.columns,
+      values: res.values.slice(0, 100),
+    }));
+    return { results: bounded, rowsModified: 0 };
+  } catch (err) {
+    return {
+      results: [],
+      rowsModified: 0,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  } finally {
+    if (tempDb) {
+      tempDb.close();
+    }
+  }
+}

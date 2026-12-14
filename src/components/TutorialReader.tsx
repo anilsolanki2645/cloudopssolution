@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  ArrowLeft,
   ChevronDown,
   ChevronRight,
   CheckCircle2,
@@ -23,6 +24,7 @@ import {
   Table as TableIcon,
 } from 'lucide-react';
 import type { Chapter, CodeBlock, PencilQuiz, TrackId } from '../types/curriculum';
+import { DIALECT_COMPARISONS } from '../data/dialectExplorer';
 import { LessonVisual } from './LessonVisual';
 
 interface TutorialReaderProps {
@@ -36,6 +38,9 @@ interface TutorialReaderProps {
   onToggleComplete: (key: string) => void;
   onToggleBookmark?: (key: string) => void;
   onRunInLab: (lang: 'sql' | 'python', code: string) => void;
+  showBackToRoadmap?: boolean;
+  onBackToRoadmap?: () => void;
+  onOpenDialectExplorer?: (comparisonId: string) => void;
 }
 
 function renderFormattedText(text: string) {
@@ -199,6 +204,9 @@ export function TutorialReader({
   onToggleComplete,
   onToggleBookmark,
   onRunInLab,
+  showBackToRoadmap = false,
+  onBackToRoadmap,
+  onOpenDialectExplorer,
 }: TutorialReaderProps) {
   const [expandedChapters, setExpandedChapters] = useState<Record<string, boolean>>({});
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -251,34 +259,26 @@ export function TutorialReader({
 
   const trackTitle =
     track === 'sql'
-      ? 'SQL Mastery Track'
-      : track === 'python'
-        ? 'Python 3 Mastery Track'
-        : track === 'linux'
-          ? 'Linux, Bash & Automation Scripting'
-          : track === 'aws-de'
-            ? 'AWS Data Engineering Track'
-            : track === 'data-stack'
-              ? 'PySpark, Airflow, dbt, Lakehouse & Git'
-              : track === 'interview-design'
-                ? 'Data Modeling, Kafka, System Design & Interview Prep'
-                : track === 'py-data'
-                  ? 'Python for Data Eng: pandas, boto3, FastAPI & pytest'
-                  : track === 'cloud-net-ai'
-                    ? 'Cloud Networking (VPC), Observability & GenAI RAG'
-                    : track === 'projects-multicloud'
-                      ? 'Multi-Cloud (Azure/GCP) & Capstone Projects'
-                      : track === 'terraform-sre'
-                        ? 'Terraform, GitOps, Observability & SRE'
-                        : track === 'interview-arena'
-                          ? 'Interview Drills, Troubleshooting & Resume Playbook'
-                          : track === 'data-quality-finops'
-                            ? 'Data Quality, CDC, FinOps & DevSecOps'
-                            : track === 'docker'
-                  ? 'Docker & Containers (Basic to Advanced)'
-                  : track === 'k8s'
-                    ? 'Kubernetes, CI/CD & Terraform'
-                    : 'Cloud & Data Engineering';
+      ? 'PostgreSQL Mastery Track'
+      : track === 'mysql'
+        ? 'MySQL 8.x Track'
+        : track === 'oracle'
+          ? 'Oracle 19c / 23ai Track'
+          : track === 'sqlserver'
+            ? 'SQL Server (T-SQL) Track'
+            : track === 'snowflake'
+              ? 'Snowflake Data Cloud Track'
+              : track === 'databricks'
+                ? 'Databricks Lakehouse Track'
+                : track === 'aws'
+                  ? 'AWS Cloud & Data Engineering'
+                  : track === 'azure'
+                    ? 'Microsoft Azure & Fabric Track'
+                    : track === 'dbms'
+                      ? 'DBMS Internals & Algorithms'
+                      : track === 'python'
+                        ? 'Python 3.12+ Mastery Track'
+                        : 'Cloud & Data Engineering';
 
   const toggleChapter = (id: string) => {
     setExpandedChapters((prev) => {
@@ -388,6 +388,39 @@ export function TutorialReader({
 
       {/* Main Lesson Content */}
       <article className="lesson-main">
+        {showBackToRoadmap && onBackToRoadmap && (
+          <div className="rm-back-banner">
+            <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text)' }}>
+              Opened from Learning Roadmap
+            </span>
+            <button type="button" className="pg-step-pill active" onClick={onBackToRoadmap}>
+              <ArrowLeft size={14} />
+              Back to roadmap
+            </button>
+          </div>
+        )}
+        {(() => {
+          const matchingComparison = onOpenDialectExplorer
+            ? DIALECT_COMPARISONS.find((comp) =>
+                comp.relatedTopics.some((rt) => rt.track === track && rt.topicId === activeTopic.id)
+              )
+            : undefined;
+          if (!matchingComparison) return null;
+          return (
+            <div className="rm-back-banner" style={{ marginBottom: '0.85rem' }}>
+              <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text)' }}>
+                Compare this pattern in PostgreSQL vs. SQL Server: <strong>{matchingComparison.title}</strong>
+              </span>
+              <button
+                type="button"
+                className="pg-step-pill active"
+                onClick={() => onOpenDialectExplorer?.(matchingComparison.id)}
+              >
+                Open SQL Dialect Explorer
+              </button>
+            </div>
+          );
+        })()}
         <div className="lesson-breadcrumb">
           <button
             type="button"

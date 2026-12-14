@@ -3,6 +3,7 @@ import {
   ChevronDown,
   Cloud,
   Code2,
+  Compass,
   Cpu,
   Database,
   Flame,
@@ -18,7 +19,7 @@ import {
 } from 'lucide-react';
 import type { TrackId } from '../types/curriculum';
 
-export type ActiveView = 'home' | 'track' | 'labs' | 'tutorials' | 'practice' | 'legal';
+export type ActiveView = 'home' | 'roadmaps' | 'debug-lab' | 'dialect-explorer' | 'track' | 'labs' | 'tutorials' | 'practice' | 'legal';
 
 interface TrackMenuItem {
   id: TrackId;
@@ -59,6 +60,7 @@ interface NavbarProps {
   activeView: ActiveView;
   activeTrack: TrackId;
   onNavigateHome: () => void;
+  onOpenRoadmaps: () => void;
   onSelectTrack: (track: TrackId) => void;
   onOpenLabs?: (tab?: 'sql' | 'python') => void;
   onOpenTutorials?: () => void;
@@ -78,6 +80,7 @@ export function Navbar({
   activeView,
   activeTrack,
   onNavigateHome,
+  onOpenRoadmaps,
   onSelectTrack,
   onOpenPractice,
   theme,
@@ -142,6 +145,18 @@ export function Navbar({
           >
             <Home size={15} />
             Home
+          </button>
+
+          <button
+            type="button"
+            className={`nav-tab ${activeView === 'roadmaps' ? 'active' : ''}`}
+            onClick={() => {
+              setOpenMenu(null);
+              onOpenRoadmaps();
+            }}
+          >
+            <Compass size={15} />
+            Roadmaps
           </button>
 
           <div className="tracks-dropdown-wrap">
@@ -280,6 +295,13 @@ export function Navbar({
           onClick={onNavigateHome}
         >
           Home
+        </button>
+        <button
+          type="button"
+          className={`nav-tab ${activeView === 'roadmaps' ? 'active' : ''}`}
+          onClick={onOpenRoadmaps}
+        >
+          Roadmaps
         </button>
         {ALL_MOBILE_TRACKS.map((track) => (
           <button

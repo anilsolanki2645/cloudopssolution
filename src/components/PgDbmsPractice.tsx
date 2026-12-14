@@ -20,7 +20,13 @@ import {
 const QA_STORAGE_KEY = 'cloudopssolution_pgdbms_qa_v1';
 const SQL_STORAGE_KEY = 'cloudopssolution_pgdbms_sql_v1';
 
-export function PgDbmsPractice() {
+export function PgDbmsPractice({
+  onOpenDebugLab,
+  onOpenDialectExplorer,
+}: {
+  onOpenDebugLab?: () => void;
+  onOpenDialectExplorer?: (comparisonId?: string) => void;
+}) {
   const [tab, setTab] = useState<'qa' | 'sql'>('qa');
   const [trackFilter, setTrackFilter] = useState<'All' | PracticeTrack>('All');
   const [diffFilter, setDiffFilter] = useState<'All' | PracticeDifficulty>('All');
@@ -140,6 +146,26 @@ export function PgDbmsPractice() {
             <Code2 size={15} style={{ verticalAlign: 'middle', marginRight: 6 }} />
             SQL Challenges ({sqlDoneCount}/{SQL_CHALLENGES.length})
           </button>
+          {onOpenDebugLab && (
+            <button
+              type="button"
+              className="pg-visual-tab"
+              onClick={onOpenDebugLab}
+            >
+              <Sparkles size={15} style={{ verticalAlign: 'middle', marginRight: 6 }} />
+              Debug Labs: The Customer Who Disappeared
+            </button>
+          )}
+          {onOpenDialectExplorer && (
+            <button
+              type="button"
+              className="pg-visual-tab"
+              onClick={() => onOpenDialectExplorer('top-n-orders')}
+            >
+              <Code2 size={15} style={{ verticalAlign: 'middle', marginRight: 6 }} />
+              SQL Dialect Explorer
+            </button>
+          )}
         </div>
       </header>
 
