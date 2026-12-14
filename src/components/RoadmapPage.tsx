@@ -1,14 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowRight,
   BookOpen,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
   Circle,
   Code2,
-  Compass,
   GitBranch,
+  Info,
   List,
   Minus,
   Plus,
@@ -64,6 +63,20 @@ interface MeasuredLine {
   d: string;
 }
 
+// Visual graph edges including the top Start Here fork
+interface GraphWire {
+  id: string;
+  from: string;
+  to: string;
+  type: RoadmapEdge['type'];
+}
+
+const TOP_FORK_WIRES: GraphWire[] = [
+  { id: 'w-start-py', from: 'rm-start-hub', to: 'py-variables', type: 'optional' },
+  { id: 'w-start-pg', from: 'rm-start-hub', to: 'pg-intro', type: 'prerequisite' },
+  { id: 'w-start-dbms', from: 'rm-start-hub', to: 'dbms-why', type: 'optional' },
+];
+
 export function RoadmapPage({
   completedTopics,
   lastLesson,
@@ -76,6 +89,7 @@ export function RoadmapPage({
 }: RoadmapPageProps) {
   const [trackFilter, setTrackFilter] = useState<TrackFilter>('all');
   const [viewMode, setViewMode] = useState<'map' | 'list'>('map');
+  const [legendOpen, setLegendOpen] = useState<boolean>(false);
   const [expandedSqlGroup, setExpandedSqlGroup] = useState<boolean>(initialExpandedSqlGroup);
   const [zoom, setZoom] = useState<number>(1);
   const [search, setSearch] = useState('');
@@ -85,7 +99,6 @@ export function RoadmapPage({
 
   const canvasRef = useRef<HTMLDivElement>(null);
 
-  // Restore scroll position / branch highlight when returning from a lesson
   useEffect(() => {
     if (initialScrollY > 0) {
       const timer = window.setTimeout(() => {
@@ -124,18 +137,12 @@ export function RoadmapPage({
     return ROADMAP_BRANCHES.filter((b) => b.trackGroup === trackFilter);
   }, [trackFilter]);
 
-  const visibleBranchIds = useMemo(
-    () => new Set(visibleBranches.map((b) => b.id)),
-    [visibleBranches]
-  );
+  const nodeById = useMemo(() => {
+    const map = new Map<string, RoadmapNode>();
+    for (const n of ROADMAP_NODES) map.set(n.id, n);
+    return map;
+  }, []);
 
-  const isNodeVisible = (node: RoadmapNode): boolean => {
-    if (!visibleBranchIds.has(node.branchId)) return false;
-    if (node.parentGroupId === 'pg-next-skills-group' && !expandedSqlGroup) return false;
-    return true;
-  };
-
-  // Search across roadmap nodes AND all curriculum lessons
   const searchResults = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return null;
@@ -150,7 +157,6 @@ export function RoadmapPage({
       chapterTitle: string;
       topicId: string;
       topicTitle: string;
-      subtitle?: string;
     }[] = [];
 
     for (const ch of allChapters) {
@@ -163,7 +169,6 @@ export function RoadmapPage({
             chapterTitle: ch.title,
             topicId: tp.id,
             topicTitle: tp.title,
-            subtitle: tp.subtitle,
           });
         }
         if (lessonHits.length >= 12) break;
@@ -174,11 +179,16 @@ export function RoadmapPage({
     return { nodeHits, lessonHits };
   }, [search]);
 
-  // Measure node positions to draw exact SVG connectors
+  // Measure node positions to draw real SVG connectors on both mobile and desktop
   useLayoutEffect(() => {
     if (viewMode !== 'map') return;
     const container = canvasRef.current;
     if (!container) return;
+
+    const allWires: GraphWire[] = [
+      ...TOP_FORK_WIRES,
+      ...ROADMAP_EDGES.map((e) => ({ id: e.id, from: e.from, to: e.to, type: e.type })),
+    ];
 
     const computeLines = () => {
       const containerRect = container.getBoundingClientRect();
@@ -186,7 +196,7 @@ export function RoadmapPage({
       const scale = zoom || 1;
       const nextLines: MeasuredLine[] = [];
 
-      for (const edge of ROADMAP_EDGES) {
+      for (const edge of allWires) {
         const fromEl = container.querySelector<HTMLElement>(`[data-node-id="${edge.from}"]`);
         const toEl = container.querySelector<HTMLElement>(`[data-node-id="${edge.to}"]`);
         if (!fromEl || !toEl) continue;
@@ -199,24 +209,8 @@ export function RoadmapPage({
         const x2 = (r2.left - containerRect.left + r2.width / 2) / scale;
         const y2 = (r2.top - containerRect.top) / scale;
 
-        // If target is roughly beside source (same row), connect horizontally
-        const sameBand = Math.abs(r1.top - r2.top) < 36;
-        let d: string;
-        if (sameBand) {
-          const sx = r1.left < r2.left
-            ? (r1.right - containerRect.left) / scale
-            : (r1.left - containerRect.left) / scale;
-          const sy = (r1.top - containerRect.top + r1.height / 2) / scale;
-          const tx = r1.left < r2.left
-            ? (r2.left - containerRect.left) / scale
-            : (r2.right - containerRect.left) / scale;
-          const ty = (r2.top - containerRect.top + r2.height / 2) / scale;
-          const mx = (sx + tx) / 2;
-          d = `M ${sx} ${sy} C ${mx} ${sy}, ${mx} ${ty}, ${tx} ${ty}`;
-        } else {
-          const my = (y1 + y2) / 2;
-          d = `M ${x1} ${y1} C ${x1} ${my}, ${x2} ${my}, ${x2} ${y2}`;
-        }
+        const my = (y1 + y2) / 2;
+        const d = `M ${x1} ${y1} C ${x1} ${my}, ${x2} ${my}, ${x2} ${y2}`;
 
         nextLines.push({
           id: edge.id,
@@ -271,16 +265,17 @@ export function RoadmapPage({
     }
   };
 
-  const renderNodeCard = (node: RoadmapNode) => {
+  /** Compact Map Node: short title + completion check ONLY (no description inside node) */
+  const renderCompactMapNode = (id: string, extraClass = '') => {
+    const node = nodeById.get(id);
+    if (!node) return null;
     const done = isNodeComplete(node);
     const resolved = node.lessonRef ? resolveRoadmapLesson(node.lessonRef) : { valid: false };
-  const isClickable = (node.lessonRef && resolved.valid) || node.actionView === 'practice' || node.actionView === 'capstone' || node.actionView === 'debug-lab';
-    const isRelatedHighlighted =
-      activeNodeId !== null &&
-      (activeNodeId === node.id ||
-        ROADMAP_EDGES.some(
-          (e) => (e.from === activeNodeId && e.to === node.id) || (e.to === activeNodeId && e.from === node.id)
-        ));
+    const isAction =
+      node.actionView === 'practice' ||
+      node.actionView === 'capstone' ||
+      node.actionView === 'debug-lab';
+    const isClickable = (node.lessonRef && resolved.valid) || isAction;
 
     if (node.kind === 'group') {
       const childCount = ROADMAP_NODES.filter((n) => n.parentGroupId === node.id).length;
@@ -288,18 +283,9 @@ export function RoadmapPage({
         <div
           key={node.id}
           data-node-id={node.id}
-          className={`rm-node rm-node-group ${expandedSqlGroup ? 'expanded' : ''} ${
-            isRelatedHighlighted ? 'highlighted' : ''
-          }`}
-          onMouseEnter={() => setActiveNodeId(node.id)}
-          onMouseLeave={() => setActiveNodeId(null)}
+          className={`rm-map-pill rm-map-group ${expandedSqlGroup ? 'expanded' : ''} ${extraClass}`}
         >
-          <div className="rm-node-top">
-            <span className="rm-kind-pill rm-kind-core">Group</span>
-            <span className="rm-node-track">{childCount} skills</span>
-          </div>
-          <h3 className="rm-node-title">{node.title}</h3>
-          <p className="rm-node-desc">{node.description}</p>
+          <span className="rm-map-pill-title">{node.title}</span>
           <button
             type="button"
             className="rm-expand-btn"
@@ -307,10 +293,10 @@ export function RoadmapPage({
             aria-controls="rm-sql-group-children"
             onClick={() => setExpandedSqlGroup((prev) => !prev)}
             onFocus={() => setActiveNodeId(node.id)}
-            onBlur={() => setActiveNodeId(null)}
+            onMouseEnter={() => setActiveNodeId(node.id)}
           >
-            {expandedSqlGroup ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-            {expandedSqlGroup ? `Collapse ${childCount} SQL skills` : `Expand ${childCount} SQL skills`}
+            {expandedSqlGroup ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+            {expandedSqlGroup ? 'Hide' : `Expand (${childCount})`}
           </button>
         </div>
       );
@@ -318,12 +304,9 @@ export function RoadmapPage({
 
     if (node.comingSoon || (node.lessonRef && !resolved.valid)) {
       return (
-        <div key={node.id} data-node-id={node.id} className="rm-node rm-node-disabled">
-          <div className="rm-node-top">
-            <span className="rm-kind-pill rm-kind-optional">Coming soon</span>
-          </div>
-          <h3 className="rm-node-title">{node.title}</h3>
-          <p className="rm-node-desc">{node.description}</p>
+        <div key={node.id} data-node-id={node.id} className={`rm-map-pill rm-map-disabled ${extraClass}`}>
+          <span className="rm-map-pill-title">{node.title}</span>
+          <span className="rm-map-soon">Soon</span>
         </div>
       );
     }
@@ -333,157 +316,103 @@ export function RoadmapPage({
         key={node.id}
         type="button"
         data-node-id={node.id}
-        className={`rm-node ${node.kind === 'core' ? 'rm-node-core' : 'rm-node-optional'} ${
-          done ? 'rm-node-done' : ''
-        } ${isRelatedHighlighted ? 'highlighted' : ''}`}
+        className={`rm-map-pill ${node.kind === 'core' ? 'rm-map-core' : 'rm-map-optional'} ${
+          done ? 'rm-map-done' : ''
+        } ${activeNodeId === node.id ? 'highlighted' : ''} ${extraClass}`}
         onClick={() => handleNodeActivate(node)}
         onMouseEnter={() => setActiveNodeId(node.id)}
-        onMouseLeave={() => setActiveNodeId(null)}
         onFocus={() => setActiveNodeId(node.id)}
-        onBlur={() => setActiveNodeId(null)}
         disabled={!isClickable}
       >
-        <div className="rm-node-top">
-          <span className={`rm-kind-pill ${node.kind === 'core' ? 'rm-kind-core' : 'rm-kind-optional'}`}>
-            {node.kind === 'core' ? 'Core' : 'Optional'}
-          </span>
-          <span className="rm-status-indicator" aria-label={done ? 'Completed' : 'Not completed'}>
-            {done ? (
-              <>
-                <CheckCircle2 size={14} aria-hidden="true" />
-                <span>Done</span>
-              </>
-            ) : (
-              <Circle size={14} aria-hidden="true" />
-            )}
-          </span>
-        </div>
-
-        <h3 className="rm-node-title">{node.title}</h3>
-        <p className="rm-node-desc">{node.description}</p>
-
-        <div className="rm-node-foot">
-          <span className="rm-node-cta">
-            {node.actionView === 'practice'
-              ? 'Open Practice Pack'
-              : node.actionView === 'debug-lab'
-                ? 'Try Debug Lab'
-                : node.actionView === 'capstone'
-                  ? 'Launch Local Lab'
-                  : 'Open Lesson'}
-            <ArrowRight size={13} aria-hidden="true" />
-          </span>
-          {node.reinforceHint && <span className="rm-node-hint">{node.reinforceHint}</span>}
-        </div>
+        <span className="rm-map-pill-icon" aria-label={done ? 'Completed' : 'Not completed'}>
+          {done ? (
+            <CheckCircle2 size={14} color="var(--success)" aria-hidden="true" />
+          ) : (
+            <Circle size={13} aria-hidden="true" />
+          )}
+        </span>
+        <span className="rm-map-pill-title">{node.title}</span>
       </button>
     );
   };
 
-  const renderBranchColumn = (branchId: RoadmapBranchId, extraClass = '') => {
-    const branch = ROADMAP_BRANCHES.find((b) => b.id === branchId);
-    if (!branch || !visibleBranchIds.has(branchId)) return null;
-    const nodes = ROADMAP_NODES.filter((n) => n.branchId === branchId && isNodeVisible(n));
-    const topNodes = nodes.filter((n) => !n.parentGroupId);
-    const groupChildren = nodes.filter((n) => n.parentGroupId === 'pg-next-skills-group');
-
-    return (
-      <section
-        key={branch.id}
-        id={`rm-branch-${branch.id}`}
-        className={`rm-branch-card ${initialBranch === branch.id ? 'rm-branch-focused' : ''} ${extraClass}`}
-        aria-labelledby={`branch-title-${branch.id}`}
-      >
-        <header className="rm-branch-head">
-          <h2 id={`branch-title-${branch.id}`} className="rm-branch-title">
-            {branch.title}
-          </h2>
-          <p className="rm-branch-sub">{branch.subtitle}</p>
-        </header>
-
-        <div className="rm-branch-nodes">
-          {topNodes.map((n) => renderNodeCard(n))}
-          {groupChildren.length > 0 && (
-            <div id="rm-sql-group-children" className="rm-group-children">
-              {groupChildren.map((child) => renderNodeCard(child))}
-            </div>
-          )}
-        </div>
-      </section>
-    );
-  };
+  const activeNode = activeNodeId ? nodeById.get(activeNodeId) ?? null : null;
 
   return (
     <main className="container rm-page">
-      {/* Compact Header & Legend */}
+      {/* Compact Header so Start Here is high on the page */}
       <header className="rm-header">
         <div className="rm-header-top">
           <div>
-            <div className="hero-badge" style={{ marginBottom: '0.55rem' }}>
-              <Compass size={14} />
-              Interactive Curriculum Map
-            </div>
             <h1 className="rm-title">Learning Roadmaps</h1>
             <p className="rm-instruction">
-              Follow the recommended core route from SQL, Python &amp; DBMS foundations into parallel cloud and data platform tracks — or jump straight to any skill you need.
+              Follow the solid main path or take any dashed optional branch. Progress saves locally on this device.
             </p>
           </div>
 
-          {lastLesson && (
+          <div className="rm-header-actions">
+            {lastLesson && (
+              <button
+                type="button"
+                className="btn-primary rm-continue-compact"
+                onClick={() =>
+                  onOpenLesson(
+                    lastLesson.track,
+                    lastLesson.chapterId,
+                    lastLesson.topicId,
+                    'sql-foundations',
+                    expandedSqlGroup,
+                    window.scrollY
+                  )
+                }
+              >
+                <BookOpen size={14} />
+                <span>Continue: {lastLesson.title}</span>
+              </button>
+            )}
             <button
               type="button"
-              className="btn-primary rm-continue-btn"
-              onClick={() =>
-                onOpenLesson(
-                  lastLesson.track,
-                  lastLesson.chapterId,
-                  lastLesson.topicId,
-                  'sql-foundations',
-                  expandedSqlGroup,
-                  window.scrollY
-                )
-              }
+              className="pg-step-pill"
+              aria-expanded={legendOpen}
+              onClick={() => setLegendOpen((v) => !v)}
             >
-              <BookOpen size={16} />
-              <span>Continue: {lastLesson.title}</span>
+              <Info size={13} />
+              Legend ({completedNodeCount}/{trackableNodes.length})
+              {legendOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
             </button>
-          )}
-        </div>
-
-        {/* Compact Legend + Device-Local Progress */}
-        <div className="rm-legend-bar">
-          <div className="rm-legend-items" role="note" aria-label="Roadmap legend">
-            <span className="rm-legend-item">
-              <span className="rm-line-sample rm-line-solid" aria-hidden="true" />
-              <strong>Core</strong> (recommended prerequisite)
-            </span>
-            <span className="rm-legend-item">
-              <span className="rm-line-sample rm-line-dashed" aria-hidden="true" />
-              <strong>Optional</strong> (parallel alternative or related)
-            </span>
-            <span className="rm-legend-item">
-              <CheckCircle2 size={15} color="var(--success)" aria-hidden="true" />
-              <strong>Complete</strong> (saved on this device)
-            </span>
-          </div>
-
-          <div className="rm-progress-pill" aria-live="polite">
-            <span>
-              <strong>{completedNodeCount}</strong> / {trackableNodes.length} roadmap skills done
-            </span>
-            <span className="rm-local-note">· Saved locally</span>
           </div>
         </div>
+
+        {/* Collapsible Legend */}
+        {legendOpen && (
+          <div className="rm-legend-bar" role="note" aria-label="Roadmap legend">
+            <div className="rm-legend-items">
+              <span className="rm-legend-item">
+                <span className="rm-line-sample rm-line-solid" aria-hidden="true" />
+                <strong>Core</strong> (solid — recommended route)
+              </span>
+              <span className="rm-legend-item">
+                <span className="rm-line-sample rm-line-dashed" aria-hidden="true" />
+                <strong>Optional</strong> (dashed — parallel branch)
+              </span>
+              <span className="rm-legend-item">
+                <CheckCircle2 size={14} color="var(--success)" aria-hidden="true" />
+                <strong>Complete</strong> (saved locally)
+              </span>
+            </div>
+          </div>
+        )}
       </header>
 
-      {/* Controls: Track Filter, View Toggle, Zoom, Search */}
+      {/* Controls: Track Filter, Map/List Toggle, Zoom, Search */}
       <div className="rm-controls-bar">
         <div className="rm-filter-pills" role="tablist" aria-label="Filter roadmap by track">
           {(
             [
-              { id: 'all', label: 'Recommended Path' },
-              { id: 'sql-db', label: 'SQL & Databases' },
+              { id: 'all', label: 'All' },
+              { id: 'sql-db', label: 'SQL & DBs' },
               { id: 'python', label: 'Python' },
-              { id: 'cloud-platforms', label: 'Cloud & Platforms' },
+              { id: 'cloud-platforms', label: 'Cloud' },
             ] as const
           ).map((tab) => (
             <button
@@ -538,7 +467,6 @@ export function RoadmapPage({
                 className="icon-btn"
                 onClick={() => setZoom((z) => Math.max(0.8, Number((z - 0.1).toFixed(2))))}
                 aria-label="Zoom out"
-                title="Zoom out"
               >
                 <Minus size={14} />
               </button>
@@ -548,18 +476,11 @@ export function RoadmapPage({
                 className="icon-btn"
                 onClick={() => setZoom((z) => Math.min(1.2, Number((z + 0.1).toFixed(2))))}
                 aria-label="Zoom in"
-                title="Zoom in"
               >
                 <Plus size={14} />
               </button>
               {zoom !== 1 && (
-                <button
-                  type="button"
-                  className="icon-btn"
-                  onClick={() => setZoom(1)}
-                  aria-label="Reset zoom"
-                  title="Reset zoom"
-                >
+                <button type="button" className="icon-btn" onClick={() => setZoom(1)} aria-label="Reset zoom">
                   <RotateCcw size={14} />
                 </button>
               )}
@@ -568,12 +489,12 @@ export function RoadmapPage({
         </div>
       </div>
 
-      {/* Phase B: Search Results Panel */}
+      {/* Search Results */}
       {searchResults && (
         <section className="rm-search-results" aria-label="Search results">
           {searchResults.nodeHits.length === 0 && searchResults.lessonHits.length === 0 ? (
             <div className="rm-empty-search">
-              <p style={{ margin: 0, fontWeight: 600 }}>No matching roadmap skills or lessons found for &ldquo;{search}&rdquo;.</p>
+              <p style={{ margin: 0, fontWeight: 600 }}>No matching skills or lessons for &ldquo;{search}&rdquo;.</p>
               <button type="button" className="pg-step-pill" onClick={() => setSearch('')}>
                 Clear search
               </button>
@@ -598,7 +519,6 @@ export function RoadmapPage({
                   </div>
                 </div>
               )}
-
               {searchResults.lessonHits.length > 0 && (
                 <div>
                   <h3 className="rm-search-group-title">Direct Lessons ({searchResults.lessonHits.length})</h3>
@@ -624,18 +544,30 @@ export function RoadmapPage({
         </section>
       )}
 
-      {/* Phase C: Guided Capstone Drawer */}
       {capstoneOpen && <CapstoneLab onClose={() => setCapstoneOpen(false)} />}
 
-      {/* MAP VIEW */}
+      {/* MAP VIEW: Connected Skill Graph (Desktop & Mobile) */}
       {viewMode === 'map' && (
         <div className="rm-map-viewport">
+          {/* Always-mounted Detail Bar (zero layout shift on hover/focus) */}
+          <div className="rm-detail-strip" role="status" aria-live="polite">
+            {activeNode ? (
+              <>
+                <strong>{activeNode.title}:</strong> {activeNode.description}
+              </>
+            ) : (
+              <span>
+                Click or tap any skill node to open its lesson. Hover or focus a node to preview its summary.
+              </span>
+            )}
+          </div>
+
           <div
             ref={canvasRef}
-            className="rm-graph-stage"
+            className="rm-graph-canvas"
             style={zoom !== 1 ? { transform: `scale(${zoom})`, transformOrigin: 'top center' } : undefined}
           >
-            {/* SVG Connector Layer */}
+            {/* SVG Connector Layer (visible on both desktop AND mobile!) */}
             <svg className="rm-svg-connectors" aria-hidden="true">
               {lines.map((line) => {
                 const isHighlighted =
@@ -650,44 +582,96 @@ export function RoadmapPage({
               })}
             </svg>
 
-            {/* Stage 1: START HERE */}
+            {/* Level 0: Centered Start Here Hub */}
+            <div className="rm-graph-row rm-row-center">
+              <div data-node-id="rm-start-hub" className="rm-start-hub">
+                <Sparkles size={13} aria-hidden="true" />
+                <span>Start Here</span>
+              </div>
+            </div>
+
+            {/* Level 1: Clearly Visible Fork Near the Top */}
             {(trackFilter === 'all' || trackFilter === 'sql-db' || trackFilter === 'python') && (
-              <div className="rm-stage-block">
-                <div className="rm-stage-banner">
-                  <Sparkles size={14} aria-hidden="true" />
-                  <span>START HERE — Core Foundations</span>
+              <>
+                <div className="rm-graph-row rm-row-fork-3" id="rm-branch-sql-foundations">
+                  {trackFilter !== 'sql-db' ? renderCompactMapNode('py-variables') : <div />}
+                  {trackFilter !== 'python' ? renderCompactMapNode('pg-intro', 'rm-main-node') : <div />}
+                  {trackFilter !== 'python' ? renderCompactMapNode('dbms-why') : <div />}
                 </div>
 
-                <div className="rm-foundations-grid">
-                  {renderBranchColumn('python-foundations')}
-                  {renderBranchColumn('sql-foundations', 'rm-branch-primary')}
-                  {renderBranchColumn('dbms-internals')}
+                {/* Level 2: Parallel Foundations Spine */}
+                <div className="rm-graph-row rm-row-fork-3">
+                  {trackFilter !== 'sql-db' ? renderCompactMapNode('py-collections') : <div />}
+                  {trackFilter !== 'python' ? renderCompactMapNode('pg-query-basics', 'rm-main-node') : <div />}
+                  {trackFilter !== 'python' ? renderCompactMapNode('dbms-indexes') : <div />}
                 </div>
+
+                {/* Level 3 */}
+                <div className="rm-graph-row rm-row-fork-3">
+                  {trackFilter !== 'sql-db' ? renderCompactMapNode('py-functions') : <div />}
+                  {trackFilter !== 'python' ? renderCompactMapNode('pg-filtering', 'rm-main-node') : <div />}
+                  {trackFilter !== 'python' ? renderCompactMapNode('dbms-query-plans') : <div />}
+                </div>
+
+                {/* Level 4 */}
+                <div className="rm-graph-row rm-row-fork-3">
+                  {trackFilter !== 'sql-db' ? renderCompactMapNode('py-files') : <div />}
+                  {trackFilter !== 'python' ? renderCompactMapNode('pg-joins', 'rm-main-node') : <div />}
+                  {trackFilter !== 'python' ? renderCompactMapNode('dbms-transactions') : <div />}
+                </div>
+
+                {/* Level 5: Expandable Intermediate SQL Group */}
+                {trackFilter !== 'python' && (
+                  <div className="rm-graph-row rm-row-center">
+                    {renderCompactMapNode('pg-next-skills-group', 'rm-main-node')}
+                  </div>
+                )}
+
+                {expandedSqlGroup && trackFilter !== 'python' && (
+                  <div id="rm-sql-group-children" className="rm-graph-row rm-row-fork-4">
+                    {renderCompactMapNode('pg-grouping')}
+                    {renderCompactMapNode('pg-ctes')}
+                    {renderCompactMapNode('pg-window-functions')}
+                    {renderCompactMapNode('pg-explain-tuning')}
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* After Foundations: Parallel Optional Branches */}
+            {(trackFilter === 'all' || trackFilter === 'sql-db') && (
+              <div className="rm-graph-row rm-row-fork-3" id="rm-branch-db-alternatives">
+                {renderCompactMapNode('alt-mysql')}
+                {renderCompactMapNode('alt-oracle')}
+                {renderCompactMapNode('alt-sqlserver')}
               </div>
             )}
 
-            {/* Stage 2: AFTER THE FOUNDATIONS */}
-            <div className="rm-stage-block">
-              <div className="rm-stage-banner rm-stage-banner-alt">
-                <GitBranch size={14} aria-hidden="true" />
-                <span>AFTER THE FOUNDATIONS — Parallel Branches (Pick Any)</span>
-              </div>
+            {(trackFilter === 'all' || trackFilter === 'cloud-platforms') && (
+              <>
+                <div className="rm-graph-row rm-row-fork-2" id="rm-branch-cloud-foundations">
+                  {renderCompactMapNode('cloud-aws')}
+                  {renderCompactMapNode('cloud-azure')}
+                </div>
+                <div className="rm-graph-row rm-row-fork-3" id="rm-branch-data-platforms">
+                  {renderCompactMapNode('plat-snowflake')}
+                  {renderCompactMapNode('plat-databricks')}
+                  {renderCompactMapNode('plat-fabric')}
+                </div>
+              </>
+            )}
 
-              <div className="rm-after-grid">
-                {renderBranchColumn('db-alternatives')}
-                {renderBranchColumn('cloud-foundations')}
-                {renderBranchColumn('data-platforms')}
-              </div>
-
-              <div className="rm-practice-strip">
-                {renderBranchColumn('practice-capstone', 'rm-branch-wide')}
-              </div>
+            {/* Practice & Labs Strip (Accessible Anytime) */}
+            <div className="rm-graph-row rm-row-fork-3" id="rm-branch-practice-capstone">
+              {renderCompactMapNode('practice-pack')}
+              {renderCompactMapNode('left-join-debug-lab')}
+              {renderCompactMapNode('capstone-sales-csv')}
             </div>
           </div>
         </div>
       )}
 
-      {/* ACCESSIBLE LIST VIEW */}
+      {/* LIST VIEW: Full Descriptive Cards */}
       {viewMode === 'list' && (
         <div className="rm-list-view">
           {visibleBranches.map((branch) => {
